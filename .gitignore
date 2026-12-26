@@ -8,3 +8,4 @@ dist/
 Thumbs.db
 npm-debug.log*
 coverage/
+dist-apk/
