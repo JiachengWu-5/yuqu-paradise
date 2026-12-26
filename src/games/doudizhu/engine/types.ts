@@ -64,6 +64,7 @@ export type Phase = 'idle' | 'bidding' | 'doubling' | 'playing' | 'finished';
 export interface ScoringConfig {
   readonly baseScore: number;
   readonly mode: ScoringMode;
+  readonly cheatMultiplier?: number;
 }
 
 export interface ActionBonusEvent {
@@ -81,6 +82,7 @@ export interface MultiplierBreakdown {
   readonly rocketCount: number;
   readonly isSpring: boolean;
   readonly isAntiSpring: boolean;
+  readonly cheatMultiplier: number;
   readonly tableMultiplier: number;
 }
 
@@ -153,6 +155,8 @@ export type GameAction =
   | { type: 'CHOOSE_DOUBLE'; seat: SeatIndex; choice: DoubleChoice }
   | { type: 'PLAY_CARDS'; seat: SeatIndex; cardIds: string[] }
   | { type: 'PASS_TURN'; seat: SeatIndex }
+  | { type: 'SET_CHEAT_MULTIPLIER'; multiplier: number }
+  | { type: 'FORCE_PLAYER_LEAD' }
   | { type: 'RESET_TO_LOBBY' };
 
 export const ALL_RANKS: readonly Rank[] = [

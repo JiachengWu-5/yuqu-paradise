@@ -1,13 +1,20 @@
 import type { Difficulty, ScoringMode } from '../games/doudizhu/engine/types';
-import type { AppSettings, PlayerStats, PowerMode } from '../platform/types';
+import {
+  isAnyCheatActive,
+  type AppSettings,
+  type PlayerStats,
+  type PowerMode,
+} from '../platform/types';
 
 export interface LobbyScreenProps {
   settings: AppSettings;
   stats: PlayerStats;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onStartDouDizhu: () => void;
-  onOpenRules: () => void;
+  onStartMahjong: () => void;
+  onOpenRules: (game: 'doudizhu' | 'mahjong') => void;
   onOpenSettings: () => void;
+  onOpenTrainer: () => void;
 }
 
 const DIFF_OPTIONS: Array<{ value: Difficulty; label: string }> = [
@@ -24,9 +31,9 @@ const SCORE_OPTIONS: Array<{ value: ScoringMode; label: string }> = [
 const BASE_OPTIONS = [10, 20, 50, 100];
 
 const POWER_OPTIONS: Array<{ value: PowerMode; label: string }> = [
-  { value: 'standard', label: '标准流畅' },
-  { value: 'eco', label: '省电模式' },
-  { value: 'oled-eco', label: 'OLED 极省' },
+  { value: 'standard', label: '标准' },
+  { value: 'eco', label: '省电' },
+  { value: 'oled-eco', label: 'OLED极省' },
 ];
 
 export function LobbyScreen({
@@ -34,13 +41,16 @@ export function LobbyScreen({
   stats,
   onUpdateSettings,
   onStartDouDizhu,
+  onStartMahjong,
   onOpenRules,
   onOpenSettings,
+  onOpenTrainer,
 }: LobbyScreenProps) {
   const winRate =
     stats.gamesPlayed > 0
       ? Math.round((stats.gamesWon / stats.gamesPlayed) * 100)
       : 0;
+  const cheatActive = isAnyCheatActive(settings.cheats);
 
   return (
     <div className="lobby safe-area">
@@ -52,8 +62,8 @@ export function LobbyScreen({
             className="brand-logo"
           />
           <div>
-            <div className="brand-title">轻弈棋牌 · 斗地主</div>
-            <div className="brand-sub">离线单机 · 事件驱动低功耗 · 含安卓打包工程</div>
+            <div className="brand-title">轻弈棋牌 · 斗地主 &amp; 麻将</div>
+            <div className="brand-sub">离线单机 · 事件驱动低功耗 · 内置修改器</div>
           </div>
         </div>
 
@@ -64,11 +74,12 @@ export function LobbyScreen({
           <span className="stat-pill">
             胜率 <strong>{winRate}%</strong> ({stats.gamesWon}/{stats.gamesPlayed})
           </span>
-          <span className="stat-pill">
-            连胜 <strong>{stats.currentStreak}</strong>
-          </span>
-          <button type="button" className="btn-chip" onClick={onOpenRules}>
-            规则
+          <button
+            type="button"
+            className={`btn-chip ${cheatActive ? 'cheat-on' : ''}`}
+            onClick={onOpenTrainer}
+          >
+            ⚡修改器
           </button>
           <button type="button" className="btn-chip" onClick={onOpenSettings}>
             设置
@@ -76,17 +87,23 @@ export function LobbyScreen({
         </div>
       </header>
 
-      <main className="lobby-grid">
-        {/* Main Game Card: Dou Dizhu */}
+      <main className="lobby-grid" style={{ gridTemplateColumns: 'minmax(0, 1.35fr) minmax(0, 1fr)' }}>
+        {/* Game 1: Dou Dizhu */}
         <section className="panel-card doudizhu-hero">
           <div className="hero-top">
             <div>
               <h1 className="hero-title">欢乐斗地主</h1>
               <p className="hero-desc">
-                12 大牌型完整校验 · 记牌器 · 滑动连选 · 双轨积分账单 · 三档公平 AI
+                12 大牌型 · 记牌器 · 滑动连选 · 双轨积分 · 透视/定身修改器
               </p>
             </div>
-            <span className="mahjong-badge">已就绪</span>
+            <button
+              type="button"
+              className="btn-chip"
+              onClick={() => onOpenRules('doudizhu')}
+            >
+              规则
+            </button>
           </div>
 
           <div className="config-rows">
@@ -132,7 +149,7 @@ export function LobbyScreen({
                     className={`btn-chip ${settings.baseScore === base ? 'active' : ''}`}
                     onClick={() => onUpdateSettings({ baseScore: base })}
                   >
-                    {base} 分
+                    {base}分
                   </button>
                 ))}
               </div>
@@ -157,41 +174,64 @@ export function LobbyScreen({
 
           <div className="hero-cta">
             <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-              {settings.scoringMode === 'dual'
-                ? '经典倍率 + 顺子/连对/飞机/炸弹额外奖励分'
-                : '纯经典欢乐斗地主倍率结算'}
+              {cheatActive ? '⚡ 修改器生效中' : '支持透视 / 定身 / 倍率修改'}
             </span>
             <button
               type="button"
               className="btn btn-gold cta-start"
               onClick={onStartDouDizhu}
             >
-              开始对局
+              开始斗地主
             </button>
           </div>
         </section>
 
-        {/* Extensible Roadmap Card: Mahjong */}
-        <aside className="panel-card mahjong-card">
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-              <strong style={{ fontSize: 16 }}>国标 / 四川麻将</strong>
-              <span className="mahjong-badge">下一阶段</span>
+        {/* Game 2: Classic 136-Tile Mahjong */}
+        <section className="panel-card doudizhu-hero">
+          <div className="hero-top">
+            <div>
+              <h2 className="hero-title">经典大众麻将</h2>
+              <p className="hero-desc">
+                136张 · 吃碰杠胡 · 十三幺/清一色/七对 · 听牌提示 · 强制点炮
+              </p>
             </div>
-            <div className="mahjong-tiles" aria-hidden="true">
-              <div className="mj-mini-tile red">中</div>
-              <div className="mj-mini-tile">發</div>
-              <div className="mj-mini-tile">万</div>
-              <div className="mj-mini-tile">筒</div>
-            </div>
-            <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '6px 0 0 0', lineHeight: 1.5 }}>
-              已预留 <code>src/games/mahjong/</code> 模块接口，完成后直接复用当前安卓壳、省电调度、音效与战绩大厅。
-            </p>
+            <button
+              type="button"
+              className="btn-chip"
+              onClick={() => onOpenRules('mahjong')}
+            >
+              番表
+            </button>
           </div>
-          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-            共享层：<code>src/platform/</code>
+
+          <div className="mahjong-tiles" aria-hidden="true">
+            <div className="mj-mini-tile red">中</div>
+            <div className="mj-mini-tile">發</div>
+            <div className="mj-mini-tile">白</div>
+            <div className="mj-mini-tile red">万</div>
+            <div className="mj-mini-tile">筒</div>
           </div>
-        </aside>
+
+          <div style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.5 }}>
+            共用上方 <strong>AI 难度</strong>、<strong>底分 ({settings.baseScore}分)</strong>、<strong>功耗模式</strong> 与 <strong>修改器</strong>。
+            {stats.mahjongPlayed > 0 && (
+              <div style={{ marginTop: 3 }}>
+                麻将战绩：<strong>{stats.mahjongWins}</strong> 胜 / {stats.mahjongPlayed} 局
+              </div>
+            )}
+          </div>
+
+          <div className="hero-cta">
+            <span className="mahjong-badge">已就绪</span>
+            <button
+              type="button"
+              className="btn btn-gold cta-start"
+              onClick={onStartMahjong}
+            >
+              开始麻将
+            </button>
+          </div>
+        </section>
       </main>
 
       <footer className="lobby-footer">

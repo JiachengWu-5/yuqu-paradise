@@ -134,6 +134,26 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         settlement: null,
       };
 
+    case 'SET_CHEAT_MULTIPLIER':
+      return {
+        ...state,
+        scoringConfig: {
+          ...state.scoringConfig,
+          cheatMultiplier: Math.max(1, action.multiplier),
+        },
+      };
+
+    case 'FORCE_PLAYER_LEAD':
+      if (state.phase !== 'playing') return state;
+      return {
+        ...state,
+        lastPlay: null,
+        lastPlaySeat: 0,
+        consecutivePasses: 0,
+        currentSeat: 0,
+        seatLastAction: createEmptyActions(),
+      };
+
     case 'START_MATCH': {
       const difficulty = action.config?.difficulty ?? state.difficulty;
       const scoringConfig = action.config?.scoringConfig ?? state.scoringConfig;

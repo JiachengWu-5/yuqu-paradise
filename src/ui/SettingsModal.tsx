@@ -67,7 +67,20 @@ export function SettingsModal({
           </div>
 
           <div className="config-row">
-            <span>音效开关 (空闲2.5s自动休眠)</span>
+            <span>背景音乐 BGM（低功耗硬件循环，切后台暂停）</span>
+            <button
+              type="button"
+              className={`btn-chip ${settings.bgmEnabled ? 'active' : ''}`}
+              onClick={() =>
+                onUpdateSettings({ bgmEnabled: !settings.bgmEnabled })
+              }
+            >
+              {settings.bgmEnabled ? '已开启' : '已静音'}
+            </button>
+          </div>
+
+          <div className="config-row">
+            <span>出牌音效 (空闲2.5s自动休眠)</span>
             <button
               type="button"
               className={`btn-chip ${settings.soundEnabled ? 'active' : ''}`}

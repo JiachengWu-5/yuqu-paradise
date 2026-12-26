@@ -1,7 +1,20 @@
-import type { AppSettings, MatchHistoryItem, PlayerStats } from './types';
+import type {
+  AppSettings,
+  CheatSettings,
+  MatchHistoryItem,
+  PlayerStats,
+} from './types';
 
 const SETTINGS_KEY = 'qingyi.settings.v1';
 const STATS_KEY = 'qingyi.stats.v1';
+
+export const DEFAULT_CHEATS: CheatSettings = {
+  xrayVision: false,
+  ddzFreezeAi: false,
+  mjFreezeAi: false,
+  mjForceFeedWin: false,
+  multiplierBoost: 1,
+};
 
 export const DEFAULT_SETTINGS: AppSettings = {
   difficulty: 'medium',
@@ -9,9 +22,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   baseScore: 20,
   powerMode: 'standard',
   soundEnabled: true,
+  bgmEnabled: true,
   hapticsEnabled: true,
   showCardCounter: true,
   sortMode: 'rank',
+  cheats: { ...DEFAULT_CHEATS },
 };
 
 export const DEFAULT_STATS: PlayerStats = {
@@ -20,6 +35,8 @@ export const DEFAULT_STATS: PlayerStats = {
   gamesWon: 0,
   landlordWins: 0,
   peasantWins: 0,
+  mahjongPlayed: 0,
+  mahjongWins: 0,
   currentStreak: 0,
   maxStreak: 0,
   highestSingleWin: 0,
@@ -29,11 +46,18 @@ export const DEFAULT_STATS: PlayerStats = {
 export function loadSettings(): AppSettings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
-    if (!raw) return { ...DEFAULT_SETTINGS };
+    if (!raw) return { ...DEFAULT_SETTINGS, cheats: { ...DEFAULT_CHEATS } };
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
-    return { ...DEFAULT_SETTINGS, ...parsed };
+    return {
+      ...DEFAULT_SETTINGS,
+      ...parsed,
+      cheats: {
+        ...DEFAULT_CHEATS,
+        ...(parsed.cheats ?? {}),
+      },
+    };
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    return { ...DEFAULT_SETTINGS, cheats: { ...DEFAULT_CHEATS } };
   }
 }
 
@@ -68,16 +92,31 @@ export function saveStats(stats: PlayerStats): void {
   }
 }
 
+export function setPlayerBalance(
+  prev: PlayerStats,
+  newBalance: number,
+): PlayerStats {
+  const safe = Number.isFinite(newBalance)
+    ? Math.max(-99999999, Math.min(999999999, Math.round(newBalance)))
+    : prev.balance;
+  const next: PlayerStats = { ...prev, balance: safe };
+  saveStats(next);
+  return next;
+}
+
 export function recordMatchStats(
   prev: PlayerStats,
   entry: MatchHistoryItem,
 ): PlayerStats {
   const gamesPlayed = prev.gamesPlayed + 1;
   const gamesWon = prev.gamesWon + (entry.won ? 1 : 0);
+  const isMj = entry.game === 'mahjong';
   const landlordWins =
-    prev.landlordWins + (entry.won && entry.role === 'landlord' ? 1 : 0);
+    prev.landlordWins + (!isMj && entry.won && entry.role === 'landlord' ? 1 : 0);
   const peasantWins =
-    prev.peasantWins + (entry.won && entry.role === 'peasant' ? 1 : 0);
+    prev.peasantWins + (!isMj && entry.won && entry.role === 'peasant' ? 1 : 0);
+  const mahjongPlayed = prev.mahjongPlayed + (isMj ? 1 : 0);
+  const mahjongWins = prev.mahjongWins + (isMj && entry.won ? 1 : 0);
   const currentStreak = entry.won ? prev.currentStreak + 1 : 0;
   const maxStreak = Math.max(prev.maxStreak, currentStreak);
   const highestSingleWin = Math.max(
@@ -85,13 +124,15 @@ export function recordMatchStats(
     entry.netDelta > 0 ? entry.netDelta : 0,
   );
   const balance = prev.balance + entry.netDelta;
-  const history = [entry, ...prev.history].slice(0, 15);
+  const history = [entry, ...prev.history].slice(0, 20);
   const next: PlayerStats = {
     balance,
     gamesPlayed,
     gamesWon,
     landlordWins,
     peasantWins,
+    mahjongPlayed,
+    mahjongWins,
     currentStreak,
     maxStreak,
     highestSingleWin,

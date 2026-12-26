@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.doudizhu.cardgame',
-  appName: '欢乐斗地主',
+  appName: '轻弈棋牌',
   webDir: 'dist',
   android: {
     backgroundColor: '#0a291b',

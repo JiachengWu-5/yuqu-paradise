@@ -136,11 +136,13 @@ export function computeTableMultiplier(
     isAntiSpring = flags.isAntiSpring;
   }
   const springFactor = isSpring || isAntiSpring ? 2 : 1;
+  const cheatMultiplier = Math.max(1, state.scoringConfig.cheatMultiplier ?? 1);
   const tableMultiplier =
     bidScore *
     Math.pow(2, state.bombCount) *
     Math.pow(2, state.rocketCount) *
-    springFactor;
+    springFactor *
+    cheatMultiplier;
 
   return {
     baseScore: state.scoringConfig.baseScore,
@@ -149,6 +151,7 @@ export function computeTableMultiplier(
     rocketCount: state.rocketCount,
     isSpring,
     isAntiSpring,
+    cheatMultiplier,
     tableMultiplier,
   };
 }

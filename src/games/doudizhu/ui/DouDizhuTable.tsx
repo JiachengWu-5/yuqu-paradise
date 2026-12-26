@@ -1,6 +1,7 @@
 import { getRole, SEAT_NAMES } from '../engine/types';
 import type { UseDouDizhuGameReturn } from '../hooks/useDouDizhuGame';
-import type { AppSettings, PowerMode } from '../../../platform/types';
+import { isAnyCheatActive, type AppSettings, type PowerMode } from '../../../platform/types';
+import { soundEngine } from '../../../platform/soundEngine';
 import { ActionBar } from './ActionBar';
 import { CardCounterBar } from './CardCounterBar';
 import { OpponentSeat } from './OpponentSeat';
@@ -15,6 +16,7 @@ export interface DouDizhuTableProps {
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onOpenRules: () => void;
   onOpenSettings: () => void;
+  onOpenTrainer: () => void;
 }
 
 const POWER_NEXT: Record<PowerMode, PowerMode> = {
@@ -36,9 +38,12 @@ export function DouDizhuTable({
   onUpdateSettings,
   onOpenRules,
   onOpenSettings,
+  onOpenTrainer,
 }: DouDizhuTableProps) {
   const { state } = game;
   const landlordDecided = state.landlordSeat !== null;
+  const xray = settings.cheats.xrayVision;
+  const cheatActive = isAnyCheatActive(settings.cheats);
   const playerRole = landlordDecided ? getRole(0, state.landlordSeat) : null;
   const rightRole = landlordDecided ? getRole(1, state.landlordSeat) : null;
   const leftRole = landlordDecided ? getRole(2, state.landlordSeat) : null;
@@ -71,14 +76,14 @@ export function DouDizhuTable({
               <PlayingCard
                 key={c.id ?? idx}
                 card={c}
-                faceDown={!landlordDecided}
+                faceDown={!landlordDecided && !xray}
                 size="tiny"
               />
             ))}
           </div>
           <span className="hud-pill">
             底分 <strong>{settings.baseScore}</strong> · 倍率{' '}
-            <strong>×{state.highestBid > 0 ? game.tableMultiplier.tableMultiplier : 1}</strong>
+            <strong>×{state.highestBid > 0 ? game.tableMultiplier.tableMultiplier : settings.cheats.multiplierBoost}</strong>
           </span>
           {settings.scoringMode === 'dual' && (
             <span className="hud-pill">
@@ -117,6 +122,25 @@ export function DouDizhuTable({
           </button>
           <button
             type="button"
+            className={`btn-chip ${cheatActive ? 'cheat-on' : ''}`}
+            onClick={onOpenTrainer}
+          >
+            ⚡修改器
+          </button>
+          <button
+            type="button"
+            className={`btn-chip ${settings.bgmEnabled ? 'active' : ''}`}
+            onClick={() => {
+              const next = !settings.bgmEnabled;
+              onUpdateSettings({ bgmEnabled: next });
+              if (next) soundEngine.resumeIfNeeded();
+            }}
+            title="开关背景音乐"
+          >
+            {settings.bgmEnabled ? '🎵' : '🔇'}
+          </button>
+          <button
+            type="button"
             className={`btn-chip ${settings.powerMode !== 'standard' ? 'active' : ''}`}
             onClick={() =>
               onUpdateSettings({ powerMode: POWER_NEXT[settings.powerMode] })
@@ -145,7 +169,14 @@ export function DouDizhuTable({
       </div>
 
       {/* Row 3: Opponents + Center Trick Stage */}
-      <main className="table-stage">
+      <main
+        className={`table-stage ${
+          game.banner &&
+          (game.banner.text.includes('炸弹') || game.banner.text.includes('王炸'))
+            ? 'table-shake'
+            : ''
+        }`}
+      >
         {game.banner && (
           <div key={game.banner.id} className="effect-banner">
             {game.banner.text}
@@ -161,16 +192,21 @@ export function DouDizhuTable({
           doubleChoice={state.doubleChoices[2]}
           isActive={state.phase !== 'finished' && state.currentSeat === 2}
           lastAction={state.seatLastAction[2]}
+          peekCards={xray ? state.hands[2] : undefined}
+          frozen={settings.cheats.ddzFreezeAi}
         />
 
         <div className="center-stage">
           <span className="center-status-pill">{displayStatusText}</span>
-          <div className="trick-cards-row">
+          <div
+            key={state.lastPlay ? `trick-${state.turnNumber}` : 'trick-empty'}
+            className={`trick-cards-row ${state.lastPlay ? 'card-slam' : ''}`}
+          >
             {state.lastPlay ? (
               state.lastPlay.cards.map((c, idx) => (
                 <div
                   key={c.id}
-                  style={{ marginLeft: idx === 0 ? 0 : -18, zIndex: idx + 1 }}
+                  style={{ marginLeft: idx === 0 ? 0 : -20, zIndex: idx + 1 }}
                 >
                   <PlayingCard card={c} size="compact" />
                 </div>
@@ -192,6 +228,8 @@ export function DouDizhuTable({
           doubleChoice={state.doubleChoices[1]}
           isActive={state.phase !== 'finished' && state.currentSeat === 1}
           lastAction={state.seatLastAction[1]}
+          peekCards={xray ? state.hands[1] : undefined}
+          frozen={settings.cheats.ddzFreezeAi}
         />
       </main>
 

@@ -395,7 +395,7 @@ button:disabled {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  min-height: 36px;
+  min-height: 30px;
 }
 
 .hud-left,
@@ -441,7 +441,7 @@ button:disabled {
   background: var(--surface);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 8px;
-  padding: 2px 6px;
+  padding: 1px 5px;
   margin: 0 auto;
   max-width: 100%;
   overflow: hidden;
@@ -638,24 +638,27 @@ html[data-power='oled-eco'] .seat-badge.active {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 58px;
+  min-height: 68px;
 }
 
 .effect-banner {
   position: absolute;
-  top: 6px;
+  top: 4px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 20;
-  background: linear-gradient(180deg, rgba(180, 83, 9, 0.95), rgba(120, 53, 15, 0.95));
+  background: linear-gradient(180deg, rgba(217, 119, 6, 0.96), rgba(120, 53, 15, 0.96));
   color: #fef3c7;
-  border: 1px solid var(--gold-bright);
+  border: 2px solid var(--gold-bright);
   border-radius: 999px;
-  padding: 4px 16px;
-  font-size: 14px;
-  font-weight: 800;
+  padding: 4px 18px;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  box-shadow: 0 4px 18px rgba(245, 158, 11, 0.45);
   pointer-events: none;
   white-space: nowrap;
+  animation: bannerPop 200ms cubic-bezier(0.22, 1.35, 0.36, 1);
 }
 
 /* ==================== ACTION BAR ==================== */
@@ -664,7 +667,7 @@ html[data-power='oled-eco'] .seat-badge.active {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 38px;
+  min-height: 34px;
   padding: 0 4px;
 }
 
@@ -701,20 +704,21 @@ html[data-power='oled-eco'] .seat-badge.active {
 
 /* ==================== PLAYING CARDS ==================== */
 .playing-card {
-  width: var(--cw, 58px);
-  height: var(--ch, 86px);
+  width: var(--cw, 72px);
+  height: var(--ch, 106px);
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-radius: 7px;
+  border: 1.5px solid var(--card-border);
+  border-radius: 8px;
   box-shadow: var(--card-shadow);
   position: relative;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 3px 4px;
+  padding: 4px 5px;
   color: var(--card-black);
-  transition: transform var(--anim-dur) ease, border-color var(--anim-dur) ease;
+  transition: transform var(--anim-dur) cubic-bezier(0.22, 1.3, 0.36, 1),
+    border-color var(--anim-dur) ease;
   will-change: transform;
 }
 
@@ -723,9 +727,9 @@ html[data-power='oled-eco'] .seat-badge.active {
 }
 
 .playing-card.selected {
-  transform: translateY(-14px);
+  transform: translateY(-18px);
   border-color: #f59e0b;
-  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.55), var(--card-shadow);
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.6), 0 8px 14px rgba(0, 0, 0, 0.38);
 }
 
 .playing-card.dragging {
@@ -757,61 +761,65 @@ html[data-power='oled-eco'] .playing-card.selected {
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: 16px;
+  width: 22px;
   line-height: 0.95;
 }
 
 .card-rank {
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: -0.5px;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: -0.6px;
 }
 
 .card-suit-sm {
-  font-size: 11px;
+  font-size: 14px;
   margin-top: 1px;
 }
 
 .card-joker-text {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 900;
   writing-mode: vertical-rl;
-  letter-spacing: 1px;
+  letter-spacing: 1.5px;
   line-height: 1;
 }
 
 .card-center-suit {
   position: absolute;
-  right: 5px;
-  bottom: 4px;
-  font-size: 24px;
+  right: 6px;
+  bottom: 5px;
+  font-size: 32px;
   line-height: 1;
-  opacity: 0.9;
+  opacity: 0.92;
 }
 
 .playing-card.compact {
-  --cw: 34px;
-  --ch: 48px;
-  border-radius: 5px;
-  padding: 2px 3px;
+  --cw: 46px;
+  --ch: 66px;
+  border-radius: 6px;
+  padding: 3px 4px;
+}
+
+.playing-card.compact .card-corner {
+  width: 16px;
 }
 
 .playing-card.compact .card-rank {
-  font-size: 11px;
+  font-size: 15px;
 }
 
 .playing-card.compact .card-suit-sm {
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .playing-card.compact .card-center-suit {
-  font-size: 13px;
-  right: 3px;
-  bottom: 2px;
+  font-size: 20px;
+  right: 4px;
+  bottom: 3px;
 }
 
 .playing-card.compact .card-joker-text {
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .playing-card.tiny {
@@ -819,6 +827,10 @@ html[data-power='oled-eco'] .playing-card.selected {
   --ch: 30px;
   border-radius: 3px;
   padding: 1px 2px;
+}
+
+.playing-card.tiny .card-corner {
+  width: auto;
 }
 
 .playing-card.tiny .card-rank {
@@ -846,8 +858,8 @@ html[data-power='oled-eco'] .playing-card.selected {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding-top: 14px;
-  min-height: 102px;
+  padding-top: 18px;
+  min-height: 124px;
   touch-action: none;
   position: relative;
 }
@@ -973,15 +985,34 @@ html[data-power='oled-eco'] .playing-card.selected {
 /* Responsive tightening for compact phone landscape (height <= 420px) */
 @media (max-height: 430px) {
   .playing-card {
-    --cw: 52px;
-    --ch: 76px;
+    --cw: 62px;
+    --ch: 90px;
+  }
+  .playing-card .card-rank {
+    font-size: 18px;
+  }
+  .playing-card .card-suit-sm {
+    font-size: 12px;
+  }
+  .playing-card .card-center-suit {
+    font-size: 26px;
+  }
+  .playing-card.compact {
+    --cw: 42px;
+    --ch: 60px;
+  }
+  .playing-card.compact .card-rank {
+    font-size: 13px;
+  }
+  .playing-card.compact .card-center-suit {
+    font-size: 18px;
   }
   .playing-card.selected {
-    transform: translateY(-11px);
+    transform: translateY(-15px);
   }
   .hand-zone {
-    padding-top: 11px;
-    min-height: 88px;
+    padding-top: 15px;
+    min-height: 104px;
   }
   .btn {
     padding: 5px 11px;
@@ -1011,4 +1042,468 @@ html[data-power='oled-eco'] .playing-card.selected {
   .seat-badge {
     padding: 4px 7px;
   }
+}
+
+/* ==================== TRAINER / CHEAT UI ==================== */
+.btn-chip.cheat-on {
+  background: rgba(244, 63, 94, 0.25);
+  border-color: #fb7185;
+  color: #fecdd3;
+}
+
+.cheat-mini-tag {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(244, 63, 94, 0.32);
+  color: #fecdd3;
+  border: 1px solid rgba(251, 113, 133, 0.5);
+  white-space: nowrap;
+}
+
+.xray-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1px;
+  max-width: 100%;
+  padding: 2px;
+  background: rgba(244, 63, 94, 0.12);
+  border: 1px dashed rgba(251, 113, 133, 0.45);
+  border-radius: 6px;
+}
+
+.trainer-section {
+  background: var(--surface-soft);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.trainer-section-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--gold-bright);
+}
+
+.trainer-input {
+  width: 110px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--surface-border);
+  background: rgba(0, 0, 0, 0.4);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* ==================== MAHJONG TABLE ==================== */
+.mj-table-layout {
+  flex: 1;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  min-height: 0;
+  gap: 4px;
+}
+
+.mj-wall-peek {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin: 0 auto;
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: rgba(244, 63, 94, 0.14);
+  border: 1px dashed rgba(251, 113, 133, 0.5);
+}
+
+.mj-stage {
+  display: grid;
+  grid-template-columns: minmax(112px, 18%) minmax(0, 1fr) minmax(112px, 18%);
+  gap: 6px;
+  min-height: 0;
+  align-items: stretch;
+  position: relative;
+}
+
+.mj-opp-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+
+.mj-center-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 0;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mj-top-opp {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.mj-opp-card {
+  background: var(--surface);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  padding: 4px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 100%;
+}
+
+.mj-opp-card.active {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px rgba(245, 185, 66, 0.25);
+}
+
+html[data-power='oled-eco'] .mj-opp-card.active {
+  box-shadow: none;
+  border-width: 2px;
+}
+
+.mj-opp-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  flex-wrap: wrap;
+}
+
+.mj-wind-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 800;
+  background: rgba(245, 185, 66, 0.22);
+  color: var(--gold-bright);
+  border: 1px solid rgba(245, 185, 66, 0.45);
+  flex-shrink: 0;
+}
+
+.mj-xray-hand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+}
+
+.mj-river-box {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  background: rgba(0, 0, 0, 0.26);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 5px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  justify-content: center;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.mj-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 4px;
+}
+
+.mj-status-left {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.mj-player-hand-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6px;
+  padding-top: 8px;
+  min-height: 62px;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.mj-melds-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.mj-meld-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.mj-hand-tiles {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* ==================== MAHJONG TILES ==================== */
+.mj-tile {
+  width: 42px;
+  height: 58px;
+  background: linear-gradient(180deg, #fffef9 0%, #ede7d6 100%);
+  border: 1px solid #c9bea4;
+  border-bottom: 4px solid #9e9176;
+  border-radius: 6px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 1px;
+  flex-shrink: 0;
+  line-height: 1;
+  transition: transform var(--anim-dur) cubic-bezier(0.22, 1.3, 0.36, 1),
+    border-color var(--anim-dur) ease;
+}
+
+html[data-power='oled-eco'] .mj-tile {
+  background: #e5e0d4;
+  border-bottom-width: 2px;
+  box-shadow: none;
+}
+
+.mj-tile.interactive {
+  cursor: pointer;
+}
+
+.mj-tile.selected {
+  transform: translateY(-12px);
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.65);
+}
+
+.mj-tile.last-draw {
+  margin-left: 8px;
+}
+
+.mj-tile.highlight {
+  border-color: #facc15;
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.8);
+}
+
+.mj-tile.back {
+  background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
+  border-color: #99f6e4;
+  border-bottom-color: #042f2e;
+}
+
+.mj-tile.compact {
+  width: 24px;
+  height: 32px;
+  border-radius: 4px;
+  border-bottom-width: 2px;
+}
+
+.mj-tile.compact .mj-glyph-top {
+  font-size: 12px;
+}
+
+.mj-tile.compact .mj-glyph-bot {
+  font-size: 8px;
+  margin-top: 0;
+}
+
+.mj-tile.tiny {
+  width: 19px;
+  height: 26px;
+  border-radius: 3px;
+  border-bottom-width: 1px;
+  padding: 0;
+}
+
+.mj-glyph-top {
+  font-size: 19px;
+  font-weight: 900;
+}
+
+.mj-glyph-bot {
+  font-size: 12px;
+  font-weight: 800;
+  margin-top: 1px;
+}
+
+.mj-tile.tiny .mj-glyph-top {
+  font-size: 10px;
+}
+
+.mj-tile.tiny .mj-glyph-bot {
+  font-size: 7px;
+  margin-top: 0;
+}
+
+.mj-tile.suit-wan { color: #b91c1c; }
+.mj-tile.suit-tong { color: #1d4ed8; }
+.mj-tile.suit-tiao { color: #15803d; }
+.mj-tile.suit-wind { color: #1e293b; }
+.mj-tile.suit-zhong { color: #dc2626; }
+.mj-tile.suit-fa { color: #15803d; }
+.mj-tile.suit-bai { color: #2563eb; }
+
+.mj-bai-frame {
+  width: 58%;
+  height: 62%;
+  border: 2px solid #2563eb;
+  border-radius: 2px;
+}
+
+.mj-tenpai-dot {
+  position: absolute;
+  top: -7px;
+  right: -3px;
+  font-size: 9px;
+  font-weight: 900;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: #10b981;
+  color: #052e16;
+  border: 1px solid #d1fae5;
+}
+
+@media (max-height: 430px) {
+  .mj-tile {
+    width: 38px;
+    height: 53px;
+  }
+  .mj-glyph-top {
+    font-size: 17px;
+  }
+  .mj-glyph-bot {
+    font-size: 10px;
+  }
+  .mj-tile.compact {
+    width: 21px;
+    height: 28px;
+  }
+  .mj-tile.compact .mj-glyph-top {
+    font-size: 11px;
+  }
+  .mj-tile.compact .mj-glyph-bot {
+    font-size: 7px;
+  }
+  .mj-tile.tiny {
+    width: 17px;
+    height: 23px;
+  }
+  .mj-tile.tiny .mj-glyph-top {
+    font-size: 9px;
+  }
+  .mj-tile.tiny .mj-glyph-bot {
+    font-size: 6px;
+  }
+  .mj-player-hand-row {
+    min-height: 64px;
+    padding-top: 10px;
+  }
+}
+
+/* ==================== TACTILE PLAY ANIMATIONS ==================== */
+@keyframes cardSlam {
+  0% {
+    opacity: 0.4;
+    transform: translateY(26px) scale(1.16);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-3px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes tileSlap {
+  0% {
+    opacity: 0.5;
+    transform: translateY(-12px) scale(1.32);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes tableShake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-4px, 2px, 0);
+  }
+  45% {
+    transform: translate3d(4px, -2px, 0);
+  }
+  70% {
+    transform: translate3d(-2px, 1px, 0);
+  }
+}
+
+@keyframes bannerPop {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.72);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+}
+
+.card-slam {
+  animation: cardSlam 210ms cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+.tile-slap {
+  animation: tileSlap 190ms cubic-bezier(0.2, 1.3, 0.36, 1);
+}
+
+.table-shake {
+  animation: tableShake 260ms ease-out;
+}
+
+.btn-play-ready {
+  box-shadow: 0 0 0 2px rgba(253, 230, 138, 0.72), 0 4px 14px rgba(245, 158, 11, 0.5);
+}
+
+html[data-power='oled-eco'] .card-slam,
+html[data-power='oled-eco'] .tile-slap,
+html[data-power='oled-eco'] .table-shake,
+html[data-power='oled-eco'] .effect-banner,
+html[data-power='oled-eco'] .playing-card,
+html[data-power='oled-eco'] .mj-tile {
+  animation: none !important;
+  transition: none !important;
 }

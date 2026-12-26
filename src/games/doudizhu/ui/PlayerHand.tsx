@@ -34,13 +34,13 @@ export const PlayerHand = React.memo(function PlayerHand({
     return () => window.removeEventListener('resize', update);
   }, []);
 
-  // Dynamically compute card step so up to 20 cards always fit without scrolling
-  const cardWidth = containerWidth <= 660 ? 50 : 58;
-  const maxTrackWidth = Math.max(240, containerWidth - 16);
+  // Dynamically compute card step so up to 20 enlarged cards always fit cleanly in landscape width
+  const cardWidth = containerWidth <= 760 ? 62 : 72;
+  const maxTrackWidth = Math.max(260, containerWidth - 12);
   const step =
     cards.length <= 1
       ? cardWidth
-      : Math.min(34, Math.max(20, Math.floor((maxTrackWidth - cardWidth) / (cards.length - 1))));
+      : Math.min(42, Math.max(24, Math.floor((maxTrackWidth - cardWidth) / (cards.length - 1))));
 
   const findCardIndexAtPoint = (clientX: number, clientY: number): number | null => {
     const el = document.elementFromPoint(clientX, clientY);

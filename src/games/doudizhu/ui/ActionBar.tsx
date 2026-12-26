@@ -161,7 +161,7 @@ export const ActionBar = React.memo(function ActionBar({
         )}
         <button
           type="button"
-          className="btn btn-gold"
+          className={`btn btn-gold ${canPlaySelected ? 'btn-play-ready' : ''}`}
           disabled={!canPlaySelected}
           onClick={onPlay}
         >

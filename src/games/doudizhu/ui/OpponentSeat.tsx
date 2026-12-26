@@ -1,5 +1,6 @@
 import React from 'react';
 import type {
+  Card,
   Difficulty,
   DoubleChoice,
   Role,
@@ -16,6 +17,8 @@ export interface OpponentSeatProps {
   doubleChoice: DoubleChoice | null;
   isActive: boolean;
   lastAction: SeatActionTag;
+  peekCards?: Card[];
+  frozen?: boolean;
 }
 
 const DIFF_LABEL: Record<Difficulty, string> = {
@@ -33,6 +36,8 @@ export const OpponentSeat = React.memo(function OpponentSeat({
   doubleChoice,
   isActive,
   lastAction,
+  peekCards,
+  frozen = false,
 }: OpponentSeatProps) {
   const isDanger = cardCount > 0 && cardCount <= 3;
 
@@ -51,6 +56,9 @@ export const OpponentSeat = React.memo(function OpponentSeat({
             <span className="btn-chip" style={{ padding: '0 5px', fontSize: 10 }}>
               {DIFF_LABEL[difficulty]}
             </span>
+            {frozen && (
+              <span className="cheat-mini-tag">定</span>
+            )}
           </div>
           <div className="seat-sub-row">
             <span className={`count-pill ${isDanger ? 'warn' : ''}`}>
@@ -62,6 +70,15 @@ export const OpponentSeat = React.memo(function OpponentSeat({
           </div>
         </div>
       </div>
+
+      {/* X-Ray peek strip when cheat enabled */}
+      {peekCards && peekCards.length > 0 && (
+        <div className="xray-strip" aria-label={`${name}手牌透视`}>
+          {peekCards.map((c) => (
+            <PlayingCard key={c.id} card={c} size="tiny" />
+          ))}
+        </div>
+      )}
 
       <div className="seat-action-bubble">
         {lastAction.kind === 'bid' && (

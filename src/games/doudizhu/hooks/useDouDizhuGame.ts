@@ -50,6 +50,7 @@ export interface UseDouDizhuGameReturn {
   playSelected: () => void;
   passTurn: () => void;
   toggleAutoPlay: () => void;
+  forcePlayerLead: () => void;
 }
 
 export function useDouDizhuGame(
@@ -65,6 +66,7 @@ export function useDouDizhuGame(
         scoringConfig: {
           baseScore: settings.baseScore,
           mode: settings.scoringMode,
+          cheatMultiplier: settings.cheats.multiplierBoost,
         },
       }),
   );
@@ -115,6 +117,14 @@ export function useDouDizhuGame(
     };
   }, []);
 
+  // Sync live cheat multiplier into reducer
+  useEffect(() => {
+    dispatch({
+      type: 'SET_CHEAT_MULTIPLIER',
+      multiplier: settings.cheats.multiplierBoost,
+    });
+  }, [settings.cheats.multiplierBoost]);
+
   // Reset UI selection whenever turn changes or a new match begins
   useEffect(() => {
     setSelectedIds(new Set());
@@ -132,7 +142,7 @@ export function useDouDizhuGame(
       const bonusLabel =
         settings.scoringMode === 'dual' ? ` · +${latest.points}分` : '';
       if (latest.comboType === 'rocket') {
-        soundEngine.playBomb();
+        soundEngine.playRocket();
         triggerHaptic('heavy', settings.hapticsEnabled, settings.powerMode);
         showBanner(`王炸 · 倍率×2${bonusLabel}`);
       } else if (latest.comboType === 'bomb') {
@@ -203,17 +213,34 @@ export function useDouDizhuGame(
     const seat: SeatIndex = state.currentSeat;
     const timer = window.setTimeout(() => {
       if (state.phase === 'bidding') {
-        const bid = decideBid(state, seat, state.difficulty);
+        const bid =
+          settings.cheats.ddzFreezeAi && seat !== 0
+            ? 0
+            : decideBid(state, seat, state.difficulty);
         soundEngine.playBid();
         dispatch({ type: 'PLACE_BID', seat, score: bid });
       } else if (state.phase === 'doubling') {
-        const choice = decideDouble(state, seat, state.difficulty);
+        const choice =
+          settings.cheats.ddzFreezeAi && seat !== 0
+            ? 1
+            : decideDouble(state, seat, state.difficulty);
         if (choice > 1) soundEngine.playBid();
         dispatch({ type: 'CHOOSE_DOUBLE', seat, choice });
       } else if (state.phase === 'playing') {
+        const isAiFollowing =
+          seat !== 0 &&
+          state.lastPlay !== null &&
+          state.lastPlaySeat !== null &&
+          state.lastPlaySeat !== seat &&
+          state.consecutivePasses < 2;
+        if (settings.cheats.ddzFreezeAi && isAiFollowing) {
+          soundEngine.playPass();
+          dispatch({ type: 'PASS_TURN', seat });
+          return;
+        }
         const moveIds = chooseAiMove(state, seat, state.difficulty);
         if (moveIds && moveIds.length > 0) {
-          soundEngine.playCardSnap();
+          soundEngine.playCardSnap(moveIds.length);
           dispatch({ type: 'PLAY_CARDS', seat, cardIds: moveIds });
         } else {
           soundEngine.playPass();
@@ -228,6 +255,7 @@ export function useDouDizhuGame(
     autoPlay,
     isBackgrounded,
     settings.powerMode,
+    settings.cheats.ddzFreezeAi,
   ]);
 
   const playerHandSorted = useMemo(
@@ -286,10 +314,16 @@ export function useDouDizhuGame(
         scoringConfig: {
           baseScore: settings.baseScore,
           mode: settings.scoringMode,
+          cheatMultiplier: settings.cheats.multiplierBoost,
         },
       },
     });
-  }, [settings.difficulty, settings.baseScore, settings.scoringMode]);
+  }, [
+    settings.difficulty,
+    settings.baseScore,
+    settings.scoringMode,
+    settings.cheats.multiplierBoost,
+  ]);
 
   const resetToLobby = useCallback(() => {
     setAutoPlay(false);
@@ -354,7 +388,7 @@ export function useDouDizhuGame(
 
   const playSelected = useCallback(() => {
     if (!canPlaySelected) return;
-    soundEngine.playCardSnap();
+    soundEngine.playCardSnap(selectedIds.size);
     triggerHaptic('medium', settings.hapticsEnabled, settings.powerMode);
     dispatch({
       type: 'PLAY_CARDS',
@@ -373,6 +407,12 @@ export function useDouDizhuGame(
   const toggleAutoPlay = useCallback(() => {
     setAutoPlay((prev) => !prev);
   }, []);
+
+  const forcePlayerLead = useCallback(() => {
+    soundEngine.playBid();
+    showBanner('⚡ 已接管牌权，轮到你自由出牌');
+    dispatch({ type: 'FORCE_PLAYER_LEAD' });
+  }, [showBanner]);
 
   return {
     state,
@@ -397,5 +437,6 @@ export function useDouDizhuGame(
     playSelected,
     passTurn,
     toggleAutoPlay,
+    forcePlayerLead,
   };
 }

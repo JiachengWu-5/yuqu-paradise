@@ -24,6 +24,9 @@ export function SettlementModal({
   if (breakdown.rocketCount > 0) factorParts.push(`王炸(${breakdown.rocketCount}) ×${2 ** breakdown.rocketCount}`);
   if (breakdown.isSpring) factorParts.push('春天 ×2');
   if (breakdown.isAntiSpring) factorParts.push('反春 ×2');
+  if (breakdown.cheatMultiplier > 1) {
+    factorParts.push(`修改器 ×${breakdown.cheatMultiplier}`);
+  }
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="本局结算">
