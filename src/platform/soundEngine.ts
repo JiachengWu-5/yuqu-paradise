@@ -6,7 +6,7 @@
  * 2. Realistic tactile foley SFX (filtered noise poker slap, fan ruffle, Mahjong ivory clack, bomb rumble, rocket whoosh)
  * 3. Instant suspend on app backgrounding and 2.5s auto-suspend when quiet (no BGM playing).
  */
-export type BgmTheme = 'doudizhu' | 'mahjong' | 'uno' | null;
+export type BgmTheme = 'doudizhu' | 'mahjong' | 'uno' | 'xiangqi' | null;
 
 const MIDI_FREQ = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 
@@ -185,7 +185,8 @@ class SoundEngine {
     const sr = ctx.sampleRate;
     const isDdz = theme === 'doudizhu';
     const isUno = theme === 'uno';
-    const bpm = isUno ? 128 : isDdz ? 124 : 96;
+    const isXq = theme === 'xiangqi';
+    const bpm = isUno ? 128 : isDdz ? 124 : isXq ? 84 : 96;
     const beatDur = 60 / bpm;
     const totalBeats = 32; // 8 bars of 4/4 -> seamless lively loop
     const totalLen = Math.floor(sr * beatDur * totalBeats);
@@ -275,7 +276,30 @@ class SoundEngine {
       }
     };
 
-    if (isUno) {
+    if (isXq) {
+      // Contemplative 84 BPM Chinese guqin/guzheng + deep martial drum loop
+      const melody: Array<[number, number, number]> = [
+        [0, 62, 2], [2, 67, 1], [3, 69, 1],
+        [4, 74, 2.5], [6.5, 72, 1.5],
+        [8, 69, 1.5], [9.5, 67, 1], [10.5, 64, 1.5],
+        [12, 62, 4],
+        [16, 67, 1.5], [17.5, 69, 1], [18.5, 74, 1.5],
+        [20, 76, 2], [22, 74, 2],
+        [24, 72, 1.5], [25.5, 69, 1], [26.5, 67, 1.5],
+        [28, 62, 2], [30, 57, 2],
+      ];
+      for (const [b, m, d] of melody) {
+        addPluck(b, m, d * 1.15, 0.2, 0.08, 0.3);
+      }
+      const bass = [50, 55, 50, 45, 55, 57, 50, 45];
+      for (let bar = 0; bar < 8; bar++) {
+        const base = bar * 4;
+        addPluck(base, bass[bar], 2.8, 0.22, -0.25, 0.14);
+        addKick(base, 0.32);
+        if (bar % 2 === 1) addKick(base + 2.5, 0.2);
+        addWood(base + 2, 520, 0.09, 0.2);
+      }
+    } else if (isUno) {
       // Vibrant 128 BPM Latin/Funk-pop marimba groove for UNO
       const unoMelody: Array<[number, number, number]> = [
         [0, 72, 0.5], [0.75, 76, 0.5], [1.5, 79, 0.5], [2, 81, 0.75], [3, 79, 0.5], [3.5, 76, 0.5],
@@ -462,6 +486,25 @@ class SoundEngine {
     this.tone(ctx, 1920, 1480, 0.045, 'triangle', 0.11);
     this.tone(ctx, 3240, 2650, 0.03, 'sine', 0.065);
     this.tone(ctx, 210, 82, 0.065, 'triangle', 0.12);
+  }
+
+  /** Heavy carved wooden Xiangqi piece thud on rosewood board */
+  playChessClack(): void {
+    const ctx = this.getSfxContext();
+    if (!ctx) return;
+    this.playNoiseBurst(ctx, 0.028, 'bandpass', 1100, 1.8, 0.24);
+    this.tone(ctx, 540, 180, 0.075, 'triangle', 0.18);
+    this.tone(ctx, 150, 58, 0.11, 'sine', 0.16);
+  }
+
+  /** Sharp brass gong chime when declaring Check (将军!) */
+  playCheck(): void {
+    const ctx = this.getSfxContext();
+    if (!ctx) return;
+    this.tone(ctx, 660, 620, 0.28, 'triangle', 0.16, 0);
+    this.tone(ctx, 990, 940, 0.26, 'sine', 0.11, 0.02);
+    this.tone(ctx, 1320, 1260, 0.24, 'sine', 0.08, 0.04);
+    this.playNoiseBurst(ctx, 0.09, 'bandpass', 1400, 1.2, 0.16, 0);
   }
 
   playPass(): void {

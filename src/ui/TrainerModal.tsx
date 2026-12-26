@@ -3,7 +3,7 @@ import { DEFAULT_CHEATS } from '../platform/storage';
 import { isAnyCheatActive, type CheatSettings } from '../platform/types';
 
 export interface TrainerModalProps {
-  context: 'lobby' | 'doudizhu' | 'mahjong' | 'uno';
+  context: 'lobby' | 'doudizhu' | 'mahjong' | 'uno' | 'xiangqi';
   cheats: CheatSettings;
   balance: number;
   onUpdateCheats: (patch: Partial<CheatSettings>) => void;
@@ -157,6 +157,21 @@ export function TrainerModal({
                 </button>
               </div>
             )}
+
+            {(context === 'lobby' || context === 'xiangqi') && (
+              <div className="config-row">
+                <span>象棋定身术（AI 被动防守，不吃车马炮、不将军）</span>
+                <button
+                  type="button"
+                  className={`btn-chip ${cheats.xqFreezeAi ? 'cheat-on' : ''}`}
+                  onClick={() =>
+                    onUpdateCheats({ xqFreezeAi: !cheats.xqFreezeAi })
+                  }
+                >
+                  {cheats.xqFreezeAi ? '定身中' : '已关闭'}
+                </button>
+              </div>
+            )}
           </section>
 
           {/* 3. 积分与倍率修改 */}
@@ -213,7 +228,7 @@ export function TrainerModal({
             </div>
 
             <div className="config-row">
-              <span>结算倍率加成（斗地主 / 麻将 / UNO 通用）</span>
+              <span>结算倍率加成（四合一全部游戏通用）</span>
               <div className="chip-group">
                 {MULT_OPTIONS.map((m) => (
                   <button

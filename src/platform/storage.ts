@@ -14,6 +14,7 @@ export const DEFAULT_CHEATS: CheatSettings = {
   mjFreezeAi: false,
   mjForceFeedWin: false,
   unoFreezeAi: false,
+  xqFreezeAi: false,
   multiplierBoost: 1,
 };
 
@@ -40,6 +41,8 @@ export const DEFAULT_STATS: PlayerStats = {
   mahjongWins: 0,
   unoPlayed: 0,
   unoWins: 0,
+  xiangqiPlayed: 0,
+  xiangqiWins: 0,
   currentStreak: 0,
   maxStreak: 0,
   highestSingleWin: 0,
@@ -115,16 +118,19 @@ export function recordMatchStats(
   const gamesWon = prev.gamesWon + (entry.won ? 1 : 0);
   const isMj = entry.game === 'mahjong';
   const isUno = entry.game === 'uno';
+  const isXq = entry.game === 'xiangqi';
   const landlordWins =
     prev.landlordWins +
-    (!isMj && !isUno && entry.won && entry.role === 'landlord' ? 1 : 0);
+    (!isMj && !isUno && !isXq && entry.won && entry.role === 'landlord' ? 1 : 0);
   const peasantWins =
     prev.peasantWins +
-    (!isMj && !isUno && entry.won && entry.role === 'peasant' ? 1 : 0);
+    (!isMj && !isUno && !isXq && entry.won && entry.role === 'peasant' ? 1 : 0);
   const mahjongPlayed = prev.mahjongPlayed + (isMj ? 1 : 0);
   const mahjongWins = prev.mahjongWins + (isMj && entry.won ? 1 : 0);
   const unoPlayed = prev.unoPlayed + (isUno ? 1 : 0);
   const unoWins = prev.unoWins + (isUno && entry.won ? 1 : 0);
+  const xiangqiPlayed = prev.xiangqiPlayed + (isXq ? 1 : 0);
+  const xiangqiWins = prev.xiangqiWins + (isXq && entry.won ? 1 : 0);
   const currentStreak = entry.won ? prev.currentStreak + 1 : 0;
   const maxStreak = Math.max(prev.maxStreak, currentStreak);
   const highestSingleWin = Math.max(
@@ -143,6 +149,8 @@ export function recordMatchStats(
     mahjongWins,
     unoPlayed,
     unoWins,
+    xiangqiPlayed,
+    xiangqiWins,
     currentStreak,
     maxStreak,
     highestSingleWin,

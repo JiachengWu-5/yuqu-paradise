@@ -12,6 +12,10 @@ import type { UnoState } from './games/uno/engine/types';
 import { useUnoGame } from './games/uno/hooks/useUnoGame';
 import { UnoRulesModal } from './games/uno/ui/UnoRulesModal';
 import { UnoTable } from './games/uno/ui/UnoTable';
+import type { XqState } from './games/xiangqi/engine/types';
+import { useXiangqiGame } from './games/xiangqi/hooks/useXiangqiGame';
+import { XiangqiRulesModal } from './games/xiangqi/ui/XiangqiRulesModal';
+import { XiangqiTable } from './games/xiangqi/ui/XiangqiTable';
 import { initNativeMobile } from './platform/nativeBridge';
 import { powerManager } from './platform/powerManager';
 import { soundEngine } from './platform/soundEngine';
@@ -29,7 +33,30 @@ import { LobbyScreen } from './ui/LobbyScreen';
 import { SettingsModal } from './ui/SettingsModal';
 import { TrainerModal } from './ui/TrainerModal';
 
-type ActiveGame = 'lobby' | 'doudizhu' | 'mahjong' | 'uno';
+type ActiveGame = 'lobby' | 'doudizhu' | 'mahjong' | 'uno' | 'xiangqi';
+
+function readDemoParams(): {
+  game: ActiveGame;
+  coach: boolean;
+  xray: boolean;
+  trainer: boolean;
+} {
+  if (typeof window === 'undefined') {
+    return { game: 'lobby', coach: false, xray: false, trainer: false };
+  }
+  const sp = new URLSearchParams(window.location.search);
+  const d = sp.get('demo');
+  const game: ActiveGame =
+    d === 'doudizhu' || d === 'mahjong' || d === 'uno' || d === 'xiangqi' || d === 'lobby'
+      ? d
+      : 'lobby';
+  return {
+    game,
+    coach: sp.get('coach') === '1',
+    xray: sp.get('xray') === '1',
+    trainer: sp.get('trainer') === '1',
+  };
+}
 
 interface SessionProps {
   settings: AppSettings;
@@ -49,17 +76,14 @@ function DouDizhuSession(
   props: SessionProps & { onMatchFinished: (state: GameState) => void },
 ) {
   const game = useDouDizhuGame(props.settings, props.onMatchFinished);
-
   useEffect(() => {
     game.startMatch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
   const handleReset = useCallback(() => {
     game.resetToLobby();
     props.onExitToLobby();
   }, [game, props]);
-
   return (
     <>
       <DouDizhuTable
@@ -90,26 +114,26 @@ function DouDizhuSession(
 function MahjongSession(
   props: SessionProps & {
     initialTutorial: boolean;
+    initialCoachOnly?: boolean;
     onMatchFinished: (state: MahjongState) => void;
   },
 ) {
-  const [tutorialModalOpen, setTutorialModalOpen] = useState(props.initialTutorial);
+  const [tutorialModalOpen, setTutorialModalOpen] = useState(
+    props.initialTutorial && !props.initialCoachOnly,
+  );
   const game = useMahjongGame(
     props.settings,
     props.onMatchFinished,
-    props.initialTutorial,
+    props.initialTutorial || Boolean(props.initialCoachOnly),
   );
-
   useEffect(() => {
     game.startMatch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
   const handleReset = useCallback(() => {
     game.resetToLobby();
     props.onExitToLobby();
   }, [game, props]);
-
   return (
     <>
       <MahjongTable
@@ -149,17 +173,14 @@ function UnoSession(
   props: SessionProps & { onMatchFinished: (state: UnoState) => void },
 ) {
   const game = useUnoGame(props.settings, props.onMatchFinished);
-
   useEffect(() => {
     game.startMatch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
   const handleReset = useCallback(() => {
     game.resetToLobby();
     props.onExitToLobby();
   }, [game, props]);
-
   return (
     <>
       <UnoTable
@@ -185,14 +206,65 @@ function UnoSession(
   );
 }
 
+function XiangqiSession(
+  props: SessionProps & { onMatchFinished: (state: XqState) => void },
+) {
+  const game = useXiangqiGame(props.settings, props.onMatchFinished);
+  useEffect(() => {
+    game.startMatch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const handleReset = useCallback(() => {
+    game.resetToLobby();
+    props.onExitToLobby();
+  }, [game, props]);
+  return (
+    <>
+      <XiangqiTable
+        game={{ ...game, resetToLobby: handleReset }}
+        settings={props.settings}
+        balance={props.balance}
+        onUpdateSettings={props.onUpdateSettings}
+        onOpenRules={props.onOpenRules}
+        onOpenSettings={props.onOpenSettings}
+        onOpenTrainer={props.onOpenTrainer}
+      />
+      {props.trainerOpen && (
+        <TrainerModal
+          context="xiangqi"
+          cheats={props.settings.cheats}
+          balance={props.balance}
+          onUpdateCheats={props.onUpdateCheats}
+          onSetBalance={props.onSetBalance}
+          onClose={props.onCloseTrainer}
+        />
+      )}
+    </>
+  );
+}
+
 export function App() {
-  const [activeGame, setActiveGame] = useState<ActiveGame>('lobby');
-  const [mjStartTutorial, setMjStartTutorial] = useState(false);
-  const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
+  const [demoInit] = useState(() => readDemoParams());
+  const [activeGame, setActiveGame] = useState<ActiveGame>(demoInit.game);
+  const [mjStartTutorial, setMjStartTutorial] = useState(demoInit.coach);
+  const [settings, setSettings] = useState<AppSettings>(() => {
+    const loaded = loadSettings();
+    if (demoInit.xray) {
+      return {
+        ...loaded,
+        powerMode: 'standard',
+        cheats: { ...loaded.cheats, xrayVision: true },
+      };
+    }
+    if (demoInit.game !== 'lobby' && new URLSearchParams(window.location.search).has('demo')) {
+      return { ...loaded, powerMode: 'standard' };
+    }
+    return loaded;
+  });
   const [stats, setStats] = useState<PlayerStats>(() => loadStats());
-  const [rulesGame, setRulesGame] = useState<'doudizhu' | 'mahjong' | 'uno' | null>(null);
+  const [rulesGame, setRulesGame] = useState<'doudizhu' | 'mahjong' | 'uno' | 'xiangqi' | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [trainerOpen, setTrainerOpen] = useState(false);
+  const [trainerOpen, setTrainerOpen] = useState(demoInit.trainer);
   const [isPortrait, setIsPortrait] = useState(false);
   const [portraitDismissed, setPortraitDismissed] = useState(false);
 
@@ -221,15 +293,7 @@ export function App() {
   }, [settings]);
 
   useEffect(() => {
-    soundEngine.setBgmTheme(
-      activeGame === 'doudizhu'
-        ? 'doudizhu'
-        : activeGame === 'mahjong'
-          ? 'mahjong'
-          : activeGame === 'uno'
-            ? 'uno'
-            : null,
-    );
+    soundEngine.setBgmTheme(activeGame === 'lobby' ? null : activeGame);
   }, [activeGame]);
 
   useEffect(() => {
@@ -278,12 +342,11 @@ export function App() {
   }, []);
 
   const handleMjFinished = useCallback((finishedState: MahjongState) => {
-    if (!finishedState.settlement) return;
-    const playerSeat = finishedState.settlement.seats[0];
-    const won = finishedState.settlement.winnerSeat === 0;
-    const mult =
-      (finishedState.settlement.huResult?.totalFan ?? 1) *
-      finishedState.settlement.cheatMultiplier;
+    const settlement = finishedState.settlement;
+    if (!settlement) return;
+    const playerSeat = settlement.seats[0];
+    const won = settlement.winnerSeat === 0;
+    const mult = (settlement.huResult?.totalFan ?? 1) * settlement.cheatMultiplier;
     setStats((prev) =>
       recordMatchStats(prev, {
         id: finishedState.matchId,
@@ -317,6 +380,23 @@ export function App() {
     );
   }, []);
 
+  const handleXqFinished = useCallback((finishedState: XqState) => {
+    const settlement = finishedState.settlement;
+    if (!settlement) return;
+    setStats((prev) =>
+      recordMatchStats(prev, {
+        id: finishedState.matchId,
+        timestamp: Date.now(),
+        game: 'xiangqi',
+        role: 'xiangqi',
+        won: settlement.winner === 'red',
+        netDelta: settlement.netDelta,
+        multiplier: settlement.fastFactor * settlement.cheatMultiplier,
+        difficulty: finishedState.difficulty,
+      }),
+    );
+  }, []);
+
   const handleResetStats = useCallback(() => {
     const fresh: PlayerStats = { ...DEFAULT_STATS, history: [] };
     saveStats(fresh);
@@ -343,6 +423,10 @@ export function App() {
             onStartUno={() => {
               soundEngine.resumeIfNeeded();
               setActiveGame('uno');
+            }}
+            onStartXiangqi={() => {
+              soundEngine.resumeIfNeeded();
+              setActiveGame('xiangqi');
             }}
             onOpenRules={(g) => setRulesGame(g)}
             onOpenSettings={() => setSettingsOpen(true)}
@@ -381,6 +465,7 @@ export function App() {
       {activeGame === 'mahjong' && (
         <MahjongSession
           initialTutorial={mjStartTutorial}
+          initialCoachOnly={demoInit.coach}
           settings={settings}
           balance={stats.balance}
           trainerOpen={trainerOpen}
@@ -413,9 +498,27 @@ export function App() {
         />
       )}
 
+      {activeGame === 'xiangqi' && (
+        <XiangqiSession
+          settings={settings}
+          balance={stats.balance}
+          trainerOpen={trainerOpen}
+          onCloseTrainer={() => setTrainerOpen(false)}
+          onUpdateSettings={updateSettings}
+          onUpdateCheats={updateCheats}
+          onSetBalance={handleSetBalance}
+          onExitToLobby={() => setActiveGame('lobby')}
+          onOpenRules={() => setRulesGame('xiangqi')}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenTrainer={() => setTrainerOpen(true)}
+          onMatchFinished={handleXqFinished}
+        />
+      )}
+
       {rulesGame === 'doudizhu' && <RulesModal onClose={() => setRulesGame(null)} />}
       {rulesGame === 'mahjong' && <MahjongRulesModal onClose={() => setRulesGame(null)} />}
       {rulesGame === 'uno' && <UnoRulesModal onClose={() => setRulesGame(null)} />}
+      {rulesGame === 'xiangqi' && <XiangqiRulesModal onClose={() => setRulesGame(null)} />}
       {settingsOpen && (
         <SettingsModal
           settings={settings}

@@ -18,6 +18,8 @@ export interface CheatSettings {
   mjForceFeedWin: boolean;
   /** UNO定身术: 禁止AI打出 +2/+4/跳过/反转 攻击牌 */
   unoFreezeAi: boolean;
+  /** 象棋定身术: AI变为被动防守，不吃我车马炮、不将军 */
+  xqFreezeAi: boolean;
   /** 结算倍率修改器 */
   multiplierBoost: 1 | 2 | 10 | 100;
 }
@@ -38,8 +40,8 @@ export interface AppSettings {
 export interface MatchHistoryItem {
   id: number;
   timestamp: number;
-  game: 'doudizhu' | 'mahjong' | 'uno';
-  role: 'landlord' | 'peasant' | 'mahjong' | 'uno';
+  game: 'doudizhu' | 'mahjong' | 'uno' | 'xiangqi';
+  role: 'landlord' | 'peasant' | 'mahjong' | 'uno' | 'xiangqi';
   won: boolean;
   netDelta: number;
   multiplier: number;
@@ -56,6 +58,8 @@ export interface PlayerStats {
   mahjongWins: number;
   unoPlayed: number;
   unoWins: number;
+  xiangqiPlayed: number;
+  xiangqiWins: number;
   currentStreak: number;
   maxStreak: number;
   highestSingleWin: number;
@@ -76,6 +80,7 @@ export function isAnyCheatActive(cheats: CheatSettings): boolean {
     cheats.mjFreezeAi ||
     cheats.mjForceFeedWin ||
     cheats.unoFreezeAi ||
+    cheats.xqFreezeAi ||
     cheats.multiplierBoost > 1
   );
 }

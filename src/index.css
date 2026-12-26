@@ -2110,3 +2110,189 @@ html[data-power='oled-eco'] .uno-card {
   animation: none !important;
   transition: none !important;
 }
+
+/* ==================== 4-GAME 2x2 LOBBY ==================== */
+.lobby-grid-4 {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-height: 0;
+}
+
+.game-tile-card {
+  padding: 9px 12px !important;
+  justify-content: space-between;
+  gap: 5px;
+}
+
+.lobby-card-mid {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.xq-mini-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.xq-mini-disc {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'STKaiti', 'KaiTi', 'SimSun', serif;
+  font-size: 13px;
+  font-weight: 900;
+  background: linear-gradient(145deg, #fffdf5, #e5cfa3);
+  border: 1.5px solid #334155;
+  color: #111827;
+}
+
+.xq-mini-disc.red {
+  border-color: #b91c1c;
+  color: #b91c1c;
+}
+
+/* ==================== CHINESE CHESS (XIANGQI) ==================== */
+.xq-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(150px, 23%) minmax(0, 1fr) minmax(165px, 24%);
+  gap: 8px;
+  align-items: stretch;
+}
+
+.xq-side-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  min-width: 0;
+}
+
+.xq-board-col {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+}
+
+.xq-board-wrap {
+  height: 100%;
+  max-height: calc(100dvh - 14px);
+  aspect-ratio: 524 / 580;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.xq-board-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.48));
+}
+
+.xq-board-bg {
+  fill: url(#xqWoodGrad);
+  stroke: #5c2d14;
+  stroke-width: 6;
+}
+
+.xq-river-text {
+  font-family: 'STKaiti', 'KaiTi', 'SimSun', serif;
+  font-size: 28px;
+  font-weight: 800;
+  fill: #5c3317;
+  opacity: 0.85;
+}
+
+html[data-power='oled-eco'] {
+  --xq-line: #8f7443;
+}
+
+html[data-power='oled-eco'] .xq-board-bg {
+  fill: #14120e;
+  stroke: #6b5324;
+}
+
+html[data-power='oled-eco'] .xq-river-text {
+  fill: #bfa167;
+}
+
+html[data-power='oled-eco'] .xq-board-svg {
+  filter: none;
+}
+
+.xq-tools-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.xq-actions-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.xq-captured-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.xq-cap-chip {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 900;
+  font-family: 'STKaiti', 'KaiTi', serif;
+  background: #f5ebd2;
+}
+
+.xq-cap-chip.red { color: #b91c1c; border: 1px solid #b91c1c; }
+.xq-cap-chip.black { color: #111827; border: 1px solid #334155; }
+
+.xq-xray-box {
+  background: rgba(8, 51, 68, 0.78);
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  border-radius: 8px;
+  padding: 5px 8px;
+}
+
+.xq-log-box {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  padding: 6px 8px;
+}
+
+.xq-log-line {
+  display: flex;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-main);
+}
