@@ -3,7 +3,7 @@ import { DEFAULT_CHEATS } from '../platform/storage';
 import { isAnyCheatActive, type CheatSettings } from '../platform/types';
 
 export interface TrainerModalProps {
-  context: 'lobby' | 'doudizhu' | 'mahjong';
+  context: 'lobby' | 'doudizhu' | 'mahjong' | 'uno';
   cheats: CheatSettings;
   balance: number;
   onUpdateCheats: (patch: Partial<CheatSettings>) => void;
@@ -63,7 +63,7 @@ export function TrainerModal({
           <section className="trainer-section">
             <div className="trainer-section-title">1. 透视眼（X-Ray）</div>
             <div className="config-row">
-              <span>透视所有 AI 手牌 + 斗地主底牌 / 麻将牌墙后6张</span>
+              <span>透视所有 AI 手牌 + 底牌 / 牌墙后6张 / UNO牌堆前5张</span>
               <button
                 type="button"
                 className={`btn-chip ${cheats.xrayVision ? 'cheat-on' : ''}`}
@@ -142,6 +142,21 @@ export function TrainerModal({
                 </div>
               </>
             )}
+
+            {(context === 'lobby' || context === 'uno') && (
+              <div className="config-row">
+                <span>UNO 定身术（禁止 AI 打出 +2/+4/跳过/反转 攻击牌）</span>
+                <button
+                  type="button"
+                  className={`btn-chip ${cheats.unoFreezeAi ? 'cheat-on' : ''}`}
+                  onClick={() =>
+                    onUpdateCheats({ unoFreezeAi: !cheats.unoFreezeAi })
+                  }
+                >
+                  {cheats.unoFreezeAi ? '定身中' : '已关闭'}
+                </button>
+              </div>
+            )}
           </section>
 
           {/* 3. 积分与倍率修改 */}
@@ -198,7 +213,7 @@ export function TrainerModal({
             </div>
 
             <div className="config-row">
-              <span>结算倍率加成（斗地主 & 麻将通用）</span>
+              <span>结算倍率加成（斗地主 / 麻将 / UNO 通用）</span>
               <div className="chip-group">
                 {MULT_OPTIONS.map((m) => (
                   <button

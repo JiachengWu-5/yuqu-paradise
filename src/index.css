@@ -1507,3 +1507,606 @@ html[data-power='oled-eco'] .mj-tile {
   animation: none !important;
   transition: none !important;
 }
+
+/* ==================== 3-GAME LOBBY ==================== */
+.lobby-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: 12px;
+  padding: 5px 10px;
+}
+
+.toolbar-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 700;
+  margin-right: 2px;
+}
+
+.lobby-grid-3 {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.game-showcase-card {
+  justify-content: space-between;
+  gap: 7px;
+}
+
+@media (max-width: 680px) {
+  .lobby-grid-3 {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+}
+
+/* ==================== REDESIGNED ROSEWOOD & JADE MAHJONG TABLE ==================== */
+.mj-sub-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.mj-coach-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(8, 51, 68, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 11px;
+  color: #e0f2fe;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.mj-coach-pill {
+  font-weight: 800;
+  color: #7dd3fc;
+  white-space: nowrap;
+}
+
+.mj-coach-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.btn-chip.coach-on {
+  background: rgba(14, 165, 233, 0.25);
+  border-color: #38bdf8;
+  color: #bae6fd;
+}
+
+.btn-coach-glow {
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.82), 0 0 12px rgba(14, 165, 233, 0.45);
+}
+
+.mj-wood-frame {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  border-radius: 16px;
+  padding: 5px;
+  background: linear-gradient(145deg, #6d3719 0%, #3d1c0c 55%, #2a1207 100%);
+  border: 1.5px solid #d9a441;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(254, 243, 199, 0.25);
+  position: relative;
+}
+
+html[data-power='oled-eco'] .mj-wood-frame {
+  background: #000000;
+  border-color: #6b5324;
+  box-shadow: none;
+}
+
+.mj-jade-felt {
+  flex: 1;
+  min-height: 0;
+  border-radius: 12px;
+  padding: 5px 7px;
+  background: radial-gradient(ellipse at 50% 48%, #1e7a56 0%, #104b35 60%, #07291c 100%);
+  border: 1px solid rgba(253, 230, 138, 0.28);
+  display: grid;
+  grid-template-columns: minmax(108px, 18%) minmax(0, 1fr) minmax(108px, 18%);
+  gap: 6px;
+  align-items: stretch;
+  position: relative;
+  overflow: hidden;
+}
+
+html[data-power='oled-eco'] .mj-jade-felt {
+  background: #000000;
+  border-color: rgba(253, 230, 138, 0.2);
+}
+
+.mj-center-arena {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  min-height: 0;
+  min-width: 0;
+}
+
+.mj-compass-grid {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'n n n'
+    'w c e'
+    's s s';
+  align-items: center;
+  justify-items: center;
+  gap: 2px 5px;
+}
+
+.mj-grid-n { grid-area: n; max-width: 100%; }
+.mj-grid-s { grid-area: s; max-width: 100%; }
+.mj-grid-w { grid-area: w; max-width: 100%; justify-self: end; }
+.mj-grid-e { grid-area: e; max-width: 100%; justify-self: start; }
+
+.mj-dir-river {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  justify-content: center;
+  align-items: center;
+  min-height: 20px;
+}
+
+.mj-dir-river.side {
+  max-width: 120px;
+}
+
+.mj-compass {
+  grid-area: c;
+  width: 66px;
+  height: 54px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #0b2e21 0%, #061c14 100%);
+  border: 1.5px solid #d9a441;
+  display: grid;
+  grid-template-columns: 15px 1fr 15px;
+  grid-template-rows: 13px 1fr 13px;
+  grid-template-areas:
+    '. n .'
+    'w core e'
+    '. s .';
+  align-items: center;
+  justify-items: center;
+  padding: 2px;
+  flex-shrink: 0;
+}
+
+html[data-power='oled-eco'] .mj-compass {
+  background: #0a0a0a;
+}
+
+.mj-c-wind {
+  font-size: 9px;
+  font-weight: 800;
+  color: rgba(203, 213, 225, 0.45);
+  line-height: 1;
+}
+
+.mj-c-wind.n { grid-area: n; }
+.mj-c-wind.s { grid-area: s; }
+.mj-c-wind.w { grid-area: w; }
+.mj-c-wind.e { grid-area: e; }
+
+.mj-c-wind.lit {
+  color: #fde68a;
+  text-shadow: 0 0 6px rgba(245, 158, 11, 0.9);
+}
+
+.mj-c-core {
+  grid-area: core;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+
+.mj-c-label {
+  font-size: 8px;
+  color: #94a3b8;
+}
+
+.mj-c-num {
+  font-size: 13px;
+  font-weight: 900;
+  color: #fde68a;
+}
+
+/* 3D jade tile-back stacks for opponents when X-Ray is OFF */
+.mj-back-rack {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  margin-top: 2px;
+}
+
+.mj-back-slit {
+  width: 9px;
+  height: 14px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #10b981 0%, #065f46 100%);
+  border: 1px solid #a7f3d0;
+  border-bottom: 2px solid #f5f0e1;
+}
+
+/* Rosewood standing rail beneath player's hand */
+.mj-player-rail {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 10px 4px;
+  min-height: 62px;
+  border-radius: 12px 12px 6px 6px;
+  background: linear-gradient(180deg, rgba(61, 28, 12, 0.35) 0%, rgba(42, 18, 7, 0.85) 100%);
+  border-bottom: 3px solid #d9a441;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+html[data-power='oled-eco'] .mj-player-rail {
+  background: #0a0a0a;
+  border-bottom-color: #6b5324;
+}
+
+/* Upgraded 3D Ivory & Jade Mahjong SVG Tiles */
+.mj-tile {
+  border-top: 3px solid #0d7a55 !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.mj-tile.tiny {
+  border-top-width: 1px !important;
+  box-shadow: none;
+}
+
+.mj-tile.coach-pick {
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.78);
+}
+
+.mj-coach-dot {
+  position: absolute;
+  top: -8px;
+  left: -3px;
+  font-size: 9px;
+  font-weight: 900;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #0284c7;
+  color: #e0f2fe;
+  border: 1px solid #bae6fd;
+  z-index: 2;
+}
+
+.mj-svg-art {
+  width: 92%;
+  height: 92%;
+  display: block;
+}
+
+.mj-wan-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-family: 'STKaiti', 'KaiTi', 'SimSun', 'Songti SC', serif;
+}
+
+.mj-wan-num {
+  font-size: 18px;
+  font-weight: 900;
+  color: #1f2937;
+}
+
+.mj-wan-char {
+  font-size: 17px;
+  font-weight: 900;
+  color: #b91c1c;
+  margin-top: -1px;
+}
+
+.mj-tile.compact .mj-wan-num {
+  font-size: 10px;
+}
+.mj-tile.compact .mj-wan-char {
+  font-size: 9px;
+}
+
+.mj-serif-honor {
+  font-family: 'STKaiti', 'KaiTi', 'SimSun', 'Songti SC', serif;
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.mj-tile.compact .mj-serif-honor {
+  font-size: 14px;
+}
+
+.mj-color-wind { color: #1e293b; }
+.mj-color-zhong { color: #c81e1e; }
+.mj-color-fa { color: #0f7a38; }
+
+.mj-bai-frame.ornate {
+  width: 66%;
+  height: 70%;
+  border: 2.5px double #1d4ed8;
+  border-radius: 3px;
+}
+
+/* ==================== MAHJONG TUTORIAL ==================== */
+.tutorial-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tutorial-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 7px;
+}
+
+.tutorial-suit-card {
+  background: var(--surface-soft);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: center;
+}
+
+.tutorial-tile-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 6px 8px;
+  background: rgba(16, 75, 53, 0.55);
+  border-radius: 10px;
+  border: 1px solid rgba(253, 230, 138, 0.28);
+}
+
+.tutorial-tip {
+  background: rgba(14, 165, 233, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #e0f2fe;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ==================== UNO ARENA & CARDS ==================== */
+.uno-arena {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(112px, 18%) minmax(0, 1fr) minmax(112px, 18%);
+  gap: 6px;
+  align-items: stretch;
+  position: relative;
+}
+
+.uno-center-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 0;
+}
+
+.uno-piles-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+}
+
+.uno-draw-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  border-radius: 10px;
+  padding: 4px;
+}
+
+.uno-draw-caption {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--gold-bright);
+}
+
+.uno-discard-ring {
+  position: relative;
+  padding: 5px;
+  border-radius: 12px;
+  border: 3px solid #ef4444;
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.uno-color-badge {
+  position: absolute;
+  bottom: -8px;
+  right: -8px;
+  font-size: 10px;
+  font-weight: 900;
+  color: #fff;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1.5px solid #fff;
+}
+
+.uno-hand-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 102px;
+  padding: 14px 6px 4px;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.uno-card {
+  width: 66px;
+  height: 96px;
+  border-radius: 9px;
+  border: 3px solid #ffffff;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.42);
+  flex-shrink: 0;
+  color: #ffffff;
+  transition: transform var(--anim-dur) cubic-bezier(0.22, 1.3, 0.36, 1), opacity 140ms ease;
+}
+
+.uno-card.compact {
+  width: 50px;
+  height: 74px;
+  border-width: 2px;
+  border-radius: 7px;
+}
+
+.uno-card.tiny {
+  width: 24px;
+  height: 34px;
+  border-width: 1.5px;
+  border-radius: 4px;
+}
+
+.uno-card.playable {
+  transform: translateY(-10px);
+  box-shadow: 0 0 0 2px #fde68a, 0 8px 16px rgba(0, 0, 0, 0.45);
+}
+
+.uno-card.dimmed {
+  opacity: 0.48;
+}
+
+.uno-red { background: linear-gradient(155deg, #ef4444, #b91c1c); }
+.uno-yellow { background: linear-gradient(155deg, #facc15, #ca8a04); color: #1f1000; }
+.uno-green { background: linear-gradient(155deg, #22c55e, #15803d); }
+.uno-blue { background: linear-gradient(155deg, #3b82f6, #1d4ed8); }
+.uno-wild { background: linear-gradient(155deg, #1f2937, #09090b); }
+.uno-card.back { background: #111827; }
+
+.uno-oval {
+  width: 82%;
+  height: 68%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.94);
+  transform: rotate(-18deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.uno-card.back .uno-oval {
+  background: linear-gradient(135deg, #ef4444, #b91c1c);
+}
+
+.uno-oval.rainbow {
+  background: conic-gradient(#ef4444 0 90deg, #3b82f6 90deg 180deg, #22c55e 180deg 270deg, #facc15 270deg 360deg);
+}
+
+.uno-center-val {
+  transform: rotate(18deg);
+  font-size: 26px;
+  font-weight: 900;
+  color: #111827;
+}
+
+.uno-card.compact .uno-center-val { font-size: 18px; }
+.uno-card.tiny .uno-center-val { font-size: 9px; }
+
+.uno-red .uno-center-val { color: #b91c1c; }
+.uno-yellow .uno-center-val { color: #a16207; }
+.uno-green .uno-center-val { color: #15803d; }
+.uno-blue .uno-center-val { color: #1d4ed8; }
+.uno-wild .uno-center-val {
+  color: #ffffff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+.uno-back-logo {
+  transform: rotate(18deg);
+  font-size: 13px;
+  font-weight: 900;
+  color: #fde68a;
+  letter-spacing: 0.5px;
+}
+
+.uno-card.tiny .uno-back-logo { font-size: 6px; }
+
+.uno-corner {
+  position: absolute;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.uno-corner.top { top: 3px; left: 4px; }
+.uno-corner.bot { bottom: 3px; right: 4px; transform: rotate(180deg); }
+.uno-card.compact .uno-corner { font-size: 9px; }
+.uno-card.tiny .uno-corner { display: none; }
+
+@media (max-height: 430px) {
+  .mj-player-rail {
+    min-height: 58px;
+    padding: 5px 8px 3px;
+  }
+  .mj-tile.compact .mj-wan-num { font-size: 9px; }
+  .mj-tile.compact .mj-wan-char { font-size: 8px; }
+  .uno-card {
+    width: 58px;
+    height: 84px;
+  }
+  .uno-center-val { font-size: 22px; }
+  .uno-hand-row {
+    min-height: 92px;
+    padding-top: 10px;
+  }
+  .mj-compass {
+    width: 58px;
+    height: 48px;
+  }
+}
+
+html[data-power='oled-eco'] .uno-card {
+  box-shadow: none;
+  animation: none !important;
+  transition: none !important;
+}

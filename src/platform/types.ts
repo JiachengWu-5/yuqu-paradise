@@ -8,7 +8,7 @@ import type { Difficulty, ScoringMode } from '../games/doudizhu/engine/types';
 export type PowerMode = 'standard' | 'eco' | 'oled-eco';
 
 export interface CheatSettings {
-  /** 透视对手手牌 + 斗地主底牌 + 麻将牌墙后6张 */
+  /** 透视对手手牌 + 斗地主底牌 + 麻将牌墙后6张 + UNO牌堆前5张 */
   xrayVision: boolean;
   /** 斗地主定身术: AI强制不出且不抢地主 */
   ddzFreezeAi: boolean;
@@ -16,6 +16,8 @@ export interface CheatSettings {
   mjFreezeAi: boolean;
   /** 麻将强制点炮: 玩家听牌时AI若持有胡牌张则立即打出 */
   mjForceFeedWin: boolean;
+  /** UNO定身术: 禁止AI打出 +2/+4/跳过/反转 攻击牌 */
+  unoFreezeAi: boolean;
   /** 结算倍率修改器 */
   multiplierBoost: 1 | 2 | 10 | 100;
 }
@@ -36,8 +38,8 @@ export interface AppSettings {
 export interface MatchHistoryItem {
   id: number;
   timestamp: number;
-  game: 'doudizhu' | 'mahjong';
-  role: 'landlord' | 'peasant' | 'mahjong';
+  game: 'doudizhu' | 'mahjong' | 'uno';
+  role: 'landlord' | 'peasant' | 'mahjong' | 'uno';
   won: boolean;
   netDelta: number;
   multiplier: number;
@@ -52,6 +54,8 @@ export interface PlayerStats {
   peasantWins: number;
   mahjongPlayed: number;
   mahjongWins: number;
+  unoPlayed: number;
+  unoWins: number;
   currentStreak: number;
   maxStreak: number;
   highestSingleWin: number;
@@ -71,6 +75,7 @@ export function isAnyCheatActive(cheats: CheatSettings): boolean {
     cheats.ddzFreezeAi ||
     cheats.mjFreezeAi ||
     cheats.mjForceFeedWin ||
+    cheats.unoFreezeAi ||
     cheats.multiplierBoost > 1
   );
 }

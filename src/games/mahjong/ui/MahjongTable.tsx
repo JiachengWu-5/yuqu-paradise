@@ -12,6 +12,7 @@ export interface MahjongTableProps {
   balance: number;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onOpenRules: () => void;
+  onOpenTutorial: () => void;
   onOpenSettings: () => void;
   onOpenTrainer: () => void;
 }
@@ -53,10 +54,11 @@ export function MahjongTable({
   balance,
   onUpdateSettings,
   onOpenRules,
+  onOpenTutorial,
   onOpenSettings,
   onOpenTrainer,
 }: MahjongTableProps) {
-  const { state } = game;
+  const { state, coachAdvice } = game;
   const xray = settings.cheats.xrayVision;
   const cheatActive = isAnyCheatActive(settings.cheats);
   const selectedTile = game.selectedTileId
@@ -69,15 +71,39 @@ export function MahjongTable({
   const isPlayerDiscardTurn =
     state.phase === 'playing_discard' && state.currentSeat === 0 && !game.autoPlay;
 
-  // Combined discard river (last 36 tiles shown neatly)
-  const riverTiles: Array<{ id: string; tile: (typeof state.discards)[0][0]; seat: MjSeat }> = [];
-  for (const s of [0, 1, 2, 3] as const) {
-    for (const t of state.discards[s]) {
-      riverTiles.push({ id: t.id, tile: t, seat: s });
-    }
-  }
   const latestDiscardId = state.lastDiscard?.tile.id ?? null;
   const peekWall = xray ? state.wall.slice(0, 6) : [];
+
+  const renderRiver = (seat: MjSeat, cls: string) => {
+    const tiles = state.discards[seat];
+    return (
+      <div className={`mj-dir-river ${cls}`}>
+        {tiles.slice(-12).map((tile) => (
+          <div
+            key={tile.id}
+            className={tile.id === latestDiscardId ? 'tile-slap' : undefined}
+          >
+            <MahjongTile
+              tile={tile}
+              size="tiny"
+              highlight={tile.id === latestDiscardId}
+            />
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  const renderBackStack = (count: number) => {
+    const shown = Math.min(count, 8);
+    return (
+      <div className="mj-back-rack" aria-hidden="true">
+        {Array.from({ length: shown }).map((_, i) => (
+          <div key={i} className="mj-back-slit" />
+        ))}
+      </div>
+    );
+  };
 
   const renderOpponent = (seat: 1 | 2 | 3) => {
     const isActive = state.phase === 'playing_discard' && state.currentSeat === seat;
@@ -92,16 +118,22 @@ export function MahjongTable({
           {settings.cheats.mjFreezeAi && <span className="cheat-mini-tag">定</span>}
         </div>
         <MeldRow melds={state.melds[seat]} />
-        {xray && (
+        {xray ? (
           <div className="mj-xray-hand" aria-label={`${MJ_SEAT_NAMES[seat]}透视手牌`}>
             {state.hands[seat].map((t) => (
               <MahjongTile key={t.id} tile={t} size="tiny" />
             ))}
           </div>
+        ) : (
+          renderBackStack(state.hands[seat].length)
         )}
       </div>
     );
   };
+
+  const recKind = game.tutorialMode && isPlayerDiscardTurn
+    ? coachAdvice?.recommendedDiscardKind ?? null
+    : null;
 
   return (
     <div className="mj-table-layout safe-area">
@@ -111,9 +143,6 @@ export function MahjongTable({
           <button type="button" className="btn-chip" onClick={game.resetToLobby}>
             ← 大厅
           </button>
-          <span className="hud-pill">
-            余牌 <strong>{state.wall.length}</strong>
-          </span>
           <span className="hud-pill">
             底分 <strong>{state.baseScore}</strong>
             {state.cheatMultiplier > 1 && (
@@ -126,6 +155,17 @@ export function MahjongTable({
         </div>
 
         <div className="hud-right">
+          <button
+            type="button"
+            className={`btn-chip ${game.tutorialMode ? 'coach-on' : ''}`}
+            onClick={game.toggleTutorialMode}
+            title="开启/关闭实时 AI 教学提示"
+          >
+            🎓教学
+          </button>
+          <button type="button" className="btn-chip" onClick={onOpenTutorial}>
+            入门课
+          </button>
           <button
             type="button"
             className={`btn-chip ${game.autoPlay ? 'active' : ''}`}
@@ -162,7 +202,7 @@ export function MahjongTable({
             🔋{POWER_SHORT[settings.powerMode]}
           </button>
           <button type="button" className="btn-chip" onClick={onOpenRules}>
-            规则
+            番表
           </button>
           <button type="button" className="btn-chip" onClick={onOpenSettings}>
             设置
@@ -170,8 +210,8 @@ export function MahjongTable({
         </div>
       </header>
 
-      {/* Row 2: X-Ray Wall Peek Strip (only when cheat ON) */}
-      <div>
+      {/* Row 2: Optional X-Ray Wall Peek + Coach Banner */}
+      <div className="mj-sub-strip">
         {xray && peekWall.length > 0 && (
           <div className="mj-wall-peek" aria-label="牌墙透视">
             <span className="cheat-mini-tag">透视牌墙</span>
@@ -180,11 +220,17 @@ export function MahjongTable({
             ))}
           </div>
         )}
+        {game.tutorialMode && coachAdvice && (
+          <div className="mj-coach-banner" role="status">
+            <span className="mj-coach-pill">🎓 {coachAdvice.progressLabel}</span>
+            <span className="mj-coach-text">{coachAdvice.message}</span>
+          </div>
+        )}
       </div>
 
-      {/* Row 3: 4-Player Table Stage */}
+      {/* Row 3: Rosewood & Jade 4-Player Table Frame */}
       <main
-        className={`mj-stage ${
+        className={`mj-wood-frame ${
           game.banner &&
           (game.banner.includes('杠') ||
             game.banner.includes('胡') ||
@@ -193,39 +239,41 @@ export function MahjongTable({
             : ''
         }`}
       >
-        {game.banner && (
-          <div key={game.banner} className="effect-banner">
-            {game.banner}
-          </div>
-        )}
+        <div className="mj-jade-felt">
+          {game.banner && (
+            <div key={game.banner} className="effect-banner">
+              {game.banner}
+            </div>
+          )}
 
-        <div className="mj-opp-col">{renderOpponent(3)}</div>
+          {/* Left Opponent (West) */}
+          <div className="mj-opp-col">{renderOpponent(3)}</div>
 
-        <div className="mj-center-col">
-          <div className="mj-top-opp">{renderOpponent(2)}</div>
-          <div className="mj-river-box">
-            {riverTiles.length === 0 ? (
-              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                {state.currentSeat === 0 ? '请点击手牌打出' : `${MJ_SEAT_NAMES[state.currentSeat]}思考中…`}
-              </span>
-            ) : (
-              riverTiles.slice(-36).map(({ id, tile }) => (
-                <div
-                  key={id}
-                  className={id === latestDiscardId ? 'tile-slap' : undefined}
-                >
-                  <MahjongTile
-                    tile={tile}
-                    size="compact"
-                    highlight={id === latestDiscardId}
-                  />
+          {/* Center 4-Directional Table with Compass Turntable */}
+          <div className="mj-center-arena">
+            <div className="mj-top-opp">{renderOpponent(2)}</div>
+
+            <div className="mj-compass-grid">
+              <div className="mj-grid-n">{renderRiver(2, 'row')}</div>
+              <div className="mj-grid-w">{renderRiver(3, 'side')}</div>
+              <div className="mj-compass" aria-label="风向与余牌">
+                <span className={`mj-c-wind n ${state.currentSeat === 2 ? 'lit' : ''}`}>北</span>
+                <span className={`mj-c-wind w ${state.currentSeat === 3 ? 'lit' : ''}`}>西</span>
+                <div className="mj-c-core">
+                  <span className="mj-c-label">余牌</span>
+                  <span className="mj-c-num">{state.wall.length}</span>
                 </div>
-              ))
-            )}
+                <span className={`mj-c-wind e ${state.currentSeat === 1 ? 'lit' : ''}`}>东</span>
+                <span className={`mj-c-wind s ${state.currentSeat === 0 ? 'lit' : ''}`}>南</span>
+              </div>
+              <div className="mj-grid-e">{renderRiver(1, 'side')}</div>
+              <div className="mj-grid-s">{renderRiver(0, 'row')}</div>
+            </div>
           </div>
-        </div>
 
-        <div className="mj-opp-col">{renderOpponent(1)}</div>
+          {/* Right Opponent (East) */}
+          <div className="mj-opp-col">{renderOpponent(1)}</div>
+        </div>
       </main>
 
       {/* Row 4: Action & Tenpai Bar */}
@@ -248,22 +296,32 @@ export function MahjongTable({
         <div className="action-controls">
           {state.phase === 'claim_window' && game.playerClaims.length > 0 && !game.autoPlay ? (
             <>
-              {game.playerClaims.map((opt, idx) => (
-                <button
-                  key={`${opt.type}-${opt.tileKind}-${idx}`}
-                  type="button"
-                  className={`btn ${opt.type === 'hu' ? 'btn-gold' : opt.type === 'kong' ? 'btn-danger' : 'btn-green'}`}
-                  onClick={() => game.submitPlayerClaim(opt)}
-                >
-                  {opt.label}
-                </button>
-              ))}
+              {game.playerClaims.map((opt, idx) => {
+                const isRec = coachAdvice?.recommendedClaimType === opt.type &&
+                  coachAdvice?.recommendedClaimLabel === opt.label;
+                return (
+                  <button
+                    key={`${opt.type}-${opt.tileKind}-${idx}`}
+                    type="button"
+                    className={`btn ${
+                      opt.type === 'hu'
+                        ? 'btn-gold btn-play-ready'
+                        : opt.type === 'kong'
+                          ? 'btn-danger'
+                          : 'btn-green'
+                    } ${isRec ? 'btn-coach-glow' : ''}`}
+                    onClick={() => game.submitPlayerClaim(opt)}
+                  >
+                    {isRec ? '荐 ' : ''}{opt.label}
+                  </button>
+                );
+              })}
               <button
                 type="button"
-                className="btn btn-ghost"
+                className={`btn btn-ghost ${coachAdvice?.recommendedClaimType === 'pass' ? 'btn-coach-glow' : ''}`}
                 onClick={() => game.submitPlayerClaim('pass')}
               >
-                过
+                {coachAdvice?.recommendedClaimType === 'pass' ? '荐 ' : ''}过
               </button>
             </>
           ) : isPlayerDiscardTurn ? (
@@ -299,7 +357,7 @@ export function MahjongTable({
               ))}
               <button
                 type="button"
-                className="btn btn-green"
+                className={`btn btn-green ${game.selectedTileId ? 'btn-play-ready' : ''}`}
                 disabled={!game.selectedTileId}
                 onClick={game.discardSelected}
               >
@@ -318,23 +376,30 @@ export function MahjongTable({
         </div>
       </section>
 
-      {/* Row 5: Player Melds + Hand */}
-      <section className="mj-player-hand-row">
+      {/* Row 5: Player Melds + Rosewood Tile Rail */}
+      <section className="mj-player-rail">
         <MeldRow melds={state.melds[0]} />
         <div className="mj-hand-tiles">
-          {state.hands[0].map((t) => (
-            <MahjongTile
-              key={t.id}
-              tile={t}
-              size="normal"
-              selected={game.selectedTileId === t.id}
-              isLastDraw={t.id === state.lastDrawTileId && isPlayerDiscardTurn}
-              tenpaiHint={isPlayerDiscardTurn && game.tenpaiDiscards.has(t.kind)}
-              onClick={
-                isPlayerDiscardTurn ? () => game.selectOrDiscardTile(t.id) : undefined
-              }
-            />
-          ))}
+          {state.hands[0].map((t, idx) => {
+            const isFirstRecMatch =
+              recKind !== null &&
+              t.kind === recKind &&
+              state.hands[0].findIndex((x) => x.kind === recKind) === idx;
+            return (
+              <MahjongTile
+                key={t.id}
+                tile={t}
+                size="normal"
+                selected={game.selectedTileId === t.id}
+                isLastDraw={t.id === state.lastDrawTileId && isPlayerDiscardTurn}
+                tenpaiHint={isPlayerDiscardTurn && game.tenpaiDiscards.has(t.kind)}
+                coachRecommend={isFirstRecMatch}
+                onClick={
+                  isPlayerDiscardTurn ? () => game.selectOrDiscardTile(t.id) : undefined
+                }
+              />
+            );
+          })}
         </div>
       </section>
 

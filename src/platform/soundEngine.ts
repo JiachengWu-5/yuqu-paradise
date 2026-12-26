@@ -6,7 +6,7 @@
  * 2. Realistic tactile foley SFX (filtered noise poker slap, fan ruffle, Mahjong ivory clack, bomb rumble, rocket whoosh)
  * 3. Instant suspend on app backgrounding and 2.5s auto-suspend when quiet (no BGM playing).
  */
-export type BgmTheme = 'doudizhu' | 'mahjong' | null;
+export type BgmTheme = 'doudizhu' | 'mahjong' | 'uno' | null;
 
 const MIDI_FREQ = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 
@@ -184,7 +184,8 @@ class SoundEngine {
   ): AudioBuffer {
     const sr = ctx.sampleRate;
     const isDdz = theme === 'doudizhu';
-    const bpm = isDdz ? 124 : 96;
+    const isUno = theme === 'uno';
+    const bpm = isUno ? 128 : isDdz ? 124 : 96;
     const beatDur = 60 / bpm;
     const totalBeats = 32; // 8 bars of 4/4 -> seamless lively loop
     const totalLen = Math.floor(sr * beatDur * totalBeats);
@@ -274,7 +275,37 @@ class SoundEngine {
       }
     };
 
-    if (isDdz) {
+    if (isUno) {
+      // Vibrant 128 BPM Latin/Funk-pop marimba groove for UNO
+      const unoMelody: Array<[number, number, number]> = [
+        [0, 72, 0.5], [0.75, 76, 0.5], [1.5, 79, 0.5], [2, 81, 0.75], [3, 79, 0.5], [3.5, 76, 0.5],
+        [4, 74, 0.5], [4.75, 77, 0.5], [5.5, 81, 0.5], [6, 79, 1], [7, 74, 0.75],
+        [8, 76, 0.5], [8.75, 79, 0.5], [9.5, 83, 0.5], [10, 84, 0.75], [11, 81, 0.5], [11.5, 79, 0.5],
+        [12, 77, 0.5], [12.75, 76, 0.5], [13.5, 74, 0.5], [14, 72, 1.5],
+        [16, 79, 0.5], [16.5, 81, 0.5], [17.25, 84, 0.75], [18, 81, 0.5], [18.5, 79, 0.5], [19, 76, 0.75],
+        [20, 77, 0.5], [20.5, 79, 0.5], [21.25, 83, 0.75], [22, 81, 0.75], [23, 79, 0.75],
+        [24, 84, 0.5], [24.75, 81, 0.5], [25.5, 79, 0.5], [26, 76, 0.75], [27, 79, 0.5], [27.5, 76, 0.5],
+        [28, 74, 0.5], [28.5, 76, 0.5], [29, 79, 0.5], [29.5, 74, 0.5], [30, 72, 1.5],
+      ];
+      for (const [b, m, d] of unoMelody) {
+        addPluck(b, m, d * 0.9, 0.23, (b % 2 === 0 ? 0.28 : -0.22), 0.45);
+      }
+      const roots = [48, 50, 52, 53, 48, 55, 53, 48];
+      for (let bar = 0; bar < 8; bar++) {
+        const r = roots[bar];
+        const base = bar * 4;
+        addPluck(base, r, 0.75, 0.28, -0.3, 0.2);
+        addPluck(base + 1.5, r + 7, 0.6, 0.2, 0.2, 0.24);
+        addPluck(base + 2.5, r + 12, 0.7, 0.24, -0.2, 0.2);
+        addKick(base, 0.34);
+        addKick(base + 1.5, 0.2);
+        addKick(base + 2, 0.28);
+        addWood(base + 1, 920, 0.14, 0.35);
+        addWood(base + 3, 980, 0.15, -0.35);
+        addWood(base + 0.5, 1320, 0.06, 0.25);
+        addWood(base + 2.5, 1320, 0.06, -0.25);
+      }
+    } else if (isDdz) {
       // Cheerful C-major pentatonic Dou Dizhu melody (32 beats = 8 bars)
       const melody: Array<[number, number, number]> = [
         [0, 72, 0.5], [0.5, 76, 0.5], [1, 79, 0.75], [2, 76, 0.5], [2.5, 74, 0.5], [3, 72, 1],

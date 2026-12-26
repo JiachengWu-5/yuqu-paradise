@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
+  analyzeHandCoach,
   chooseAiClaim,
   chooseAiDiscard,
   chooseAiSelfAction,
@@ -10,6 +11,7 @@ import {
   mahjongReducer,
   toCounts,
   type ClaimOption,
+  type CoachAdvice,
   type HuResult,
   type MahjongState,
   type MjSeat,
@@ -30,6 +32,8 @@ export interface UseMahjongGameReturn {
   addedKongKinds: TileKind[];
   currentWaits: WaitingInfo[];
   tenpaiDiscards: Map<TileKind, WaitingInfo[]>;
+  coachAdvice: CoachAdvice | null;
+  tutorialMode: boolean;
   autoPlay: boolean;
   banner: string | null;
   startMatch: () => void;
@@ -41,11 +45,14 @@ export interface UseMahjongGameReturn {
   declareAddedKong: (kind: TileKind) => void;
   submitPlayerClaim: (choice: ClaimOption | 'pass') => void;
   toggleAutoPlay: () => void;
+  toggleTutorialMode: () => void;
+  setTutorialMode: (on: boolean) => void;
 }
 
 export function useMahjongGame(
   settings: AppSettings,
   onMatchFinished: (state: MahjongState) => void,
+  initialTutorialMode = false,
 ): UseMahjongGameReturn {
   const [state, dispatch] = useReducer(
     mahjongReducer,
@@ -60,6 +67,7 @@ export function useMahjongGame(
 
   const [selectedTileId, setSelectedTileId] = useState<string | null>(null);
   const [autoPlay, setAutoPlay] = useState(false);
+  const [tutorialMode, setTutorialMode] = useState(initialTutorialMode);
   const [banner, setBanner] = useState<string | null>(null);
   const [isBackgrounded, setIsBackgrounded] = useState(() =>
     powerManager.isBackgrounded(),
@@ -295,6 +303,13 @@ export function useMahjongGame(
     return findTenpaiDiscards(state.hands[0], state.melds[0]);
   }, [state.phase, state.currentSeat, state.hands, state.melds]);
 
+  const coachAdvice = useMemo(() => {
+    if (!tutorialMode || state.phase === 'idle' || state.phase === 'finished') {
+      return null;
+    }
+    return analyzeHandCoach(state, 0);
+  }, [tutorialMode, state]);
+
   const startMatch = useCallback(() => {
     setAutoPlay(false);
     setSelectedTileId(null);
@@ -400,6 +415,10 @@ export function useMahjongGame(
     setAutoPlay((p) => !p);
   }, []);
 
+  const toggleTutorialMode = useCallback(() => {
+    setTutorialMode((p) => !p);
+  }, []);
+
   return {
     state,
     selectedTileId,
@@ -409,6 +428,8 @@ export function useMahjongGame(
     addedKongKinds,
     currentWaits,
     tenpaiDiscards,
+    coachAdvice,
+    tutorialMode,
     autoPlay,
     banner,
     startMatch,
@@ -420,5 +441,7 @@ export function useMahjongGame(
     declareAddedKong,
     submitPlayerClaim,
     toggleAutoPlay,
+    toggleTutorialMode,
+    setTutorialMode,
   };
 }
