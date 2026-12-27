@@ -1,0 +1,53 @@
+name: Build iOS IPA (Unsigned Sideload)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ios-unsigned:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build web assets
+        run: npm run build
+
+      - name: Add @capacitor/ios & sync
+        run: |
+          npm install --no-save @capacitor/ios@^7.4.0
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Build unsigned iOS .app & package .ipa
+        run: |
+          xcodebuild -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            -derivedDataPath build-ios
+          mkdir -p Payload
+          cp -r build-ios/Build/Products/Release-iphoneos/App.app Payload/
+          zip -r qingyi-unsigned.ipa Payload
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: qingyi-ios-unsigned-ipa
+          path: qingyi-unsigned.ipa
+          retention-days: 30

@@ -18,10 +18,11 @@ import {
   type TileKind,
   type WaitingInfo,
 } from '../engine';
-import { triggerHaptic } from '../../../platform/nativeBridge';
+import { triggerHapticPattern } from '../../../platform/nativeBridge';
 import { powerManager } from '../../../platform/powerManager';
 import { soundEngine } from '../../../platform/soundEngine';
 import type { AppSettings } from '../../../platform/types';
+import type { VfxEvent } from '../../../ui/VfxOverlay';
 
 export interface UseMahjongGameReturn {
   state: MahjongState;
@@ -36,6 +37,7 @@ export interface UseMahjongGameReturn {
   tutorialMode: boolean;
   autoPlay: boolean;
   banner: string | null;
+  vfxEvent: VfxEvent | null;
   startMatch: () => void;
   resetToLobby: () => void;
   selectOrDiscardTile: (tileId: string) => void;
@@ -69,12 +71,15 @@ export function useMahjongGame(
   const [autoPlay, setAutoPlay] = useState(false);
   const [tutorialMode, setTutorialMode] = useState(initialTutorialMode);
   const [banner, setBanner] = useState<string | null>(null);
+  const [vfxEvent, setVfxEvent] = useState<VfxEvent | null>(null);
   const [isBackgrounded, setIsBackgrounded] = useState(() =>
     powerManager.isBackgrounded(),
   );
 
   const recordedMatchIdRef = useRef<number>(-1);
   const bannerTimerRef = useRef<number | null>(null);
+  const vfxTimerRef = useRef<number | null>(null);
+  const vfxIdRef = useRef(0);
   const lastBannerRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -92,11 +97,39 @@ export function useMahjongGame(
     });
   }, [settings.cheats.multiplierBoost]);
 
-  // Show brief banner whenever reducer sets lastBanner
+  const emitVfx = useCallback(
+    (kind: VfxEvent['kind'], title?: string, subtitle?: string, accent?: string, ms = 1100) => {
+      if (vfxTimerRef.current !== null) window.clearTimeout(vfxTimerRef.current);
+      vfxIdRef.current += 1;
+      setVfxEvent({ id: vfxIdRef.current, kind, title, subtitle, accent });
+      vfxTimerRef.current = window.setTimeout(() => setVfxEvent(null), ms);
+    },
+    [],
+  );
+
+  // Show brief banner + dramatic VFX/haptics whenever reducer sets lastBanner
   useEffect(() => {
     if (state.lastBanner && state.lastBanner !== lastBannerRef.current) {
       lastBannerRef.current = state.lastBanner;
       setBanner(state.lastBanner);
+      const b = state.lastBanner;
+      if (b.includes('自摸') || b.includes('胡')) {
+        soundEngine.playHuFanfare();
+        triggerHapticPattern('hu_win', settings.hapticsEnabled, settings.powerMode);
+        emitVfx('mj_hu', b.includes('自摸') ? '自摸胡!' : '胡牌!', b, '#fde047', 1450);
+      } else if (b.includes('杠')) {
+        soundEngine.playKong();
+        triggerHapticPattern('kong', settings.hapticsEnabled, settings.powerMode);
+        emitVfx('mj_kong', '杠!', b, '#f59e0b', 1100);
+      } else if (b.includes('碰')) {
+        soundEngine.playChiPong();
+        triggerHapticPattern('chi_pong', settings.hapticsEnabled, settings.powerMode);
+        emitVfx('mj_pong', '碰!', b, '#34d399', 820);
+      } else if (b.includes('吃')) {
+        soundEngine.playChiPong();
+        triggerHapticPattern('chi_pong', settings.hapticsEnabled, settings.powerMode);
+        emitVfx('mj_chi', '吃!', b, '#10b981', 820);
+      }
       if (bannerTimerRef.current !== null) {
         window.clearTimeout(bannerTimerRef.current);
       }
@@ -106,11 +139,12 @@ export function useMahjongGame(
     } else if (!state.lastBanner) {
       lastBannerRef.current = null;
     }
-  }, [state.lastBanner, state.matchId]);
+  }, [state.lastBanner, state.matchId, settings.hapticsEnabled, settings.powerMode, emitVfx]);
 
   useEffect(() => {
     return () => {
       if (bannerTimerRef.current !== null) window.clearTimeout(bannerTimerRef.current);
+      if (vfxTimerRef.current !== null) window.clearTimeout(vfxTimerRef.current);
     };
   }, []);
 
@@ -336,7 +370,8 @@ export function useMahjongGame(
     (tileId: string) => {
       if (state.phase !== 'playing_discard' || state.currentSeat !== 0) return;
       soundEngine.playTileClack();
-      triggerHaptic('light', settings.hapticsEnabled, settings.powerMode);
+      triggerHapticPattern('tile_slap', settings.hapticsEnabled, settings.powerMode);
+      emitVfx('mj_slap', undefined, undefined, '#6ee7b7', 400);
       dispatch({
         type: 'DISCARD_TILE',
         seat: 0,
@@ -344,7 +379,7 @@ export function useMahjongGame(
         freezeAiClaims: settings.cheats.mjFreezeAi,
       });
     },
-    [state.phase, state.currentSeat, settings.hapticsEnabled, settings.powerMode, settings.cheats.mjFreezeAi],
+    [state.phase, state.currentSeat, settings.hapticsEnabled, settings.powerMode, settings.cheats.mjFreezeAi, emitVfx],
   );
 
   const selectOrDiscardTile = useCallback(
@@ -372,15 +407,15 @@ export function useMahjongGame(
   }, []);
 
   const declareConcealedKong = useCallback((kind: TileKind) => {
-    soundEngine.playCombo();
-    triggerHaptic('medium', settings.hapticsEnabled, settings.powerMode);
+    soundEngine.playKong();
+    triggerHapticPattern('kong', settings.hapticsEnabled, settings.powerMode);
     dispatch({ type: 'DECLARE_CONCEALED_KONG', seat: 0, tileKind: kind });
   }, [settings.hapticsEnabled, settings.powerMode]);
 
   const declareAddedKong = useCallback(
     (kind: TileKind) => {
-      soundEngine.playCombo();
-      triggerHaptic('medium', settings.hapticsEnabled, settings.powerMode);
+      soundEngine.playKong();
+      triggerHapticPattern('kong', settings.hapticsEnabled, settings.powerMode);
       dispatch({
         type: 'DECLARE_ADDED_KONG',
         seat: 0,
@@ -396,8 +431,16 @@ export function useMahjongGame(
       if (state.phase !== 'claim_window') return;
       const aiDecisions = computeAiClaimDecisions(state);
       if (choice !== 'pass') {
-        soundEngine.playCombo();
-        triggerHaptic('medium', settings.hapticsEnabled, settings.powerMode);
+        if (choice.type === 'hu') {
+          soundEngine.playHuFanfare();
+          triggerHapticPattern('hu_win', settings.hapticsEnabled, settings.powerMode);
+        } else if (choice.type === 'kong') {
+          soundEngine.playKong();
+          triggerHapticPattern('kong', settings.hapticsEnabled, settings.powerMode);
+        } else {
+          soundEngine.playChiPong();
+          triggerHapticPattern('chi_pong', settings.hapticsEnabled, settings.powerMode);
+        }
       } else {
         soundEngine.playPass();
       }
@@ -432,6 +475,7 @@ export function useMahjongGame(
     tutorialMode,
     autoPlay,
     banner,
+    vfxEvent,
     startMatch,
     resetToLobby,
     selectOrDiscardTile,

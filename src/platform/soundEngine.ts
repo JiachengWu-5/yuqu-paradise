@@ -1,12 +1,25 @@
 /**
  * Zero-asset Web Audio engine featuring:
- * 1. Pre-rendered seamless stereo pentatonic BGM AudioBuffers (zero JS timer loops = ultra low battery!)
- *    - 'doudizhu': cheerful 124 BPM C-major pentatonic plucked guzheng/banjo + walking bass + woodblock beat
- *    - 'mahjong': cozy 96 BPM G-major pentatonic tea-house guzheng arpeggio + gentle flute + clave pulse
- * 2. Realistic tactile foley SFX (filtered noise poker slap, fan ruffle, Mahjong ivory clack, bomb rumble, rocket whoosh)
- * 3. Instant suspend on app backgrounding and 2.5s auto-suspend when quiet (no BGM playing).
+ * 1. Pre-rendered seamless stereo BGM AudioBuffers (zero JS timer loops = ultra low battery!)
+ *    - 'doudizhu': cheerful 124 BPM C-major pentatonic plucked guzheng/banjo + walking bass
+ *    - 'mahjong': cozy 96 BPM G-major pentatonic tea-house guzheng arpeggio + gentle flute
+ *    - 'uno': vibrant 128 BPM Latin/Funk-pop marimba groove
+ *    - 'xiangqi': contemplative 84 BPM Chinese guqin/guzheng + martial drum
+ *    - 'casual': bright 112 BPM kalimba/marimba pentatonic groove (Spider / Match-3 / Lianliankan)
+ *    - 'party': upbeat 120 BPM jazz-pop walking bass + brassy pluck (Ludo / Monopoly)
+ *    - 'fashion': chic 102 BPM warm electric-piano chords + subtle bossa woodblock (Dress-Up)
+ * 2. Realistic tactile foley SFX for cards, Mahjong, chess, dice, combos, coins & camera shutter.
+ * 3. Instant suspend on app backgrounding and 2.5s auto-suspend when quiet.
  */
-export type BgmTheme = 'doudizhu' | 'mahjong' | 'uno' | 'xiangqi' | null;
+export type BgmTheme =
+  | 'doudizhu'
+  | 'mahjong'
+  | 'uno'
+  | 'xiangqi'
+  | 'casual'
+  | 'party'
+  | 'fashion'
+  | null;
 
 const MIDI_FREQ = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 
@@ -52,7 +65,6 @@ class SoundEngine {
     }
   }
 
-  /** Call inside any user gesture (click/tap) so WebView/Chrome unlocks AudioContext */
   resumeIfNeeded(): void {
     if (this.backgrounded) return;
     if (!this.sfxEnabled && !this.bgmEnabled) return;
@@ -127,7 +139,7 @@ class SoundEngine {
 
   private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
     if (this.noiseBuffer) return this.noiseBuffer;
-    const len = Math.floor(ctx.sampleRate * 0.4);
+    const len = Math.floor(ctx.sampleRate * 0.45);
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = buf.getChannelData(0);
     for (let i = 0; i < len; i++) {
@@ -177,18 +189,23 @@ class SoundEngine {
     this.bgmActiveTheme = this.currentTheme;
   }
 
-  /** Synthesizes a seamless looping stereo AudioBuffer directly into PCM samples (once per theme) */
   private renderBgmLoop(
     ctx: AudioContext,
     theme: Exclude<BgmTheme, null>,
   ): AudioBuffer {
     const sr = ctx.sampleRate;
-    const isDdz = theme === 'doudizhu';
-    const isUno = theme === 'uno';
-    const isXq = theme === 'xiangqi';
-    const bpm = isUno ? 128 : isDdz ? 124 : isXq ? 84 : 96;
+    const bpmMap: Record<Exclude<BgmTheme, null>, number> = {
+      doudizhu: 124,
+      mahjong: 96,
+      uno: 128,
+      xiangqi: 84,
+      casual: 112,
+      party: 120,
+      fashion: 102,
+    };
+    const bpm = bpmMap[theme];
     const beatDur = 60 / bpm;
-    const totalBeats = 32; // 8 bars of 4/4 -> seamless lively loop
+    const totalBeats = 32;
     const totalLen = Math.floor(sr * beatDur * totalBeats);
     const buffer = ctx.createBuffer(2, totalLen, sr);
     const L = buffer.getChannelData(0);
@@ -201,6 +218,7 @@ class SoundEngine {
       amp: number,
       pan: number,
       bright: number,
+      decay = 4.6,
     ) => {
       const startIdx = Math.floor(startBeat * beatDur * sr);
       const durSamples = Math.floor(durBeats * beatDur * sr);
@@ -212,12 +230,42 @@ class SoundEngine {
         if (idx >= totalLen) break;
         const t = i / sr;
         const attack = Math.min(1, i / (sr * 0.006));
-        const env = attack * Math.exp(-t * (isDdz ? 6.2 : 3.4));
+        const env = attack * Math.exp(-t * decay);
         const wave =
           Math.sin(2 * Math.PI * freq * t) +
           bright * Math.sin(4 * Math.PI * freq * t) * Math.exp(-t * 9) +
           bright * 0.45 * Math.sin(6 * Math.PI * freq * t) * Math.exp(-t * 14);
         const s = wave * env * amp;
+        L[idx] += s * panL;
+        R[idx] += s * panR;
+      }
+    };
+
+    const addPad = (
+      startBeat: number,
+      midi: number,
+      durBeats: number,
+      amp: number,
+      pan = 0,
+    ) => {
+      const startIdx = Math.floor(startBeat * beatDur * sr);
+      const durSamples = Math.floor(durBeats * beatDur * sr);
+      const freq = MIDI_FREQ(midi);
+      const panL = Math.cos(((pan + 1) * Math.PI) / 4);
+      const panR = Math.sin(((pan + 1) * Math.PI) / 4);
+      for (let i = 0; i < durSamples; i++) {
+        const idx = startIdx + i;
+        if (idx >= totalLen) break;
+        const t = i / sr;
+        const p = i / durSamples;
+        const env =
+          Math.sin(Math.min(1, p / 0.08) * (Math.PI / 2)) *
+          Math.pow(1 - Math.max(0, (p - 0.65) / 0.35), 1.4);
+        const s =
+          (Math.sin(2 * Math.PI * freq * t) +
+            0.18 * Math.sin(4 * Math.PI * freq * t) * Math.exp(-t * 2.5)) *
+          env *
+          amp;
         L[idx] += s * panL;
         R[idx] += s * panR;
       }
@@ -237,11 +285,15 @@ class SoundEngine {
         if (idx >= totalLen) break;
         const t = i / sr;
         const p = i / durSamples;
-        const env = Math.sin(Math.min(1, p / 0.14) * (Math.PI / 2)) *
+        const env =
+          Math.sin(Math.min(1, p / 0.14) * (Math.PI / 2)) *
           Math.pow(1 - Math.max(0, (p - 0.72) / 0.28), 1.5);
         const vibrato = 1 + 0.004 * Math.sin(2 * Math.PI * 5.2 * t);
-        const s = (Math.sin(2 * Math.PI * freq * vibrato * t) +
-          0.14 * Math.sin(4 * Math.PI * freq * t)) * env * amp;
+        const s =
+          (Math.sin(2 * Math.PI * freq * vibrato * t) +
+            0.14 * Math.sin(4 * Math.PI * freq * t)) *
+          env *
+          amp;
         L[idx] += s * 0.65;
         R[idx] += s * 0.75;
       }
@@ -276,8 +328,79 @@ class SoundEngine {
       }
     };
 
-    if (isXq) {
-      // Contemplative 84 BPM Chinese guqin/guzheng + deep martial drum loop
+    if (theme === 'casual') {
+      // Bright 112 BPM kalimba/marimba pentatonic groove for Spider / Match-3 / Lianliankan
+      const chords = [
+        [60, 64, 67, 72], [57, 60, 64, 69], [53, 57, 60, 65], [55, 59, 62, 67],
+        [60, 64, 67, 72], [59, 62, 67, 71], [57, 60, 64, 69], [55, 62, 67, 74],
+      ];
+      for (let bar = 0; bar < 8; bar++) {
+        const c = chords[bar];
+        const base = bar * 4;
+        for (let i = 0; i < 4; i++) {
+          addPluck(base + i, c[i] + 12, 1.0, 0.16, i % 2 === 0 ? -0.3 : 0.3, 0.25, 5.2);
+          addPluck(base + i + 0.5, c[(i + 2) % 4] + 12, 0.7, 0.1, i % 2 === 0 ? 0.3 : -0.3, 0.2, 6.4);
+        }
+        addPluck(base, c[0] - 12, 2.2, 0.2, -0.15, 0.12, 3.0);
+        addWood(base + 1, 980, 0.08, 0.25);
+        addWood(base + 3, 1080, 0.09, -0.25);
+      }
+    } else if (theme === 'party') {
+      // Upbeat 120 BPM bouncy jazz-pop walking bass + brassy pluck for Ludo / Monopoly
+      const walk = [
+        [48, 52, 55, 57], [50, 53, 57, 55], [53, 57, 60, 59], [55, 59, 62, 53],
+        [48, 52, 55, 60], [57, 55, 53, 52], [50, 53, 55, 59], [55, 53, 52, 50],
+      ];
+      const lead: Array<[number, number, number]> = [
+        [0, 72, 0.7], [1, 76, 0.5], [1.5, 79, 1], [3, 76, 0.5],
+        [4, 74, 0.7], [5, 77, 0.7], [6, 81, 1.2], [7.5, 79, 0.4],
+        [8, 76, 0.7], [9, 79, 0.7], [10, 84, 1.2], [11.5, 81, 0.4],
+        [12, 79, 1], [13.5, 74, 0.5], [14, 72, 1.5],
+        [16, 72, 0.5], [16.5, 76, 0.5], [17, 79, 0.75], [18, 84, 1.2], [19.5, 83, 0.4],
+        [20, 81, 0.7], [21, 79, 0.5], [21.5, 77, 0.7], [22.5, 76, 0.7], [23.5, 74, 0.4],
+        [24, 74, 0.7], [25, 79, 0.7], [26, 83, 1.1], [27.5, 81, 0.4],
+        [28, 79, 0.8], [29, 74, 0.5], [29.5, 76, 0.5], [30, 72, 1.6],
+      ];
+      for (const [b, m, d] of lead) {
+        addPluck(b, m, d * 0.95, 0.21, 0.2, 0.42, 5.4);
+      }
+      for (let bar = 0; bar < 8; bar++) {
+        const base = bar * 4;
+        for (let q = 0; q < 4; q++) {
+          addPluck(base + q, walk[bar][q], 0.85, 0.25, -0.22, 0.16, 4.8);
+        }
+        addKick(base, 0.3);
+        addKick(base + 2, 0.26);
+        addWood(base + 1, 900, 0.11, 0.32);
+        addWood(base + 3, 960, 0.12, -0.32);
+      }
+    } else if (theme === 'fashion') {
+      // Chic 102 BPM warm electric-piano chords + subtle bossa woodblock for Dress-Up
+      const prog = [
+        [60, 64, 67, 71], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 65],
+        [60, 64, 67, 71], [62, 65, 69, 72], [59, 62, 67, 71], [55, 59, 64, 67],
+      ];
+      for (let bar = 0; bar < 8; bar++) {
+        const ch = prog[bar];
+        const base = bar * 4;
+        for (let j = 0; j < ch.length; j++) {
+          addPad(base, ch[j], 1.9, 0.085, (j - 1.5) * 0.25);
+          addPad(base + 2.25, ch[j], 1.65, 0.07, (1.5 - j) * 0.25);
+        }
+        addPluck(base, ch[0] - 12, 2.0, 0.18, -0.2, 0.1, 3.0);
+        addPluck(base + 2.5, ch[0] - 5, 1.2, 0.14, -0.1, 0.12, 3.5);
+        addWood(base, 720, 0.06, 0.2);
+        addWood(base + 1.5, 860, 0.07, -0.2);
+        addWood(base + 3, 760, 0.06, 0.2);
+      }
+      const motif: Array<[number, number, number]> = [
+        [0.5, 76, 1.2], [2, 79, 1.5], [4.5, 74, 1.2], [6, 76, 1.6],
+        [8.5, 72, 1.2], [10, 76, 1.5], [12.5, 74, 1.2], [14, 71, 1.8],
+        [16.5, 79, 1.2], [18, 83, 1.5], [20.5, 81, 1.2], [22, 79, 1.6],
+        [24.5, 76, 1.2], [26, 74, 1.5], [28.5, 76, 1.2], [30, 72, 1.8],
+      ];
+      for (const [b, m, d] of motif) addFlute(b, m, d, 0.11);
+    } else if (theme === 'xiangqi') {
       const melody: Array<[number, number, number]> = [
         [0, 62, 2], [2, 67, 1], [3, 69, 1],
         [4, 74, 2.5], [6.5, 72, 1.5],
@@ -289,18 +412,17 @@ class SoundEngine {
         [28, 62, 2], [30, 57, 2],
       ];
       for (const [b, m, d] of melody) {
-        addPluck(b, m, d * 1.15, 0.2, 0.08, 0.3);
+        addPluck(b, m, d * 1.15, 0.2, 0.08, 0.3, 3.4);
       }
       const bass = [50, 55, 50, 45, 55, 57, 50, 45];
       for (let bar = 0; bar < 8; bar++) {
         const base = bar * 4;
-        addPluck(base, bass[bar], 2.8, 0.22, -0.25, 0.14);
+        addPluck(base, bass[bar], 2.8, 0.22, -0.25, 0.14, 3.2);
         addKick(base, 0.32);
         if (bar % 2 === 1) addKick(base + 2.5, 0.2);
         addWood(base + 2, 520, 0.09, 0.2);
       }
-    } else if (isUno) {
-      // Vibrant 128 BPM Latin/Funk-pop marimba groove for UNO
+    } else if (theme === 'uno') {
       const unoMelody: Array<[number, number, number]> = [
         [0, 72, 0.5], [0.75, 76, 0.5], [1.5, 79, 0.5], [2, 81, 0.75], [3, 79, 0.5], [3.5, 76, 0.5],
         [4, 74, 0.5], [4.75, 77, 0.5], [5.5, 81, 0.5], [6, 79, 1], [7, 74, 0.75],
@@ -312,15 +434,15 @@ class SoundEngine {
         [28, 74, 0.5], [28.5, 76, 0.5], [29, 79, 0.5], [29.5, 74, 0.5], [30, 72, 1.5],
       ];
       for (const [b, m, d] of unoMelody) {
-        addPluck(b, m, d * 0.9, 0.23, (b % 2 === 0 ? 0.28 : -0.22), 0.45);
+        addPluck(b, m, d * 0.9, 0.23, b % 2 === 0 ? 0.28 : -0.22, 0.45, 5.8);
       }
       const roots = [48, 50, 52, 53, 48, 55, 53, 48];
       for (let bar = 0; bar < 8; bar++) {
         const r = roots[bar];
         const base = bar * 4;
-        addPluck(base, r, 0.75, 0.28, -0.3, 0.2);
-        addPluck(base + 1.5, r + 7, 0.6, 0.2, 0.2, 0.24);
-        addPluck(base + 2.5, r + 12, 0.7, 0.24, -0.2, 0.2);
+        addPluck(base, r, 0.75, 0.28, -0.3, 0.2, 5.5);
+        addPluck(base + 1.5, r + 7, 0.6, 0.2, 0.2, 0.24, 5.5);
+        addPluck(base + 2.5, r + 12, 0.7, 0.24, -0.2, 0.2, 5.5);
         addKick(base, 0.34);
         addKick(base + 1.5, 0.2);
         addKick(base + 2, 0.28);
@@ -329,8 +451,7 @@ class SoundEngine {
         addWood(base + 0.5, 1320, 0.06, 0.25);
         addWood(base + 2.5, 1320, 0.06, -0.25);
       }
-    } else if (isDdz) {
-      // Cheerful C-major pentatonic Dou Dizhu melody (32 beats = 8 bars)
+    } else if (theme === 'doudizhu') {
       const melody: Array<[number, number, number]> = [
         [0, 72, 0.5], [0.5, 76, 0.5], [1, 79, 0.75], [2, 76, 0.5], [2.5, 74, 0.5], [3, 72, 1],
         [4, 74, 0.5], [4.5, 76, 0.5], [5, 79, 0.5], [5.5, 81, 0.5], [6, 79, 1.5],
@@ -342,18 +463,16 @@ class SoundEngine {
         [28, 72, 0.5], [28.5, 69, 0.5], [29, 72, 0.75], [30, 76, 0.5], [30.5, 74, 0.5], [31, 72, 1],
       ];
       for (const [b, m, d] of melody) {
-        addPluck(b, m, d * 1.1, 0.24, 0.2, 0.36);
+        addPluck(b, m, d * 1.1, 0.24, 0.2, 0.36, 6.2);
       }
-      // Walking bouncy bass + off-beat guzheng chord plucks
       const bassRoots = [48, 48, 53, 55, 57, 53, 55, 48];
       for (let bar = 0; bar < 8; bar++) {
         const root = bassRoots[bar];
         const base = bar * 4;
-        addPluck(base, root, 0.9, 0.26, -0.25, 0.14);
-        addPluck(base + 1, root + 7, 0.7, 0.16, -0.2, 0.18);
-        addPluck(base + 2, root + 12, 0.85, 0.22, -0.25, 0.16);
-        addPluck(base + 3, root + 7, 0.7, 0.16, -0.2, 0.18);
-        // Light upbeat groove
+        addPluck(base, root, 0.9, 0.26, -0.25, 0.14, 6.2);
+        addPluck(base + 1, root + 7, 0.7, 0.16, -0.2, 0.18, 6.2);
+        addPluck(base + 2, root + 12, 0.85, 0.22, -0.25, 0.16, 6.2);
+        addPluck(base + 3, root + 7, 0.7, 0.16, -0.2, 0.18, 6.2);
         addKick(base, 0.28);
         addKick(base + 2, 0.22);
         addWood(base + 1, 760, 0.12, -0.35);
@@ -361,7 +480,6 @@ class SoundEngine {
         addWood(base + 1.5, 1120, 0.06, 0.2);
       }
     } else {
-      // Cozy G-major pentatonic tea-house Mahjong loop (32 beats = 8 bars)
       const arps = [
         [55, 59, 62, 67], [52, 55, 59, 64], [50, 55, 57, 62], [48, 52, 55, 60],
         [55, 59, 62, 67], [57, 60, 64, 69], [50, 57, 62, 66], [55, 62, 67, 71],
@@ -371,7 +489,7 @@ class SoundEngine {
         const base = bar * 4;
         for (let step = 0; step < 8; step++) {
           const note = chord[step % chord.length] + (step >= 4 ? 12 : 0);
-          addPluck(base + step * 0.5, note, 1.4, 0.12, step % 2 === 0 ? -0.35 : 0.35, 0.28);
+          addPluck(base + step * 0.5, note, 1.4, 0.12, step % 2 === 0 ? -0.35 : 0.35, 0.28, 3.4);
         }
         addWood(base, 640, 0.08, -0.2);
         addWood(base + 2.5, 790, 0.06, 0.25);
@@ -386,12 +504,9 @@ class SoundEngine {
         [24, 78, 1], [25, 76, 1], [26, 74, 2],
         [28, 79, 1.5], [29.5, 76, 0.5], [30, 79, 2],
       ];
-      for (const [b, m, d] of fluteLine) {
-        addFlute(b, m, d, 0.18);
-      }
+      for (const [b, m, d] of fluteLine) addFlute(b, m, d, 0.18);
     }
 
-    // Soft limiter to guarantee zero clipping
     for (let i = 0; i < totalLen; i++) {
       L[i] = Math.tanh(L[i]);
       R[i] = Math.tanh(R[i]);
@@ -455,7 +570,6 @@ class SoundEngine {
     osc.stop(t0 + duration + 0.02);
   }
 
-  /** Soft paper flick when selecting/lifting a card */
   playSelectTick(): void {
     const ctx = this.getSfxContext();
     if (!ctx) return;
@@ -463,7 +577,6 @@ class SoundEngine {
     this.tone(ctx, 880, 560, 0.035, 'triangle', 0.045);
   }
 
-  /** Tactile poker card slap; plays a rapid fan ruffle for combos >= 4 cards */
   playCardSnap(count = 1): void {
     const ctx = this.getSfxContext();
     if (!ctx) return;
@@ -478,7 +591,6 @@ class SoundEngine {
     }
   }
 
-  /** Authentic Mahjong ivory-on-felt resonant click-clack */
   playTileClack(): void {
     const ctx = this.getSfxContext();
     if (!ctx) return;
@@ -488,7 +600,6 @@ class SoundEngine {
     this.tone(ctx, 210, 82, 0.065, 'triangle', 0.12);
   }
 
-  /** Heavy carved wooden Xiangqi piece thud on rosewood board */
   playChessClack(): void {
     const ctx = this.getSfxContext();
     if (!ctx) return;
@@ -497,7 +608,6 @@ class SoundEngine {
     this.tone(ctx, 150, 58, 0.11, 'sine', 0.16);
   }
 
-  /** Sharp brass gong chime when declaring Check (将军!) */
   playCheck(): void {
     const ctx = this.getSfxContext();
     if (!ctx) return;
@@ -523,18 +633,107 @@ class SoundEngine {
   playBomb(): void {
     const ctx = this.getSfxContext();
     if (!ctx) return;
-    this.tone(ctx, 145, 36, 0.34, 'sawtooth', 0.19, 0);
-    this.tone(ctx, 92, 32, 0.38, 'triangle', 0.2, 0.02);
-    this.playNoiseBurst(ctx, 0.36, 'lowpass', 580, 0.8, 0.32, 0);
+    this.tone(ctx, 145, 34, 0.38, 'sawtooth', 0.2, 0);
+    this.tone(ctx, 92, 30, 0.42, 'triangle', 0.22, 0.02);
+    this.playNoiseBurst(ctx, 0.42, 'lowpass', 560, 0.8, 0.34, 0);
   }
 
   playRocket(): void {
     const ctx = this.getSfxContext();
     if (!ctx) return;
-    this.tone(ctx, 310, 1280, 0.22, 'sawtooth', 0.12, 0);
-    this.playNoiseBurst(ctx, 0.24, 'bandpass', 1100, 0.7, 0.18, 0);
-    this.tone(ctx, 150, 34, 0.42, 'triangle', 0.24, 0.18);
-    this.playNoiseBurst(ctx, 0.4, 'lowpass', 620, 0.7, 0.34, 0.18);
+    this.tone(ctx, 300, 1480, 0.24, 'sawtooth', 0.13, 0);
+    this.playNoiseBurst(ctx, 0.24, 'bandpass', 1100, 0.7, 0.19, 0);
+    this.tone(ctx, 150, 32, 0.44, 'triangle', 0.25, 0.18);
+    this.playNoiseBurst(ctx, 0.42, 'lowpass', 620, 0.7, 0.35, 0.18);
+  }
+
+  /** Jet engine fly-by sweep + double bass thump for Airplane combos */
+  playAirplane(): void {
+    const ctx = this.getSfxContext();
+    if (!ctx) return;
+    this.tone(ctx, 220, 740, 0.18, 'sawtooth', 0.09, 0);
+    this.tone(ctx, 740, 190, 0.26, 'sawtooth', 0.08, 0.17);
+    this.playNoiseBurst(ctx, 0.36, 'bandpass', 1450, 0.9, 0.22, 0.02);
+    this.tone(ctx, 125, 48, 0.16, 'triangle', 0.18, 0.08);
+    this.tone(ctx, 115, 42, 0.2, 'triangle', 0.18, 0.24);
+  }
+
+  /** Jade chime + resonant ivory slap for Mahjong Chi / Pong */
+  playChiPong(): void {
+    const ctx = this.getSfxContext();
+    if (!ctx) return;
+    this.playNoiseBurst(ctx, 0.03, 'bandpass', 2800, 2.2, 0.22, 0);
+    this.tone(ctx, 1046, 1318, 0.12, 'triangle', 0.14, 0.01);
+    this.tone(ctx, 1568, 1568, 0.18, 'sine', 0.1, 0.05);
+  }
+
+  /** Thunderous drum + golden bell impact for Mahjong Kong */
+  playKong(): void {
+    const ctx = this.getSfxContext();
+    if (!ctx) return;
+    this.tone(ctx, 150, 42, 0.32, 'triangle', 0.24, 0);
+    this.playNoiseBurst(ctx, 0.22, 'lowpass', 900, 0.9, 0.28, 0);
+    this.tone(ctx, 880, 860, 0.32, 'triangle', 0.14, 0.02);
+    this.tone(ctx, 1760, 1720, 0.28, 'sine', 0.09, 0.04);
+  }
+
+  /** Celebratory pentatonic fanfare + gong for Mahjong Hu */
+  playHuFanfare(): void {
+    const ctx = this.getSfxContext();
+    if (!ctx) return;
+    const notes = [523, 659, 784, 1046, 1318];
+    notes.forEach((f, i) => {
+      this.tone(ctx, f, f, 0.22 + i * 0.04, 'triangle', 0.14, i * 0.065);
+    });
+    this.tone(ctx, 220, 180, 0.55, 'sine', 0.2, 0.02);
+    this.playNoiseBurst(ctx, 0.32, 'bandpass', 1200, 0.8, 0.2, 0.05);
+  }
+
+  /** Rapid wooden/ivory dice rattle */
+  playDiceRoll(): void {
+    const ctx = this.getSfxContext();
+    if (!ctx) return;
+    const times = [0, 0.055, 0.115, 0.185, 0.265];
+    times.forEach((t, i) => {
+      this.playNoiseBurst(ctx, 0.025, 'bandpass', 1900 + i * 240, 2.0, 0.18, t);
+      this.tone(ctx, 580 + i * 75, 290, 0.035, 'triangle', 0.09, t);
+    });
+  }
+
+  playStepTick(): void {
+    const ctx = this.getSfxContext();
+    if (!ctx) return;
+    this.tone(ctx, 640, 420, 0.045, 'triangle', 0.09);
+  }
+
+  playCoin(): void {
+    const ctx = this.getSfxContext();
+    if (!ctx) return;
+    this.tone(ctx, 1318, 1318, 0.09, 'sine', 0.12, 0);
+    this.tone(ctx, 1760, 1760, 0.18, 'sine', 0.12, 0.065);
+  }
+
+  playMatchPop(combo = 1): void {
+    const ctx = this.getSfxContext();
+    if (!ctx) return;
+    const base = 440 * Math.pow(1.08, Math.min(combo - 1, 10));
+    this.tone(ctx, base, base * 1.45, 0.11, 'triangle', 0.14, 0);
+    this.tone(ctx, base * 2, base * 2.1, 0.08, 'sine', 0.07, 0.03);
+  }
+
+  playLinkZap(): void {
+    const ctx = this.getSfxContext();
+    if (!ctx) return;
+    this.tone(ctx, 1480, 620, 0.09, 'sawtooth', 0.07, 0);
+    this.tone(ctx, 784, 1568, 0.11, 'triangle', 0.11, 0.02);
+  }
+
+  playShutter(): void {
+    const ctx = this.getSfxContext();
+    if (!ctx) return;
+    this.playNoiseBurst(ctx, 0.035, 'highpass', 2200, 1.0, 0.24, 0);
+    this.playNoiseBurst(ctx, 0.04, 'bandpass', 1500, 1.5, 0.2, 0.055);
+    this.tone(ctx, 1046, 1568, 0.18, 'sine', 0.1, 0.12);
   }
 
   playCombo(): void {

@@ -15,11 +15,16 @@ export const DEFAULT_CHEATS: CheatSettings = {
   mjForceFeedWin: false,
   unoFreezeAi: false,
   xqFreezeAi: false,
+  diceControl: 0,
+  monopolyGodMode: false,
+  match3InfiniteMoves: false,
+  dressupPerfectScore: false,
   multiplierBoost: 1,
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
   difficulty: 'medium',
+  xiangqiLevel: 3,
   scoringMode: 'dual',
   baseScore: 20,
   powerMode: 'standard',
@@ -47,6 +52,7 @@ export const DEFAULT_STATS: PlayerStats = {
   maxStreak: 0,
   highestSingleWin: 0,
   history: [],
+  arcadeStats: {},
 };
 
 export function loadSettings(): AppSettings {
@@ -54,9 +60,13 @@ export function loadSettings(): AppSettings {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return { ...DEFAULT_SETTINGS, cheats: { ...DEFAULT_CHEATS } };
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
+    const lv = Number(parsed.xiangqiLevel);
+    const xiangqiLevel =
+      lv >= 1 && lv <= 6 ? (Math.round(lv) as AppSettings['xiangqiLevel']) : 3;
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
+      xiangqiLevel,
       cheats: {
         ...DEFAULT_CHEATS,
         ...(parsed.cheats ?? {}),
@@ -78,15 +88,19 @@ export function saveSettings(settings: AppSettings): void {
 export function loadStats(): PlayerStats {
   try {
     const raw = localStorage.getItem(STATS_KEY);
-    if (!raw) return { ...DEFAULT_STATS, history: [] };
+    if (!raw) return { ...DEFAULT_STATS, history: [], arcadeStats: {} };
     const parsed = JSON.parse(raw) as Partial<PlayerStats>;
     return {
       ...DEFAULT_STATS,
       ...parsed,
       history: Array.isArray(parsed.history) ? parsed.history : [],
+      arcadeStats:
+        parsed.arcadeStats && typeof parsed.arcadeStats === 'object'
+          ? parsed.arcadeStats
+          : {},
     };
   } catch {
-    return { ...DEFAULT_STATS, history: [] };
+    return { ...DEFAULT_STATS, history: [], arcadeStats: {} };
   }
 }
 
@@ -116,15 +130,16 @@ export function recordMatchStats(
 ): PlayerStats {
   const gamesPlayed = prev.gamesPlayed + 1;
   const gamesWon = prev.gamesWon + (entry.won ? 1 : 0);
+  const isDdz = entry.game === 'doudizhu';
   const isMj = entry.game === 'mahjong';
   const isUno = entry.game === 'uno';
   const isXq = entry.game === 'xiangqi';
   const landlordWins =
     prev.landlordWins +
-    (!isMj && !isUno && !isXq && entry.won && entry.role === 'landlord' ? 1 : 0);
+    (isDdz && entry.won && entry.role === 'landlord' ? 1 : 0);
   const peasantWins =
     prev.peasantWins +
-    (!isMj && !isUno && !isXq && entry.won && entry.role === 'peasant' ? 1 : 0);
+    (isDdz && entry.won && entry.role === 'peasant' ? 1 : 0);
   const mahjongPlayed = prev.mahjongPlayed + (isMj ? 1 : 0);
   const mahjongWins = prev.mahjongWins + (isMj && entry.won ? 1 : 0);
   const unoPlayed = prev.unoPlayed + (isUno ? 1 : 0);
@@ -138,7 +153,20 @@ export function recordMatchStats(
     entry.netDelta > 0 ? entry.netDelta : 0,
   );
   const balance = prev.balance + entry.netDelta;
-  const history = [entry, ...prev.history].slice(0, 20);
+  const history = [entry, ...prev.history].slice(0, 24);
+  const prevArc = prev.arcadeStats?.[entry.game] ?? {
+    played: 0,
+    won: 0,
+    bestScore: 0,
+  };
+  const arcadeStats = {
+    ...(prev.arcadeStats ?? {}),
+    [entry.game]: {
+      played: prevArc.played + 1,
+      won: prevArc.won + (entry.won ? 1 : 0),
+      bestScore: Math.max(prevArc.bestScore, Math.max(0, entry.netDelta)),
+    },
+  };
   const next: PlayerStats = {
     balance,
     gamesPlayed,
@@ -155,6 +183,7 @@ export function recordMatchStats(
     maxStreak,
     highestSingleWin,
     history,
+    arcadeStats,
   };
   saveStats(next);
   return next;

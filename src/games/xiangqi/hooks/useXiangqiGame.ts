@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
-  chooseXiangqiAiMove,
+  boardToHashKey,
+  chooseXiangqiAiMoveWithInfo,
   createInitialXiangqiState,
   findBestHintMove,
   generateLegalMoves,
   xiangqiReducer,
+  type XiangqiAiDecision,
   type XqMove,
   type XqPos,
   type XqState,
 } from '../engine';
-import { triggerHaptic } from '../../../platform/nativeBridge';
+import { triggerHapticPattern } from '../../../platform/nativeBridge';
 import { powerManager } from '../../../platform/powerManager';
 import { soundEngine } from '../../../platform/soundEngine';
-import type { AppSettings } from '../../../platform/types';
+import type { AppSettings, XiangqiLevel } from '../../../platform/types';
+import type { VfxEvent } from '../../../ui/VfxOverlay';
 
 export interface UseXiangqiGameReturn {
   state: XqState;
@@ -21,12 +24,25 @@ export interface UseXiangqiGameReturn {
   hintMove: XqMove | null;
   evalScore: number;
   banner: string | null;
+  vfxEvent: VfxEvent | null;
+  aiThinking: boolean;
+  lastAiInfo: { depth: number; nodes: number; fromBook: boolean } | null;
   startMatch: () => void;
   resetToLobby: () => void;
   clickSquare: (pos: XqPos) => void;
   requestHint: () => void;
   undoMove: () => void;
   resign: () => void;
+}
+
+function buildHistoryKeys(state: XqState): string[] {
+  return state.history.map(
+    (h) => `${h.move.from.r},${h.move.from.c}-${h.move.to.r},${h.move.to.c}`,
+  );
+}
+
+function buildRecentHashes(state: XqState): string[] {
+  return state.history.slice(-10).map((h) => boardToHashKey(h.board, h.turn));
 }
 
 export function useXiangqiGame(
@@ -47,6 +63,13 @@ export function useXiangqiGame(
   const [selectedPos, setSelectedPos] = useState<XqPos | null>(null);
   const [manualHint, setManualHint] = useState<XqMove | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
+  const [vfxEvent, setVfxEvent] = useState<VfxEvent | null>(null);
+  const [aiThinking, setAiThinking] = useState(false);
+  const [lastAiInfo, setLastAiInfo] = useState<{
+    depth: number;
+    nodes: number;
+    fromBook: boolean;
+  } | null>(null);
   const [isBackgrounded, setIsBackgrounded] = useState(() =>
     powerManager.isBackgrounded(),
   );
@@ -54,6 +77,31 @@ export function useXiangqiGame(
   const recordedMatchIdRef = useRef(-1);
   const lastBannerRef = useRef<string | null>(null);
   const bannerTimerRef = useRef<number | null>(null);
+  const vfxTimerRef = useRef<number | null>(null);
+  const vfxIdRef = useRef(0);
+  const workerRef = useRef<Worker | null>(null);
+  const reqIdRef = useRef(0);
+
+  const emitVfx = useCallback(
+    (kind: VfxEvent['kind'], title?: string, subtitle?: string, accent?: string, ms = 900) => {
+      if (vfxTimerRef.current !== null) window.clearTimeout(vfxTimerRef.current);
+      vfxIdRef.current += 1;
+      setVfxEvent({ id: vfxIdRef.current, kind, title, subtitle, accent });
+      vfxTimerRef.current = window.setTimeout(() => setVfxEvent(null), ms);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (workerRef.current) {
+        workerRef.current.terminate();
+        workerRef.current = null;
+      }
+      if (bannerTimerRef.current !== null) window.clearTimeout(bannerTimerRef.current);
+      if (vfxTimerRef.current !== null) window.clearTimeout(vfxTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     return powerManager.subscribe((bg) => {
@@ -73,21 +121,24 @@ export function useXiangqiGame(
     if (state.lastBanner && state.lastBanner !== lastBannerRef.current) {
       lastBannerRef.current = state.lastBanner;
       setBanner(state.lastBanner);
-      if (state.lastBanner.includes('将军') || state.lastBanner.includes('绝杀')) {
+      if (state.lastBanner.includes('绝杀')) {
+        soundEngine.playHuFanfare();
+        triggerHapticPattern('hu_win', settings.hapticsEnabled, settings.powerMode);
+        emitVfx('mj_hu', '绝杀!', state.lastBanner, '#ef4444', 1400);
+      } else if (state.lastBanner.includes('将军')) {
         soundEngine.playCheck();
+        triggerHapticPattern('check', settings.hapticsEnabled, settings.powerMode);
+        emitVfx('capture', '将军!', undefined, '#ef4444', 900);
+      } else if (state.lastBanner.startsWith('吃 ')) {
+        triggerHapticPattern('capture', settings.hapticsEnabled, settings.powerMode);
+        emitVfx('card_slap', state.lastBanner, undefined, '#f59e0b', 550);
       }
       if (bannerTimerRef.current !== null) window.clearTimeout(bannerTimerRef.current);
       bannerTimerRef.current = window.setTimeout(() => setBanner(null), 1500);
     } else if (!state.lastBanner) {
       lastBannerRef.current = null;
     }
-  }, [state.lastBanner, state.history.length]);
-
-  useEffect(() => {
-    return () => {
-      if (bannerTimerRef.current !== null) window.clearTimeout(bannerTimerRef.current);
-    };
-  }, []);
+  }, [state.lastBanner, state.history.length, settings.hapticsEnabled, settings.powerMode, emitVfx]);
 
   useEffect(() => {
     setSelectedPos(null);
@@ -107,30 +158,96 @@ export function useXiangqiGame(
     }
   }, [state, onMatchFinished]);
 
-  // Black AI turn
+  // Black AI turn (uses Web Worker for Lv.4–6 so UI stays 100% buttery smooth!)
   useEffect(() => {
     if (isBackgrounded || state.phase !== 'playing' || state.turn !== 'black') {
+      setAiThinking(false);
       return;
     }
+
+    const level: XiangqiLevel = settings.xiangqiLevel ?? 3;
     const delayMs =
       settings.powerMode === 'standard'
-        ? 450
+        ? 260
         : settings.powerMode === 'eco'
-          ? 260
-          : 200;
+          ? 180
+          : 150;
 
+    let cancelled = false;
     const timer = window.setTimeout(() => {
-      const mv = chooseXiangqiAiMove(state, 'black', {
+      if (cancelled) return;
+      const historyKeys = buildHistoryKeys(state);
+      const recentHashes = buildRecentHashes(state);
+      const opts = {
+        level,
         freezeAi: settings.cheats.xqFreezeAi,
-      });
-      if (mv) {
-        soundEngine.playChessClack();
-        dispatch({ type: 'MAKE_MOVE', from: mv.from, to: mv.to });
+        historyKeys,
+        recentHashes,
+      };
+
+      const applyResult = (res: XiangqiAiDecision) => {
+        if (cancelled) return;
+        setAiThinking(false);
+        setLastAiInfo({
+          depth: res.depthReached,
+          nodes: res.nodes,
+          fromBook: res.fromBook,
+        });
+        if (res.move) {
+          soundEngine.playChessClack();
+          dispatch({ type: 'MAKE_MOVE', from: res.move.from, to: res.move.to });
+        }
+      };
+
+      const useWorker =
+        level >= 4 && !settings.cheats.xqFreezeAi && typeof Worker !== 'undefined';
+
+      if (useWorker) {
+        try {
+          if (!workerRef.current) {
+            workerRef.current = new Worker(
+              new URL('../engine/aiWorker.ts', import.meta.url),
+              { type: 'module' },
+            );
+          }
+          const myReqId = ++reqIdRef.current;
+          setAiThinking(true);
+          const worker = workerRef.current;
+          const handleMsg = (e: MessageEvent<{ reqId: number; result: XiangqiAiDecision }>) => {
+            if (e.data.reqId !== myReqId) return;
+            worker.removeEventListener('message', handleMsg);
+            applyResult(e.data.result);
+          };
+          worker.addEventListener('message', handleMsg);
+          worker.postMessage({
+            reqId: myReqId,
+            board: state.board,
+            difficulty: state.difficulty,
+            side: 'black',
+            options: opts,
+          });
+          return;
+        } catch {
+          // Fallback to sync search if worker fails in sandboxed webview
+        }
       }
+
+      const res = chooseXiangqiAiMoveWithInfo(state, 'black', opts);
+      applyResult(res);
     }, delayMs);
 
-    return () => window.clearTimeout(timer);
-  }, [state, isBackgrounded, settings.powerMode, settings.cheats.xqFreezeAi]);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      setAiThinking(false);
+    };
+  }, [
+    state,
+    isBackgrounded,
+    settings.powerMode,
+    settings.xiangqiLevel,
+    settings.cheats.xqFreezeAi,
+  ]);
 
   const legalMovesForRed = useMemo(() => {
     if (state.phase !== 'playing' || state.turn !== 'red') return [];
@@ -152,13 +269,14 @@ export function useXiangqiGame(
     ) {
       return { move: null, evalScore: 0 };
     }
-    return findBestHintMove(state.board, 'red');
-  }, [settings.cheats.xrayVision, state.phase, state.turn, state.board]);
+    return findBestHintMove(state.board, 'red', buildHistoryKeys(state));
+  }, [settings.cheats.xrayVision, state.phase, state.turn, state.board, state.history.length]);
 
   const startMatch = useCallback(() => {
     setSelectedPos(null);
     setManualHint(null);
     setBanner(null);
+    setLastAiInfo(null);
     lastBannerRef.current = null;
     soundEngine.playChessClack();
     dispatch({
@@ -180,18 +298,16 @@ export function useXiangqiGame(
       if (state.phase !== 'playing' || state.turn !== 'red') return;
       const piece = state.board[pos.r][pos.c];
 
-      // Move if clicking a legal destination for currently selected piece
       if (selectedPos) {
         const isTarget = legalTargets.some((t) => t.r === pos.r && t.c === pos.c);
         if (isTarget) {
           soundEngine.playChessClack();
-          triggerHaptic('light', settings.hapticsEnabled, settings.powerMode);
+          triggerHapticPattern('tap', settings.hapticsEnabled, settings.powerMode);
           dispatch({ type: 'MAKE_MOVE', from: selectedPos, to: pos });
           return;
         }
       }
 
-      // Select own red piece
       if (piece && piece.side === 'red') {
         soundEngine.playSelectTick();
         setSelectedPos(pos);
@@ -204,13 +320,13 @@ export function useXiangqiGame(
 
   const requestHint = useCallback(() => {
     if (state.phase !== 'playing' || state.turn !== 'red') return;
-    const { move } = findBestHintMove(state.board, 'red');
+    const { move } = findBestHintMove(state.board, 'red', buildHistoryKeys(state));
     if (move) {
       soundEngine.playSelectTick();
       setManualHint(move);
       setSelectedPos(move.from);
     }
-  }, [state.phase, state.turn, state.board]);
+  }, [state.phase, state.turn, state.board, state.history]);
 
   const undoMove = useCallback(() => {
     soundEngine.playPass();
@@ -228,6 +344,9 @@ export function useXiangqiGame(
     hintMove: manualHint ?? autoAnalysis.move,
     evalScore: autoAnalysis.evalScore,
     banner,
+    vfxEvent,
+    aiThinking,
+    lastAiInfo,
     startMatch,
     resetToLobby,
     clickSquare,

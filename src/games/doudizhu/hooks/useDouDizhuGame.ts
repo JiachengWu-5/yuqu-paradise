@@ -17,10 +17,11 @@ import {
   type GameState,
   type SeatIndex,
 } from '../engine';
-import { triggerHaptic } from '../../../platform/nativeBridge';
+import { triggerHaptic, triggerHapticPattern } from '../../../platform/nativeBridge';
 import { powerManager } from '../../../platform/powerManager';
 import { soundEngine } from '../../../platform/soundEngine';
 import type { AppSettings } from '../../../platform/types';
+import type { VfxEvent } from '../../../ui/VfxOverlay';
 
 export interface EffectBanner {
   id: number;
@@ -40,6 +41,7 @@ export interface UseDouDizhuGameReturn {
   playerAccumulatedBonus: number;
   autoPlay: boolean;
   banner: EffectBanner | null;
+  vfxEvent: VfxEvent | null;
   startMatch: () => void;
   resetToLobby: () => void;
   placePlayerBid: (score: 0 | 1 | 2 | 3) => void;
@@ -75,14 +77,18 @@ export function useDouDizhuGame(
   const [hintIndex, setHintIndex] = useState(0);
   const [autoPlay, setAutoPlay] = useState(false);
   const [banner, setBanner] = useState<EffectBanner | null>(null);
+  const [vfxEvent, setVfxEvent] = useState<VfxEvent | null>(null);
   const [isBackgrounded, setIsBackgrounded] = useState(() =>
     powerManager.isBackgrounded(),
   );
 
   const recordedMatchIdRef = useRef<number>(-1);
   const bannerTimerRef = useRef<number | null>(null);
+  const vfxTimerRef = useRef<number | null>(null);
   const bannerIdRef = useRef(0);
+  const vfxIdRef = useRef(0);
   const lastBonusCountRef = useRef(0);
+  const lastPlayTurnRef = useRef<number>(-1);
 
   // Sync background visibility from powerManager
   useEffect(() => {
@@ -109,10 +115,23 @@ export function useDouDizhuGame(
     [settings.powerMode],
   );
 
+  const emitVfx = useCallback(
+    (kind: VfxEvent['kind'], title?: string, subtitle?: string, accent?: string, ms = 1100) => {
+      if (vfxTimerRef.current !== null) window.clearTimeout(vfxTimerRef.current);
+      vfxIdRef.current += 1;
+      setVfxEvent({ id: vfxIdRef.current, kind, title, subtitle, accent });
+      vfxTimerRef.current = window.setTimeout(() => setVfxEvent(null), ms);
+    },
+    [],
+  );
+
   useEffect(() => {
     return () => {
       if (bannerTimerRef.current !== null) {
         window.clearTimeout(bannerTimerRef.current);
+      }
+      if (vfxTimerRef.current !== null) {
+        window.clearTimeout(vfxTimerRef.current);
       }
     };
   }, []);
@@ -143,23 +162,41 @@ export function useDouDizhuGame(
         settings.scoringMode === 'dual' ? ` · +${latest.points}分` : '';
       if (latest.comboType === 'rocket') {
         soundEngine.playRocket();
-        triggerHaptic('heavy', settings.hapticsEnabled, settings.powerMode);
+        triggerHapticPattern('rocket', settings.hapticsEnabled, settings.powerMode);
         showBanner(`王炸 · 倍率×2${bonusLabel}`);
+        emitVfx('rocket', '王炸!', `倍率×2${bonusLabel}`, '#ef4444', 1250);
       } else if (latest.comboType === 'bomb') {
         soundEngine.playBomb();
-        triggerHaptic('heavy', settings.hapticsEnabled, settings.powerMode);
+        triggerHapticPattern('bomb', settings.hapticsEnabled, settings.powerMode);
         showBanner(`炸弹 · 倍率×2${bonusLabel}`);
+        emitVfx('bomb', '炸弹!', `倍率×2${bonusLabel}`, '#f97316', 1150);
       } else if (
         latest.comboType === 'airplane' ||
         latest.comboType === 'airplane_single' ||
-        latest.comboType === 'airplane_pair' ||
-        latest.comboType === 'double_straight' ||
-        latest.comboType === 'straight' ||
+        latest.comboType === 'airplane_pair'
+      ) {
+        soundEngine.playAirplane();
+        triggerHapticPattern('airplane', settings.hapticsEnabled, settings.powerMode);
+        showBanner(`${latest.label}${bonusLabel}`);
+        emitVfx('airplane', '飞机!', `${latest.label}${bonusLabel}`, '#fbbf24', 1100);
+      } else if (latest.comboType === 'double_straight') {
+        soundEngine.playCombo();
+        triggerHapticPattern('combo', settings.hapticsEnabled, settings.powerMode);
+        showBanner(`${latest.label}${bonusLabel}`);
+        emitVfx('double_straight', '连对!', bonusLabel || undefined, '#f59e0b', 900);
+      } else if (latest.comboType === 'straight') {
+        soundEngine.playCombo();
+        triggerHapticPattern('combo', settings.hapticsEnabled, settings.powerMode);
+        showBanner(`${latest.label}${bonusLabel}`);
+        emitVfx('straight', '顺子!', bonusLabel || undefined, '#fbbf24', 900);
+      } else if (
         latest.comboType === 'quad_pair' ||
         latest.comboType === 'quad_single'
       ) {
         soundEngine.playCombo();
+        triggerHapticPattern('combo', settings.hapticsEnabled, settings.powerMode);
         showBanner(`${latest.label}${bonusLabel}`);
+        emitVfx('burst', latest.label, bonusLabel || undefined, '#f97316', 900);
       }
     }
   }, [
@@ -170,6 +207,39 @@ export function useDouDizhuGame(
     settings.powerMode,
     settings.scoringMode,
     showBanner,
+    emitVfx,
+  ]);
+
+  // Subtle card slap ripple on regular plays
+  useEffect(() => {
+    if (state.phase !== 'playing' || !state.lastPlay) return;
+    if (state.turnNumber === lastPlayTurnRef.current) return;
+    lastPlayTurnRef.current = state.turnNumber;
+    const t = state.lastPlay.type;
+    if (
+      t !== 'rocket' &&
+      t !== 'bomb' &&
+      t !== 'airplane' &&
+      t !== 'airplane_single' &&
+      t !== 'airplane_pair' &&
+      t !== 'straight' &&
+      t !== 'double_straight' &&
+      t !== 'quad_pair' &&
+      t !== 'quad_single'
+    ) {
+      if (state.lastPlaySeat === 0) {
+        triggerHapticPattern('card_play', settings.hapticsEnabled, settings.powerMode);
+      }
+      emitVfx('card_slap', undefined, undefined, '#fef08a', 420);
+    }
+  }, [
+    state.phase,
+    state.lastPlay,
+    state.lastPlaySeat,
+    state.turnNumber,
+    settings.hapticsEnabled,
+    settings.powerMode,
+    emitVfx,
   ]);
 
   // Notify parent once per finished match to persist stats
@@ -427,6 +497,7 @@ export function useDouDizhuGame(
     playerAccumulatedBonus,
     autoPlay,
     banner,
+    vfxEvent,
     startMatch,
     resetToLobby,
     placePlayerBid,

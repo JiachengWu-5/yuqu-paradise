@@ -8,16 +8,18 @@ import {
   type UnoSeat,
   type UnoState,
 } from '../engine';
-import { triggerHaptic } from '../../../platform/nativeBridge';
+import { triggerHapticPattern } from '../../../platform/nativeBridge';
 import { powerManager } from '../../../platform/powerManager';
 import { soundEngine } from '../../../platform/soundEngine';
 import type { AppSettings } from '../../../platform/types';
+import type { VfxEvent } from '../../../ui/VfxOverlay';
 
 export interface UseUnoGameReturn {
   state: UnoState;
   playableIds: Set<string>;
   autoPlay: boolean;
   banner: string | null;
+  vfxEvent: VfxEvent | null;
   startMatch: () => void;
   resetToLobby: () => void;
   playCard: (cardId: string) => void;
@@ -46,6 +48,7 @@ export function useUnoGame(
 
   const [autoPlay, setAutoPlay] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
+  const [vfxEvent, setVfxEvent] = useState<VfxEvent | null>(null);
   const [isBackgrounded, setIsBackgrounded] = useState(() =>
     powerManager.isBackgrounded(),
   );
@@ -53,6 +56,8 @@ export function useUnoGame(
   const recordedMatchIdRef = useRef(-1);
   const lastBannerRef = useRef<string | null>(null);
   const bannerTimerRef = useRef<number | null>(null);
+  const vfxTimerRef = useRef<number | null>(null);
+  const vfxIdRef = useRef(0);
 
   useEffect(() => {
     return powerManager.subscribe((bg) => {
@@ -79,9 +84,20 @@ export function useUnoGame(
     }
   }, [state.lastBanner, state.matchId]);
 
+  const emitVfx = useCallback(
+    (kind: VfxEvent['kind'], title?: string, subtitle?: string, accent?: string, ms = 820) => {
+      if (vfxTimerRef.current !== null) window.clearTimeout(vfxTimerRef.current);
+      vfxIdRef.current += 1;
+      setVfxEvent({ id: vfxIdRef.current, kind, title, subtitle, accent });
+      vfxTimerRef.current = window.setTimeout(() => setVfxEvent(null), ms);
+    },
+    [],
+  );
+
   useEffect(() => {
     return () => {
       if (bannerTimerRef.current !== null) window.clearTimeout(bannerTimerRef.current);
+      if (vfxTimerRef.current !== null) window.clearTimeout(vfxTimerRef.current);
     };
   }, []);
 
@@ -172,16 +188,26 @@ export function useUnoGame(
       if (state.phase !== 'playing' || state.currentSeat !== 0 || autoPlay) return;
       if (!playableIds.has(cardId)) return;
       const card = state.hands[0].find((c) => c.id === cardId);
-      if (card && (card.value === 'wild4' || card.value === 'draw2')) {
+      if (card && card.value === 'wild4') {
+        soundEngine.playBomb();
+        triggerHapticPattern('bomb', settings.hapticsEnabled, settings.powerMode);
+        emitVfx('uno_attack', '+4 王牌!', '罚摸四张并改色', '#ef4444', 950);
+      } else if (card && card.value === 'draw2') {
         soundEngine.playCombo();
-        triggerHaptic('medium', settings.hapticsEnabled, settings.powerMode);
+        triggerHapticPattern('combo', settings.hapticsEnabled, settings.powerMode);
+        emitVfx('uno_attack', '+2 叠加!', '攻击牌', '#f59e0b', 800);
+      } else if (card && (card.value === 'skip' || card.value === 'reverse' || card.value === 'wild')) {
+        soundEngine.playCombo();
+        triggerHapticPattern('combo', settings.hapticsEnabled, settings.powerMode);
+        emitVfx('uno_attack', card.value === 'skip' ? '跳过!' : card.value === 'reverse' ? '反转!' : '万能变色!', undefined, '#38bdf8', 750);
       } else {
         soundEngine.playCardSnap(1);
-        triggerHaptic('light', settings.hapticsEnabled, settings.powerMode);
+        triggerHapticPattern('card_play', settings.hapticsEnabled, settings.powerMode);
+        emitVfx('card_slap', undefined, undefined, '#fef08a', 380);
       }
       dispatch({ type: 'PLAY_CARD', seat: 0, cardId });
     },
-    [state, autoPlay, playableIds, settings.hapticsEnabled, settings.powerMode],
+    [state, autoPlay, playableIds, settings.hapticsEnabled, settings.powerMode, emitVfx],
   );
 
   const chooseWildColor = useCallback((color: UnoColor) => {
@@ -218,6 +244,7 @@ export function useUnoGame(
     playableIds,
     autoPlay,
     banner,
+    vfxEvent,
     startMatch,
     resetToLobby,
     playCard,

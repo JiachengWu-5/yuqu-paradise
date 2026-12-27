@@ -1,14 +1,28 @@
 import type { Difficulty, ScoringMode } from '../games/doudizhu/engine/types';
 
 /**
- * standard: smooth short GPU transitions + haptics + sound
- * eco: faster AI, minimal transitions, muted haptics
- * oled-eco: true AMOLED black (#000) background, zero transitions/shadows for maximum battery life
+ * standard: smooth short GPU transitions + full multi-pulse haptics + sound
+ * eco: faster AI, minimal transitions, single gentle pulse haptics
+ * oled-eco: true AMOLED black (#000) background, zero transitions/shadows/haptics for max battery life
  */
 export type PowerMode = 'standard' | 'eco' | 'oled-eco';
 
+export type GameId =
+  | 'doudizhu'
+  | 'mahjong'
+  | 'uno'
+  | 'xiangqi'
+  | 'spider'
+  | 'match3'
+  | 'lianliankan'
+  | 'ludo'
+  | 'monopoly'
+  | 'dressup';
+
+export type XiangqiLevel = 1 | 2 | 3 | 4 | 5 | 6;
+
 export interface CheatSettings {
-  /** 透视对手手牌 + 斗地主底牌 + 麻将牌墙后6张 + UNO牌堆前5张 */
+  /** 透视对手手牌 + 斗地主底牌 + 麻将牌墙后6张 + UNO牌堆前5张 + 蜘蛛暗牌 + 连连看提示 */
   xrayVision: boolean;
   /** 斗地主定身术: AI强制不出且不抢地主 */
   ddzFreezeAi: boolean;
@@ -20,12 +34,21 @@ export interface CheatSettings {
   unoFreezeAi: boolean;
   /** 象棋定身术: AI变为被动防守，不吃我车马炮、不将军 */
   xqFreezeAi: boolean;
+  /** 遥控骰子 (飞行棋 & 大富翁): 0=随机, 1..6=指定点数 */
+  diceControl: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+  /** 大富翁无限资金与免租护盾 */
+  monopolyGodMode: boolean;
+  /** 对对碰无限步数 */
+  match3InfiniteMoves: boolean;
+  /** 换装评分必得 SSS 满星 */
+  dressupPerfectScore: boolean;
   /** 结算倍率修改器 */
   multiplierBoost: 1 | 2 | 10 | 100;
 }
 
 export interface AppSettings {
   difficulty: Difficulty;
+  xiangqiLevel: XiangqiLevel;
   scoringMode: ScoringMode;
   baseScore: number;
   powerMode: PowerMode;
@@ -40,12 +63,18 @@ export interface AppSettings {
 export interface MatchHistoryItem {
   id: number;
   timestamp: number;
-  game: 'doudizhu' | 'mahjong' | 'uno' | 'xiangqi';
-  role: 'landlord' | 'peasant' | 'mahjong' | 'uno' | 'xiangqi';
+  game: GameId;
+  role: 'landlord' | 'peasant' | GameId;
   won: boolean;
   netDelta: number;
   multiplier: number;
   difficulty: Difficulty;
+}
+
+export interface ArcadeGameStat {
+  played: number;
+  won: number;
+  bestScore: number;
 }
 
 export interface PlayerStats {
@@ -64,10 +93,11 @@ export interface PlayerStats {
   maxStreak: number;
   highestSingleWin: number;
   history: MatchHistoryItem[];
+  arcadeStats?: Partial<Record<GameId, ArcadeGameStat>>;
 }
 
 export interface GameRegistryItem {
-  id: 'doudizhu' | 'mahjong';
+  id: GameId;
   name: string;
   subtitle: string;
   status: 'ready' | 'planned';
@@ -81,6 +111,10 @@ export function isAnyCheatActive(cheats: CheatSettings): boolean {
     cheats.mjForceFeedWin ||
     cheats.unoFreezeAi ||
     cheats.xqFreezeAi ||
+    cheats.diceControl > 0 ||
+    cheats.monopolyGodMode ||
+    cheats.match3InfiniteMoves ||
+    cheats.dressupPerfectScore ||
     cheats.multiplierBoost > 1
   );
 }

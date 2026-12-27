@@ -1,7 +1,9 @@
 import { pieceLabel } from '../engine/board';
+import { getLevelSpec, XIANGQI_LEVELS } from '../engine/ai';
 import type { UseXiangqiGameReturn } from '../hooks/useXiangqiGame';
 import { soundEngine } from '../../../platform/soundEngine';
 import { isAnyCheatActive, type AppSettings, type PowerMode } from '../../../platform/types';
+import { VfxOverlay, vfxShakeClass } from '../../../ui/VfxOverlay';
 import { XiangqiBoard } from './XiangqiBoard';
 import { XiangqiSettlementModal } from './XiangqiSettlementModal';
 
@@ -39,10 +41,11 @@ export function XiangqiTable({
   const cheatActive = isAnyCheatActive(settings.cheats);
   const xray = settings.cheats.xrayVision;
   const recentMoves = state.history.slice(-8).reverse();
+  const levelSpec = getLevelSpec(settings.xiangqiLevel);
 
   return (
     <div className="xq-layout safe-area">
-      {/* Left Column: Black AI + X-Ray Eval + Move Log */}
+      {/* Left Column: Black AI + 6-Level Selector + X-Ray Eval + Move Log */}
       <aside className="xq-side-col">
         <div className={`seat-badge ${state.turn === 'black' && state.phase === 'playing' ? 'active' : ''}`}>
           <div className="seat-avatar" style={{ background: '#1e293b', color: '#f8fafc', borderColor: '#64748b' }}>
@@ -50,13 +53,32 @@ export function XiangqiTable({
           </div>
           <div className="seat-meta">
             <div className="seat-name-row">
-              <span>黑方 AI</span>
+              <span>Lv.{levelSpec.level} {levelSpec.shortName}</span>
               {settings.cheats.xqFreezeAi && <span className="cheat-mini-tag">定</span>}
             </div>
             <div className="seat-sub-row">
               <span>吃子 {state.capturedByBlack.length}</span>
+              {game.lastAiInfo && (
+                <span style={{ color: 'var(--gold-bright)', marginLeft: 4 }}>
+                  {game.lastAiInfo.fromBook ? '开局库' : `D${game.lastAiInfo.depth}`}
+                </span>
+              )}
             </div>
           </div>
+        </div>
+
+        <div className="xq-level-bar" role="group" aria-label="象棋AI难度等级">
+          {XIANGQI_LEVELS.map((lv) => (
+            <button
+              key={lv.level}
+              type="button"
+              className={`xq-lv-btn ${settings.xiangqiLevel === lv.level ? 'active' : ''}`}
+              title={`Lv.${lv.level} ${lv.name}（搜索深度 ${lv.maxDepth} 层）`}
+              onClick={() => onUpdateSettings({ xiangqiLevel: lv.level })}
+            >
+              L{lv.level} {lv.shortName}
+            </button>
+          ))}
         </div>
 
         {state.capturedByBlack.length > 0 && (
@@ -103,8 +125,9 @@ export function XiangqiTable({
       </aside>
 
       {/* Center Column: Full-height Rosewood Xiangqi Board */}
-      <main className="xq-board-col">
-        {game.banner && (
+      <main className={`xq-board-col ${vfxShakeClass(game.vfxEvent)}`}>
+        <VfxOverlay event={game.vfxEvent} />
+        {game.banner && !game.vfxEvent?.title && (
           <div key={`${game.banner}-${state.history.length}`} className="effect-banner">
             {game.banner}
           </div>
@@ -195,7 +218,9 @@ export function XiangqiTable({
               ? '⚠️ 红方被将军!'
               : state.turn === 'red'
                 ? '轮到你走棋'
-                : '黑方思考中…'}
+                : game.aiThinking
+                  ? `Lv.${levelSpec.level} 推演中…`
+                  : '黑方思考中…'}
           </div>
           <button
             type="button"

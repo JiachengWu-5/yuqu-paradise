@@ -9,6 +9,7 @@ import { soundEngine } from '../../../platform/soundEngine';
 import { isAnyCheatActive, type AppSettings, type PowerMode } from '../../../platform/types';
 import { UnoCard } from './UnoCard';
 import { UnoSettlementModal } from './UnoSettlementModal';
+import { VfxOverlay, vfxShakeClass } from '../../../ui/VfxOverlay';
 
 export interface UnoTableProps {
   game: UseUnoGameReturn;
@@ -172,8 +173,9 @@ export function UnoTable({
       </div>
 
       {/* Row 3: 4-Player UNO Arena */}
-      <main className="uno-arena">
-        {game.banner && (
+      <main className={`uno-arena ${vfxShakeClass(game.vfxEvent)}`}>
+        <VfxOverlay event={game.vfxEvent} />
+        {game.banner && !game.vfxEvent?.title && (
           <div key={game.banner} className="effect-banner">
             {game.banner}
           </div>

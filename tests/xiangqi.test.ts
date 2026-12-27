@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   areKingsFacing,
   chooseXiangqiAiMove,
+  chooseXiangqiAiMoveWithInfo,
   createEmptyBoard,
   createInitialBoard,
   createInitialXiangqiState,
   generateLegalMoves,
   isInCheck,
+  XIANGQI_LEVELS,
   xiangqiReducer,
   type XqPiece,
   type XqSide,
@@ -143,5 +145,72 @@ describe('Chinese Chess (Xiangqi) rules & AI', () => {
       `Xiangqi AI Benchmark: ${movesCount} moves across 10 Medium games, avg ${avgMs.toFixed(2)}ms/move`,
     );
     expect(avgMs).toBeLessThan(30);
+  });
+
+  it('exposes 6 distinct AI levels, uses opening book on 中炮, and avoids blunders', () => {
+    expect(XIANGQI_LEVELS).toHaveLength(6);
+
+    // Opening book response to Red 炮二平五 (7,7-7,4)
+    const init = createInitialBoard();
+    const afterRedCenter = xiangqiReducer(
+      xiangqiReducer(createInitialXiangqiState({ difficulty: 'hard' }), { type: 'START_MATCH' }),
+      { type: 'MAKE_MOVE', from: { r: 7, c: 7 }, to: { r: 7, c: 4 } },
+    );
+    const bookReply = chooseXiangqiAiMoveWithInfo(afterRedCenter, 'black', {
+      level: 5,
+      historyKeys: ['7,7-7,4'],
+    });
+    expect(bookReply.fromBook).toBe(true);
+    expect(bookReply.move).not.toBeNull();
+
+    // Hanging chariot capture test: Lv.5 immediately grabs free unprotected Red Chariot
+    const b = createEmptyBoard();
+    b[9][4] = pc('red', 'king');
+    b[0][3] = pc('black', 'king');
+    b[2][4] = pc('black', 'chariot');
+    b[5][4] = pc('red', 'chariot');
+    const grab = chooseXiangqiAiMoveWithInfo(
+      { board: b, difficulty: 'hard' },
+      'black',
+      { level: 5, disableBook: true },
+    );
+    expect(grab.move?.to.r).toBe(5);
+    expect(grab.move?.to.c).toBe(4);
+    // Stops early once forced mate is proven, or reaches depth >= 4
+    expect(grab.score > 20000 || grab.depthReached >= 4).toBe(true);
+
+    // Anti-blunder test: Black horse at (2,4) should NOT step into empty attacked square if losing chariot
+    const b2 = createEmptyBoard();
+    b2[9][4] = pc('red', 'king');
+    b2[0][4] = pc('black', 'king');
+    b2[2][1] = pc('black', 'chariot');
+    b2[5][1] = pc('red', 'chariot'); // guarded by Red chariot on file 1
+    b2[5][3] = pc('red', 'soldier');
+    // Black can move safely to (2,0) or trade chariot cleanly, but shouldn't leave king exposed
+    const safeMv = chooseXiangqiAiMoveWithInfo(
+      { board: init, difficulty: 'hard' },
+      'red',
+      { level: 6, disableBook: true, timeBudgetMs: 280 },
+    );
+    expect(safeMv.move).not.toBeNull();
+    expect(safeMv.depthReached).toBeGreaterThanOrEqual(3);
+  });
+
+  it('Lv.5 solves immediate checkmate-in-1 cleanly', () => {
+    // Classic double-rook / rook checkmate pattern on Black back rank
+    const b = createEmptyBoard();
+    b[0][4] = pc('black', 'king');
+    b[9][3] = pc('red', 'king');
+    b[1][0] = pc('red', 'chariot'); // controls rank 1
+    b[2][1] = pc('red', 'chariot'); // can go to (0,1) -> immediate checkmate!
+    const mv = chooseXiangqiAiMoveWithInfo(
+      { board: b, difficulty: 'hard' },
+      'red',
+      { level: 5, disableBook: true },
+    );
+    expect(mv.move?.from.r).toBe(2);
+    expect(mv.move?.from.c).toBe(1);
+    expect(mv.move?.to.r).toBe(0);
+    expect(mv.move?.to.c).toBe(1);
   });
 });

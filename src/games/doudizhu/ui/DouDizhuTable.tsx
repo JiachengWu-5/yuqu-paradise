@@ -8,6 +8,7 @@ import { OpponentSeat } from './OpponentSeat';
 import { PlayerHand } from './PlayerHand';
 import { PlayingCard } from './PlayingCard';
 import { SettlementModal } from './SettlementModal';
+import { VfxOverlay, vfxShakeClass } from '../../../ui/VfxOverlay';
 
 export interface DouDizhuTableProps {
   game: UseDouDizhuGameReturn;
@@ -169,15 +170,9 @@ export function DouDizhuTable({
       </div>
 
       {/* Row 3: Opponents + Center Trick Stage */}
-      <main
-        className={`table-stage ${
-          game.banner &&
-          (game.banner.text.includes('炸弹') || game.banner.text.includes('王炸'))
-            ? 'table-shake'
-            : ''
-        }`}
-      >
-        {game.banner && (
+      <main className={`table-stage ${vfxShakeClass(game.vfxEvent)}`}>
+        <VfxOverlay event={game.vfxEvent} />
+        {game.banner && !game.vfxEvent?.title && (
           <div key={game.banner.id} className="effect-banner">
             {game.banner.text}
           </div>

@@ -5,6 +5,7 @@ import { isAnyCheatActive, type AppSettings, type PowerMode } from '../../../pla
 import { soundEngine } from '../../../platform/soundEngine';
 import { MahjongSettlementModal } from './MahjongSettlementModal';
 import { MahjongTile } from './MahjongTile';
+import { VfxOverlay, vfxShakeClass } from '../../../ui/VfxOverlay';
 
 export interface MahjongTableProps {
   game: UseMahjongGameReturn;
@@ -229,18 +230,10 @@ export function MahjongTable({
       </div>
 
       {/* Row 3: Rosewood & Jade 4-Player Table Frame */}
-      <main
-        className={`mj-wood-frame ${
-          game.banner &&
-          (game.banner.includes('杠') ||
-            game.banner.includes('胡') ||
-            game.banner.includes('自摸'))
-            ? 'table-shake'
-            : ''
-        }`}
-      >
+      <main className={`mj-wood-frame ${vfxShakeClass(game.vfxEvent)}`}>
         <div className="mj-jade-felt">
-          {game.banner && (
+          <VfxOverlay event={game.vfxEvent} />
+          {game.banner && !game.vfxEvent?.title && (
             <div key={game.banner} className="effect-banner">
               {game.banner}
             </div>
