@@ -60,14 +60,14 @@ describe('Monopoly (大富翁) engine', () => {
     s = useMonopolyItem(s, 'demolish', 5);
     expect(s.properties[5].level).toBe(1);
 
-    // Roadblock stops passing player
+    // Roadblock stops passing player on property tile 3 (no random chance card!)
     s.currentPlayer = 0;
     s.turnPhase = 'pre_roll';
     s.players[0].position = 0;
-    s = useMonopolyItem(s, 'roadblock', 2);
-    s = rollMonopolyTurn(s, { forcedDice: 5 });
-    expect(s.players[0].position).toBe(2);
-    expect(s.roadblocks).not.toContain(2);
+    s = useMonopolyItem(s, 'roadblock', 3);
+    s = rollMonopolyTurn(s, { forcedDice: 6 });
+    expect(s.players[0].position).toBe(3);
+    expect(s.roadblocks).not.toContain(3);
   });
 
   it('simulates 25 full AI turns cleanly without getting stuck', () => {

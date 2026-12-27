@@ -9,6 +9,7 @@ import {
   type LudoState,
 } from '../engine/ludoEngine';
 import { LudoBoard } from './LudoBoard';
+import { DiceSvg } from '../../../ui/DiceSvg';
 import { triggerHapticPattern } from '../../../platform/nativeBridge';
 import { powerManager } from '../../../platform/powerManager';
 import { soundEngine } from '../../../platform/soundEngine';
@@ -133,7 +134,6 @@ export function LudoTable({
   };
 
   const cheatActive = isAnyCheatActive(settings.cheats);
-  const diceFaces = ['🎲', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
 
   return (
     <div className={`arc-layout safe-area ludo-bg ${vfxShakeClass(vfx)}`}>
@@ -175,7 +175,7 @@ export function LudoTable({
 
         <aside className="ludo-side">
           <div className="panel-card" style={{ padding: '10px', alignItems: 'center', gap: 8 }}>
-            <div className="ludo-dice-big">{diceFaces[state.lastDice ?? 0]}</div>
+            <DiceSvg value={state.lastDice} size={56} />
             <div style={{ fontSize: 12, fontWeight: 700, textAlign: 'center', color: 'var(--gold-bright)' }}>
               {state.lastEvent}
             </div>
