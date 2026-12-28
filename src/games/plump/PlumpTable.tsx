@@ -7,6 +7,10 @@ import { triggerHapticPattern } from '../../platform/nativeBridge';
 import { soundEngine } from '../../platform/soundEngine';
 import { BirdIcon } from '../birds/BirdIcon';
 import { observe } from '../birds/journal';
+import { fitHiDpiCanvas } from '../canvasFit';
+import { consumeFixedSteps } from '../timestep';
+import { isPlainObject, loadRecord, saveJson } from '../../platform/save';
+import { clearPlumpRun, loadPlumpRun, savePlumpRun } from './checkpoint';
 import {
   DANGER_Y,
   DROP_Y,
@@ -30,18 +34,13 @@ import './plump.css';
 
 const SAVE_BEST_KEY = 'qingyi.plump.best.v1';
 function loadBestMap(): Partial<Record<PlumpMode, number>> {
-  try {
-    return JSON.parse(localStorage.getItem(SAVE_BEST_KEY) ?? '{}');
-  } catch {
-    return {};
-  }
+  return loadRecord(SAVE_BEST_KEY, {}, (v): v is Partial<Record<PlumpMode, number>> => {
+    if (!isPlainObject(v)) return false;
+    return Object.values(v).every((n) => typeof n === 'number' && Number.isFinite(n));
+  });
 }
 function saveBestMap(m: Partial<Record<PlumpMode, number>>) {
-  try {
-    localStorage.setItem(SAVE_BEST_KEY, JSON.stringify(m));
-  } catch {
-    /* ignore */
-  }
+  saveJson(SAVE_BEST_KEY, m);
 }
 
 const MODE_SHORT: Record<PlumpMode, string> = {
@@ -82,9 +81,11 @@ export function PlumpTable({
   onGameReward,
   cheatSignalRef,
 }: MiniGameProps & { best: number; paused?: boolean }) {
-  const [mode, setMode] = useState<PlumpMode>('classic');
+  const restored = loadPlumpRun();
+  const [mode, setMode] = useState<PlumpMode>(restored?.mode ?? 'classic');
   const [bests, setBests] = useState(loadBestMap);
-  const [initial] = useState(() => createPlumpState('classic'));
+  const [resumeOffer, setResumeOffer] = useState(() => restored);
+  const [initial] = useState(() => restored ?? createPlumpState('classic'));
   const stateRef = useRef<PlumpState>(initial);
   const [hud, setHud] = useState(() => {
     const s = stateRef.current;
@@ -136,6 +137,8 @@ export function PlumpTable({
       paidRef.current = false;
       draggingRef.current = false;
       setMode(nextMode);
+      setResumeOffer(null);
+      clearPlumpRun();
       stateRef.current = createPlumpState(nextMode);
       syncHud();
       soundEngine.playCardSnap(3);
@@ -172,6 +175,7 @@ export function PlumpTable({
     let last = performance.now();
     let acc = 0;
     let hudTick = 0;
+    let saveTick = 0;
 
     const drawBird = (
       ctx: CanvasRenderingContext2D,
@@ -321,8 +325,7 @@ export function PlumpTable({
 
       if (!pausedRef.current && !s.gameOver) {
         acc += rawDt;
-        let steps = 0;
-        while (acc >= FIXED_DT && steps < 3) {
+        acc = consumeFixedSteps(acc, FIXED_DT, 3, () => {
           const evs = stepPlump(s, FIXED_DT);
           for (const ev of evs) {
             observe('plump', ev.birdId);
@@ -338,9 +341,7 @@ export function PlumpTable({
             }
           }
           if (evs.length > 0) syncHud();
-          acc -= FIXED_DT;
-          steps++;
-        }
+        });
         if (s.gameOver && !paidRef.current) {
           paidRef.current = true;
           const coins = Math.max(10, Math.round(s.score / 25)) * settings.cheats.multiplierBoost;
@@ -351,7 +352,14 @@ export function PlumpTable({
             setBests(nextMap);
           }
           onGameReward(s.bestLevel >= 9 || s.grandReleases > 0, s.score, coins);
+          clearPlumpRun();
           syncHud();
+        } else if (s.balls.length > 0) {
+          saveTick += rawDt;
+          if (saveTick > 0.45) {
+            saveTick = 0;
+            savePlumpRun(s);
+          }
         }
       }
 
@@ -363,9 +371,9 @@ export function PlumpTable({
 
       const canvas = canvasRef.current;
       if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      ctx.clearRect(0, 0, PLUMP_W, PLUMP_H);
+      const fitted = fitHiDpiCanvas(canvas, PLUMP_W, PLUMP_H, settings.powerMode !== 'standard');
+      if (!fitted) return;
+      const ctx = fitted.ctx;
 
       ctx.save();
       if (s.shakeTimer > 0 && settings.powerMode === 'standard') {
@@ -688,11 +696,20 @@ export function PlumpTable({
         </aside>
 
         <section className="plump-nest-wrap" aria-label="大肥鸟合成窝">
+          {resumeOffer && !hud.gameOver && (
+            <p className="plump-tip" role="status">
+              已恢复未完成的鸟窝，可继续合成。
+              <button type="button" className="btn-chip" onClick={() => restart(mode)}>
+                重新开始
+              </button>
+            </p>
+          )}
           <div className="plump-nest">
             <canvas
               ref={canvasRef}
               width={PLUMP_W}
               height={PLUMP_H}
+              data-resume={resumeOffer ? '1' : undefined}
               onPointerDown={handleDown}
               onPointerMove={handleMove}
               onPointerUp={handleUp}

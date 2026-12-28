@@ -1,7 +1,7 @@
 import { clamp, TAU, type Paint } from '../arcade/core';
 import { groundY, screenX, scaleAt } from './projection';
 import { weapons } from './gear';
-import type { Bot } from './Squad';
+import type { Bot } from './types';
 
 export type ToolSlot = { gun: number; rank: number };
 export type WingArc = {

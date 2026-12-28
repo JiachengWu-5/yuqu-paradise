@@ -1,6 +1,7 @@
 import type { AppSettings, CheatSettings, MatchHistoryItem, PlayerStats } from './types';
 
 import { gameIds } from './types';
+import { parseJson, readRaw, saveJson } from './save';
 
 const SETTINGS_KEY = 'qingyi.settings.v1';
 const STATS_KEY = 'qingyi.stats.v1';
@@ -53,9 +54,10 @@ export const DEFAULT_STATS: PlayerStats = {
 
 export function loadSettings(): AppSettings {
   try {
-    const raw = localStorage.getItem(SETTINGS_KEY);
+    const raw = readRaw(SETTINGS_KEY);
     if (!raw) return { ...DEFAULT_SETTINGS, cheats: { ...DEFAULT_CHEATS } };
-    const parsed = JSON.parse(raw) as Partial<AppSettings>;
+    const parsed = parseJson(raw) as Partial<AppSettings>;
+    if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_SETTINGS, cheats: { ...DEFAULT_CHEATS } };
     const lv = Number(parsed.xiangqiLevel);
     const xiangqiLevel = lv >= 1 && lv <= 6 ? (Math.round(lv) as AppSettings['xiangqiLevel']) : 3;
     return {
@@ -74,7 +76,7 @@ export function loadSettings(): AppSettings {
 
 export function saveSettings(settings: AppSettings): void {
   try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    saveJson(SETTINGS_KEY, settings);
   } catch {
     // ignore storage quota errors
   }
@@ -126,9 +128,10 @@ function nextStreak(current: number, result: MatchHistoryItem) {
 
 export function loadStats(): PlayerStats {
   try {
-    const raw = localStorage.getItem(STATS_KEY);
+    const raw = readRaw(STATS_KEY);
     if (!raw) return { ...DEFAULT_STATS, history: [], arcadeStats: {} };
-    const parsed = JSON.parse(raw) as Partial<PlayerStats>;
+    const parsed = parseJson(raw) as Partial<PlayerStats>;
+    if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_STATS, history: [], arcadeStats: {} };
     const history = Array.isArray(parsed.history)
       ? parsed.history.filter((h) => h && typeof h.won === 'boolean').slice(0, 24)
       : [];
@@ -145,7 +148,7 @@ export function loadStats(): PlayerStats {
 
 export function saveStats(stats: PlayerStats): void {
   try {
-    localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+    saveJson(STATS_KEY, stats);
   } catch {
     // ignore
   }

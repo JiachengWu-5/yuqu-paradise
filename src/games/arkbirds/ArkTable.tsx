@@ -20,6 +20,10 @@ import { triggerHapticPattern } from '../../platform/nativeBridge';
 import { soundEngine } from '../../platform/soundEngine';
 import { BirdIcon } from '../birds/BirdIcon';
 import { observe } from '../birds/journal';
+import { fitHiDpiCanvas, logicalCanvasSize } from '../canvasFit';
+import { SIM_STEP, substep } from '../timestep';
+import { isPlainObject, loadRecord, saveJson } from '../../platform/save';
+import { clearArkRun, loadArkRun, saveArkRun } from './checkpoint';
 import {
   ARK_ENEMY_INFO,
   ARK_MAPS,
@@ -51,23 +55,25 @@ interface ArkSave {
   elites: string[];
 }
 function loadArkSave(): ArkSave {
-  try {
-    const v = JSON.parse(localStorage.getItem(SAVE_KEY) ?? '{}');
-    return { stars: v.stars ?? {}, elites: Array.isArray(v.elites) ? v.elites : [] };
-  } catch {
-    return { stars: {}, elites: [] };
+  const raw = loadRecord(SAVE_KEY, { stars: {}, elites: [] as string[] }, (v): v is { stars?: unknown; elites?: unknown } =>
+    isPlainObject(v),
+  );
+  const stars: Record<number, number> = {};
+  if (isPlainObject(raw.stars)) {
+    for (const [k, n] of Object.entries(raw.stars)) {
+      if (Number.isInteger(Number(k)) && typeof n === 'number' && Number.isFinite(n)) stars[Number(k)] = n;
+    }
   }
+  const elites = Array.isArray(raw.elites) ? raw.elites.filter((id): id is string => typeof id === 'string') : [];
+  return { stars, elites };
 }
 function saveArkSave(s: ArkSave) {
-  try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(s));
-  } catch {
-    /* ignore */
-  }
+  saveJson(SAVE_KEY, s);
 }
 
 const LOGICAL_W = 800;
 const LOGICAL_H = 480;
+const LOGICAL = logicalCanvasSize(LOGICAL_W, LOGICAL_H);
 
 const DIRS: { dir: Dir; label: string; arrow: string }[] = [
   { dir: 2, label: '左', arrow: '◀' },
@@ -94,9 +100,11 @@ export function ArkTable({
   onGameReward,
   cheatSignalRef,
 }: MiniGameProps & { best: number; paused?: boolean }) {
+  const restored = loadArkRun();
   const [save, setSave] = useState<ArkSave>(loadArkSave);
-  const [mapIdx, setMapIdx] = useState(0);
-  const [challenge, setChallenge] = useState(false);
+  const [resumeOffer, setResumeOffer] = useState(() => restored);
+  const [mapIdx, setMapIdx] = useState(() => restored?.map.index ?? 0);
+  const [challenge, setChallenge] = useState(() => restored?.challenge ?? false);
   const [picker, setPicker] = useState(false);
   const [codex, setCodex] = useState(false);
   const [codexTab, setCodexTab] = useState<'ops' | 'enemies'>('ops');
@@ -123,7 +131,7 @@ export function ArkTable({
     deployed: [] as string[],
   });
 
-  const [initial] = useState(() => createArkState(0, false, save.elites));
+  const [initial] = useState(() => restored ?? createArkState(0, false, save.elites));
   const stateRef = useRef<ArkState>(initial);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const bgRef = useRef<Map<string, HTMLImageElement>>(new Map());
@@ -164,6 +172,8 @@ export function ArkTable({
       setDockId(null);
       setAimCell(null);
       setSelectedUid(null);
+      clearArkRun();
+      setResumeOffer(null);
       const next = createArkState(idx, nextChallenge, save.elites);
       next.autoSkill = autoSkill;
       stateRef.current = next;
@@ -222,6 +232,7 @@ export function ArkTable({
     let raf = 0;
     let last = performance.now();
     let syncTick = 0;
+    let saveTick = 0;
 
     const drawBird = (ctx: CanvasRenderingContext2D, birdId: number, x: number, y: number, r: number, alpha = 1) => {
       const sheet = sheetsRef.current.get(Math.floor(birdId / 6));
@@ -265,7 +276,7 @@ export function ArkTable({
 
       if (!pausedRef.current && s.status === 'playing') {
         const scale = bulletTimeRef.current ? 0.25 : speedRef.current;
-        stepArk(s, rawDt * scale);
+        substep(rawDt * scale, SIM_STEP, (slice) => stepArk(s, slice));
         for (const bid of s.usedBirds.splice(0)) observe('arkbirds', bid);
         if (s.status !== 'playing' && !paidRef.current) {
           paidRef.current = true;
@@ -287,7 +298,14 @@ export function ArkTable({
           }
           const coins = (won ? 140 + (s.leaked === 0 ? 60 : 0) : 20) * settings.cheats.multiplierBoost;
           onGameReward(won, s.score, coins);
+          clearArkRun();
           syncHud();
+        } else {
+          saveTick += rawDt;
+          if (saveTick > 0.45) {
+            saveTick = 0;
+            saveArkRun(s);
+          }
         }
       }
 
@@ -299,8 +317,9 @@ export function ArkTable({
 
       const canvas = canvasRef.current;
       if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
+      const fitted = fitHiDpiCanvas(canvas, LOGICAL_W, LOGICAL_H, settings.powerMode !== 'standard');
+      if (!fitted) return;
+      const ctx = fitted.ctx;
 
       const cw = LOGICAL_W / MAP_COLS;
       const ch = LOGICAL_H / MAP_ROWS;
@@ -559,7 +578,7 @@ export function ArkTable({
   }, [aimCell, dockId, onGameReward, selectedUid, settings.cheats.multiplierBoost, settings.hapticsEnabled, settings.powerMode, syncHud]);
 
   const cellFromEvent = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const { u, v } = boardPointer(e);
+    const { u, v } = boardPointer({ ...e, logical: LOGICAL });
     return {
       col: Math.floor(u * MAP_COLS),
       row: Math.floor(v * MAP_ROWS),
@@ -654,6 +673,11 @@ export function ArkTable({
         </button>
       </GameBar>
 
+      {resumeOffer && hud.status === 'playing' && (
+        <p className="ark-brief" role="status">
+          已恢复未完成的防线，可继续部署。
+        </p>
+      )}
       <main className="ark-board-wrap">
         <canvas
           ref={canvasRef}

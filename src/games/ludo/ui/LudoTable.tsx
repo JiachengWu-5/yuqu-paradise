@@ -2,10 +2,12 @@ import { observe } from '../../birds/journal';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Dices, Bird, Radio, RotateCcw } from 'lucide-react';
 import {
+  castLudoSkill,
   chooseLudoAiPlane,
   createLudoState,
   flightPath,
   LUDO_COLORS,
+  LUDO_SKILLS,
   moveLudoPlane,
   rollLudoDice,
 } from '../engine/ludoEngine';
@@ -260,6 +262,18 @@ export function LudoTable(props: MiniGameProps & { paused: boolean }) {
                 <Dices />
                 {me ? (counter ? '遥控掷 ' + counter : '掷骰子') : '等待对手'}
               </button>
+              {me && !busy && (state.skillCooldown?.[0] ?? 0) === 0 && state.phase !== 'finished' && (
+                <button
+                  type="button"
+                  className="btn-chip"
+                  onClick={() => setState(castLudoSkill(state))}
+                >
+                  {LUDO_SKILLS[0].name}
+                </button>
+              )}
+              {me && !busy && state.phase === 'choose_plane' && state.currentSeat === 0 && (
+                <span className="dice-info">连续两次未能起飞时，第三次会补发顺风 6 点</span>
+              )}
             </>
           )}
         </section>

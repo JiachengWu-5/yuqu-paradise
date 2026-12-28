@@ -8,6 +8,10 @@ import { triggerHapticPattern } from '../../platform/nativeBridge';
 import { soundEngine } from '../../platform/soundEngine';
 import { BirdIcon } from '../birds/BirdIcon';
 import { observe } from '../birds/journal';
+import { fitHiDpiCanvas, logicalCanvasSize } from '../canvasFit';
+import { SIM_STEP, substep } from '../timestep';
+import { clearMeadowRun, loadMeadowRun, saveMeadowRun } from './checkpoint';
+import { loadCleared, saveCleared } from './progress';
 import {
   BIRD_DEFS,
   BIRD_DEF_MAP,
@@ -26,24 +30,9 @@ import {
 } from './engine';
 import './meadow.css';
 
-const CLEAR_KEY = 'qingyi.meadow.cleared.v1';
-function loadCleared(): number[] {
-  try {
-    return JSON.parse(localStorage.getItem(CLEAR_KEY) ?? '[]');
-  } catch {
-    return [];
-  }
-}
-function saveCleared(arr: number[]) {
-  try {
-    localStorage.setItem(CLEAR_KEY, JSON.stringify(arr));
-  } catch {
-    /* ignore */
-  }
-}
-
 const LOGICAL_W = 900;
 const LOGICAL_H = 420;
+const LOGICAL = logicalCanvasSize(LOGICAL_W, LOGICAL_H);
 
 const CAT_RING: Record<BirdDef['category'], string> = {
   econ: '#e9b83d',
@@ -108,7 +97,8 @@ export function MeadowTable({
   onGameReward,
   cheatSignalRef,
 }: MiniGameProps & { best: number; paused?: boolean }) {
-  const [stageIdx, setStageIdx] = useState(0);
+  const restored = loadMeadowRun();
+  const [stageIdx, setStageIdx] = useState(() => restored?.stage.index ?? 0);
   const [cleared, setCleared] = useState<number[]>(loadCleared);
   const [selectedId, setSelectedId] = useState<string | null>('sunbird');
   const [hoverCardId, setHoverCardId] = useState<string | null>(null);
@@ -130,7 +120,8 @@ export function MeadowTable({
     conveyor: [] as string[],
   });
 
-  const [initial] = useState(() => createMeadowState(0));
+  const [resumeOffer, setResumeOffer] = useState(() => restored);
+  const [initial] = useState(() => restored ?? createMeadowState(0));
   const stateRef = useRef<MeadowState>(initial);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const bgRef = useRef<Map<string, HTMLImageElement>>(new Map());
@@ -176,6 +167,8 @@ export function MeadowTable({
       setPicker(false);
       setShovel(false);
       setConveyorIdx(null);
+      clearMeadowRun();
+      setResumeOffer(null);
       const next = createMeadowState(idx);
       stateRef.current = next;
       setSelectedId(next.stage.conveyor ? null : next.stage.unlocked[0]);
@@ -218,6 +211,7 @@ export function MeadowTable({
     let raf = 0;
     let last = performance.now();
     let syncTick = 0;
+    let saveTick = 0;
 
     const drawBirdSprite = (
       ctx: CanvasRenderingContext2D,
@@ -293,7 +287,7 @@ export function MeadowTable({
 
       if (!pausedRef.current && s.status === 'playing') {
         const dt = rawDt * speedRef.current;
-        stepMeadow(s, dt);
+        substep(dt, SIM_STEP, (slice) => stepMeadow(s, slice));
         for (const bid of s.rescuedEvents.splice(0)) observe('meadow', bid);
         if (s.status !== 'playing' && !paidRef.current) {
           paidRef.current = true;
@@ -311,7 +305,14 @@ export function MeadowTable({
           }
           const coins = (won ? 120 + s.cagesSaved * 25 : 20) * settings.cheats.multiplierBoost;
           onGameReward(won, s.score, coins);
+          clearMeadowRun();
           syncHud();
+        } else {
+          saveTick += rawDt;
+          if (saveTick > 0.45) {
+            saveTick = 0;
+            saveMeadowRun(s);
+          }
         }
       }
 
@@ -323,8 +324,9 @@ export function MeadowTable({
 
       const canvas = canvasRef.current;
       if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
+      const fitted = fitHiDpiCanvas(canvas, LOGICAL_W, LOGICAL_H, settings.powerMode !== 'standard');
+      if (!fitted) return;
+      const ctx = fitted.ctx;
 
       const rows = s.stage.rows;
       const cellW = LOGICAL_W / COLS;
@@ -618,7 +620,7 @@ export function MeadowTable({
   }, [onGameReward, settings.cheats.multiplierBoost, settings.hapticsEnabled, settings.powerMode, syncHud]);
 
   const toGrid = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const { u, v } = boardPointer(e);
+    const { u, v } = boardPointer({ ...e, logical: LOGICAL });
     const s = stateRef.current;
     return {
       gx: u * COLS,
@@ -835,6 +837,11 @@ export function MeadowTable({
         </div>
       </div>
 
+      {resumeOffer && hud.status === 'playing' && (
+        <p className="mw-brief" role="status">
+          已恢复未完成的防线，可继续布阵。
+        </p>
+      )}
       <main className="mw-board-wrap">
         <canvas
           ref={canvasRef}

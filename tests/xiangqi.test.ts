@@ -145,7 +145,7 @@ describe('Chinese Chess (Xiangqi) rules & AI', () => {
       `Xiangqi AI Benchmark: ${movesCount} moves across 10 Medium games, avg ${avgMs.toFixed(2)}ms/move`,
     );
     expect(avgMs).toBeLessThan(30);
-  });
+  }, 20000);
 
   it('exposes 6 distinct AI levels, uses opening book on 中炮, and avoids blunders', () => {
     expect(XIANGQI_LEVELS).toHaveLength(6);

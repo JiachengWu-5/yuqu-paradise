@@ -102,7 +102,11 @@ export function Album({ photos, close }: { photos: Collection; close: () => void
               />
               <div>
                 <b>{speciesNames[current.bird]}</b>
-                <span>{current.moment}</span>
+                <span>
+                  {current.moment}
+                  {current.poseGrade ? ` · ${current.poseGrade} 姿` : ''}
+                  {current.shiny ? ' · 异色' : ''}
+                </span>
                 <Rating n={current.stars} />
               </div>
             </div>

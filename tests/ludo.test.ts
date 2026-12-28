@@ -59,7 +59,8 @@ describe('Aeroplane Chess (Ludo) engine', () => {
         if (s.phase === 'roll') {
           const roll = dice();
           s = rollLudoDice(s, roll);
-          if (s.lastDice !== roll || (s.phase === 'roll' && s.currentSeat === seat))
+          const pitySix = s.lastDice === 6 && roll !== 6;
+          if ((!pitySix && s.lastDice !== roll) || (s.phase === 'roll' && s.currentSeat === seat))
             throw Error('A roll neither offered a move nor passed the turn');
         } else {
           const pick = chooseLudoAiPlane(s);

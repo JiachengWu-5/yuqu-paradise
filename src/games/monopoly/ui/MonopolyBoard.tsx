@@ -197,7 +197,7 @@ export function MonopolyBoard({
         <div className="city-center">
           <div className="city-round">
             <span>
-              <Dices />第 {Math.min(state.maxTurns, state.turnNumber)} / {state.maxTurns} 回合
+              <Dices />第 {Math.min(state.maxTurns, state.turnNumber)} / {state.maxTurns} 回合 · {state.season ?? '春'}
             </span>
             <span>
               <Gift />

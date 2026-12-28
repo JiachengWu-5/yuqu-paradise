@@ -1,7 +1,8 @@
 import { birdArts, drawPortrait } from '../birds/skills';
 import { TAU, clamp, disk, label, rect, type Sprites, type Paint } from '../arcade/core';
 import { screenX, scaleAt, groundY } from './projection';
-import type { Squad, Bot } from './Squad';
+import type { Squad } from './Squad';
+import type { Bot } from './types';
 
 function path(c: Paint, color: string, stroke: number, points: number[][]) {
   c.beginPath();
