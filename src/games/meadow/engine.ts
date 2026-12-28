@@ -356,7 +356,7 @@ export function collectDewAt(state: MeadowState, gx: number, gy: number, radius 
   return got;
 }
 
-export function spawnEnemy(state: MeadowState, kind: EnemyKind, row: number, x = COLS + 0.25) {
+export function spawnEnemy(state: MeadowState, kind: EnemyKind, row: number, x?: number) {
   const stats: Record<EnemyKind, { hp: number; armor: number; speed: number }> = {
     basic: { hp: 200, armor: 0, speed: 0.23 },
     bucket: { hp: 200, armor: 520, speed: 0.22 },
@@ -373,7 +373,7 @@ export function spawnEnemy(state: MeadowState, kind: EnemyKind, row: number, x =
     uid: state.nextUid++,
     kind,
     row,
-    x: kind === 'cage' ? 4.5 + Math.floor(Math.random() * 4) : x,
+    x: kind === 'cage' ? (x ?? 4.5 + Math.floor(Math.random() * 4)) : (x ?? COLS + 0.25),
     hp: Math.round(st.hp * scale),
     maxHp: Math.round(st.hp * scale),
     armor: Math.round(st.armor * scale),
