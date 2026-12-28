@@ -6,9 +6,10 @@
   "description": "羽趣乐园 · 离线棋牌、益智、休闲和街机小游戏",
   "scripts": {
     "dev": "vite --host",
-    "build": "tsc --noEmit && vite build && node scripts/build-offline.mjs",
+    "build": "node scripts/check-version.mjs && tsc --noEmit && vite build && node scripts/build-offline.mjs",
     "preview": "vite preview --host",
-    "test": "vitest run",
+    "test": "node scripts/check-version.mjs && vitest run",
+    "check:version": "node scripts/check-version.mjs",
     "test:watch": "vitest",
     "cap:sync": "npm run build && npx cap sync android"
   },
