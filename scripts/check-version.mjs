@@ -16,6 +16,9 @@ export function checkProjectVersions({ packageJson, gradle, readme }) {
   if (!readme.includes(`${gameCount} 款`) && !readme.includes(`${gameCount}款`)) {
     errors.push(`README.md does not mention ${gameCount} games`);
   }
+  if (readme.includes('18 款') || readme.includes('18款')) {
+    errors.push('README.md still mentions the old 18-game count');
+  }
   if (!readme.includes(`羽趣乐园-${version}.apk`) && !readme.includes(`${version}.apk`)) {
     errors.push(`README.md does not mention the ${version} APK name`);
   }
