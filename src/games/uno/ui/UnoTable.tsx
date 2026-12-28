@@ -5,8 +5,11 @@ import {
   type UnoColor,
 } from '../engine/types';
 import type { UseUnoGameReturn } from '../hooks/useUnoGame';
-import { soundEngine } from '../../../platform/soundEngine';
-import { isAnyCheatActive, type AppSettings, type PowerMode } from '../../../platform/types';
+import type { CSSProperties } from 'react';
+import { Bot, RotateCcw, RotateCw } from 'lucide-react';
+import type { AppSettings } from '../../../platform/types';
+import { Avatar, Coins, GameBar } from '../../../ui/Tools';
+import './colors.css';
 import { UnoCard } from './UnoCard';
 import { UnoSettlementModal } from './UnoSettlementModal';
 import { VfxOverlay, vfxShakeClass } from '../../../ui/VfxOverlay';
@@ -21,17 +24,6 @@ export interface UnoTableProps {
   onOpenTrainer: () => void;
 }
 
-const POWER_NEXT: Record<PowerMode, PowerMode> = {
-  standard: 'eco',
-  eco: 'oled-eco',
-  'oled-eco': 'standard',
-};
-const POWER_SHORT: Record<PowerMode, string> = {
-  standard: '标准',
-  eco: '省电',
-  'oled-eco': 'OLED',
-};
-
 const COLOR_HEX: Record<UnoColor, string> = {
   red: '#ef4444',
   yellow: '#eab308',
@@ -43,22 +35,20 @@ export function UnoTable({
   game,
   settings,
   balance,
-  onUpdateSettings,
   onOpenRules,
   onOpenSettings,
   onOpenTrainer,
 }: UnoTableProps) {
   const { state, playableIds } = game;
   const xray = settings.cheats.xrayVision;
-  const cheatActive = isAnyCheatActive(settings.cheats);
+
   const topCard = state.discardPile[state.discardPile.length - 1];
   const isPlayerTurn =
     state.phase === 'playing' && state.currentSeat === 0 && !game.autoPlay;
   const hand = state.hands[0];
 
-  // Dynamic overlap so even 16+ cards fit cleanly inside 844px
-  const cardOverlap = hand.length <= 9 ? 2 : hand.length <= 13 ? -12 : -24;
-
+  const Direction = state.direction === 1 ? RotateCw : RotateCcw;
+  const source = game.banner?.startsWith('左家') ? 3 : game.banner?.startsWith('右家') ? 1 : game.banner?.startsWith('对家') ? 2 : 0;
   const renderOpponent = (seat: 1 | 2 | 3) => {
     const cards = state.hands[seat];
     const isActive = state.currentSeat === seat && state.phase === 'playing';
@@ -66,7 +56,7 @@ export function UnoTable({
     return (
       <div className={`mj-opp-card ${isActive ? 'active' : ''}`}>
         <div className="mj-opp-head">
-          <strong>{UNO_SEAT_NAMES[seat]}</strong>
+          <Avatar seat={seat}/><strong>{UNO_SEAT_NAMES[seat].replace('AI','')}</strong>
           <span className={`count-pill ${cards.length <= 2 ? 'warn' : ''}`}>
             {cards.length}张
           </span>
@@ -85,6 +75,7 @@ export function UnoTable({
           )}
           {settings.cheats.unoFreezeAi && <span className="cheat-mini-tag">定</span>}
         </div>
+        {!xray && <div className="color-backs" aria-hidden>{cards.slice(0,9).map(c => <i key={c.id}/>)}</div>}
         {xray && (
           <div className="mj-xray-hand" aria-label={`${UNO_SEAT_NAMES[seat]}透视手牌`}>
             {cards.slice(0, 12).map((c) => (
@@ -97,68 +88,14 @@ export function UnoTable({
   };
 
   return (
-    <div className="mj-table-layout safe-area">
-      {/* Row 1: HUD */}
-      <header className="hud-bar">
-        <div className="hud-left">
-          <button type="button" className="btn-chip" onClick={game.resetToLobby}>
-            ← 大厅
-          </button>
-          <span className="hud-pill">
-            牌堆 <strong>{state.drawPile.length}</strong> · 方向{' '}
-            <strong>{state.direction === 1 ? '↻ 顺时针' : '↺ 逆时针'}</strong>
-          </span>
-          <span className="hud-pill">
-            积分 <strong>{balance}</strong>
-            {state.cheatMultiplier > 1 && (
-              <strong style={{ color: '#fda4af' }}> · ×{state.cheatMultiplier}</strong>
-            )}
-          </span>
-        </div>
-
-        <div className="hud-right">
-          <button
-            type="button"
-            className={`btn-chip ${game.autoPlay ? 'active' : ''}`}
-            onClick={game.toggleAutoPlay}
-          >
-            托管
-          </button>
-          <button
-            type="button"
-            className={`btn-chip ${cheatActive ? 'cheat-on' : ''}`}
-            onClick={onOpenTrainer}
-          >
-            ⚡修改器
-          </button>
-          <button
-            type="button"
-            className={`btn-chip ${settings.bgmEnabled ? 'active' : ''}`}
-            onClick={() => {
-              const next = !settings.bgmEnabled;
-              onUpdateSettings({ bgmEnabled: next });
-              if (next) soundEngine.resumeIfNeeded();
-            }}
-          >
-            {settings.bgmEnabled ? '🎵' : '🔇'}
-          </button>
-          <button
-            type="button"
-            className={`btn-chip ${settings.powerMode !== 'standard' ? 'active' : ''}`}
-            onClick={() =>
-              onUpdateSettings({ powerMode: POWER_NEXT[settings.powerMode] })
-            }
-          >
-            🔋{POWER_SHORT[settings.powerMode]}
-          </button>
-          <button type="button" className="btn-chip" onClick={onOpenRules}>
-            规则
-          </button>
-          <button type="button" className="btn-chip" onClick={onOpenSettings}>
-            设置
-          </button>
-        </div>
-      </header>
+    <div className="mj-table-layout safe-area colors" style={{'--active':COLOR_HEX[state.activeColor]} as CSSProperties}>
+      <GameBar settings={settings} onExitToLobby={game.resetToLobby} onOpenRules={onOpenRules} onOpenSettings={onOpenSettings} onOpenTrainer={onOpenTrainer}>
+        <b>经典 UNO</b>
+        <span className="color-direction" key={state.direction}><Direction size={16}/>{state.direction===1?'顺时针':'逆时针'}</span>
+        <Coins value={balance}/>
+        <span className="color-note" aria-live="polite" key={game.banner}>{game.banner?.replace('AI','')}</span>
+        <button className={'btn-chip' + (game.autoPlay?' active':'')} onClick={game.toggleAutoPlay}><Bot/>{game.autoPlay?'取消托管':'托管'}</button>
+      </GameBar>
 
       {/* Row 2: Optional X-Ray Draw Pile Strip */}
       <div className="mj-sub-strip">
@@ -175,11 +112,12 @@ export function UnoTable({
       {/* Row 3: 4-Player UNO Arena */}
       <main className={`uno-arena ${vfxShakeClass(game.vfxEvent)}`}>
         <VfxOverlay event={game.vfxEvent} />
-        {game.banner && !game.vfxEvent?.title && (
-          <div key={game.banner} className="effect-banner">
-            {game.banner}
-          </div>
-        )}
+        <div className="color-orbit" key={state.direction}>
+          <svg viewBox="0 0 400 160" preserveAspectRatio="none" style={{transform:'scaleX('+state.direction+')'}} aria-hidden>
+            <path d="M32 110 C-30 45 88 6 149 8 M368 50 C430 115 312 154 251 152" fill="none" stroke="currentColor" strokeWidth="4"/>
+            <path d="M150 0L170 8 148 18ZM250 160L230 152 252 142Z" fill="currentColor"/>
+          </svg>
+        </div>
 
         <div className="mj-opp-col">{renderOpponent(3)}</div>
 
@@ -196,7 +134,7 @@ export function UnoTable({
             >
               <UnoCard faceDown size="compact" />
               <span className="uno-draw-caption">
-                {state.pendingDraw > 0 ? `罚摸 +${state.pendingDraw}` : '摸牌'}
+                {state.pendingDraw > 0 ? `罚摸 +${state.pendingDraw}` : `摸牌 · ${state.drawPile.length}`}
               </span>
             </button>
 
@@ -205,7 +143,7 @@ export function UnoTable({
               className="uno-discard-ring"
               style={{ borderColor: COLOR_HEX[state.activeColor] }}
             >
-              <div key={topCard?.id} className="card-slam">
+              <div key={topCard?.id} className={`color-land from-${source}`}>
                 <UnoCard card={topCard} size="compact" />
               </div>
               <span
@@ -219,7 +157,7 @@ export function UnoTable({
 
           {state.pendingDraw > 0 && (
             <span className="combo-preview-pill invalid">
-              叠加罚摸中：+{state.pendingDraw} 张（可继续出 +2 / +4 叠加）
+              罚摸 +{state.pendingDraw} 张 · 可叠加 +2 或 +4
             </span>
           )}
         </div>
@@ -229,7 +167,7 @@ export function UnoTable({
 
       {/* Row 4: Player Action Bar */}
       <section className="mj-action-bar">
-        <div className="mj-status-left">
+        <div className="mj-status-left"><Avatar seat={0}/>
           <span className={`count-pill ${hand.length <= 2 ? 'warn' : ''}`}>
             我 · {hand.length}张
           </span>
@@ -282,16 +220,13 @@ export function UnoTable({
       </section>
 
       {/* Row 5: Player Hand */}
-      <section className="uno-hand-row">
+      <section className="uno-hand-row" style={{'--count':Math.max(1,hand.length-1)} as CSSProperties}>
         {hand.map((card, idx) => {
           const canPlay = isPlayerTurn && playableIds.has(card.id);
           return (
             <div
               key={card.id}
-              style={{
-                marginLeft: idx === 0 ? 0 : `${cardOverlap}px`,
-                zIndex: idx + 1,
-              }}
+              style={{ zIndex: idx+1, animationDelay: Math.min(idx*20,140)+'ms' }}
             >
               <UnoCard
                 card={card}
@@ -310,7 +245,7 @@ export function UnoTable({
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="选择颜色">
           <div className="modal-card" style={{ width: 'min(360px, 92vw)' }}>
             <div className="modal-header">
-              <h2 className="modal-title">🌈 选择接下来的颜色</h2>
+              <h2 className="modal-title">下一张跟什么颜色？</h2>
             </div>
             <div className="modal-body" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               {UNO_COLORS.map((color) => (

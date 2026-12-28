@@ -1,8 +1,10 @@
 import { tileLabel } from '../engine/tiles';
 import { MJ_SEAT_NAMES, MJ_SEAT_WINDS, type Meld, type MjSeat } from '../engine/types';
 import type { UseMahjongGameReturn } from '../hooks/useMahjongGame';
-import { isAnyCheatActive, type AppSettings, type PowerMode } from '../../../platform/types';
-import { soundEngine } from '../../../platform/soundEngine';
+import type { AppSettings } from '../../../platform/types';
+import { Avatar, Coins, GameBar } from '../../../ui/Tools';
+import { Bot, GraduationCap } from 'lucide-react';
+import './mahjong.css';
 import { MahjongSettlementModal } from './MahjongSettlementModal';
 import { MahjongTile } from './MahjongTile';
 import { VfxOverlay, vfxShakeClass } from '../../../ui/VfxOverlay';
@@ -17,17 +19,6 @@ export interface MahjongTableProps {
   onOpenSettings: () => void;
   onOpenTrainer: () => void;
 }
-
-const POWER_NEXT: Record<PowerMode, PowerMode> = {
-  standard: 'eco',
-  eco: 'oled-eco',
-  'oled-eco': 'standard',
-};
-const POWER_SHORT: Record<PowerMode, string> = {
-  standard: '标准',
-  eco: '省电',
-  'oled-eco': 'OLED',
-};
 
 function MeldRow({ melds }: { melds: Meld[] }) {
   if (melds.length === 0) return null;
@@ -53,7 +44,6 @@ export function MahjongTable({
   game,
   settings,
   balance,
-  onUpdateSettings,
   onOpenRules,
   onOpenTutorial,
   onOpenSettings,
@@ -61,7 +51,7 @@ export function MahjongTable({
 }: MahjongTableProps) {
   const { state, coachAdvice } = game;
   const xray = settings.cheats.xrayVision;
-  const cheatActive = isAnyCheatActive(settings.cheats);
+
   const selectedTile = game.selectedTileId
     ? state.hands[0].find((t) => t.id === game.selectedTileId)
     : undefined;
@@ -72,6 +62,9 @@ export function MahjongTable({
   const isPlayerDiscardTurn =
     state.phase === 'playing_discard' && state.currentSeat === 0 && !game.autoPlay;
 
+  // A freshly drawn tile belongs at the right edge, even though the engine stores a sorted hand.
+  const hand = isPlayerDiscardTurn && state.lastDrawTileId ?
+    [...state.hands[0].filter(t => t.id !== state.lastDrawTileId), ...state.hands[0].filter(t => t.id === state.lastDrawTileId)] : state.hands[0];
   const latestDiscardId = state.lastDiscard?.tile.id ?? null;
   const peekWall = xray ? state.wall.slice(0, 6) : [];
 
@@ -96,7 +89,7 @@ export function MahjongTable({
   };
 
   const renderBackStack = (count: number) => {
-    const shown = Math.min(count, 8);
+    const shown = count;
     return (
       <div className="mj-back-rack" aria-hidden="true">
         {Array.from({ length: shown }).map((_, i) => (
@@ -112,8 +105,9 @@ export function MahjongTable({
     return (
       <div className={`mj-opp-card ${isActive ? 'active' : ''}`}>
         <div className="mj-opp-head">
+          <Avatar seat={seat}/>
           <span className="mj-wind-dot">{MJ_SEAT_WINDS[seat]}</span>
-          <strong>{MJ_SEAT_NAMES[seat]}</strong>
+          <strong>{MJ_SEAT_NAMES[seat].replace('AI','')}</strong>
           {isDealer && <span className="mult-tag">庄</span>}
           <span className="count-pill">{state.hands[seat].length}张</span>
           {settings.cheats.mjFreezeAi && <span className="cheat-mini-tag">定</span>}
@@ -137,79 +131,15 @@ export function MahjongTable({
     : null;
 
   return (
-    <div className="mj-table-layout safe-area">
-      {/* Row 1: Top HUD */}
-      <header className="hud-bar">
-        <div className="hud-left">
-          <button type="button" className="btn-chip" onClick={game.resetToLobby}>
-            ← 大厅
-          </button>
-          <span className="hud-pill">
-            底分 <strong>{state.baseScore}</strong>
-            {state.cheatMultiplier > 1 && (
-              <strong style={{ color: '#fda4af' }}> · ×{state.cheatMultiplier}</strong>
-            )}
-          </span>
-          <span className="hud-pill">
-            积分 <strong>{balance}</strong>
-          </span>
-        </div>
-
-        <div className="hud-right">
-          <button
-            type="button"
-            className={`btn-chip ${game.tutorialMode ? 'coach-on' : ''}`}
-            onClick={game.toggleTutorialMode}
-            title="开启/关闭实时 AI 教学提示"
-          >
-            🎓教学
-          </button>
-          <button type="button" className="btn-chip" onClick={onOpenTutorial}>
-            入门课
-          </button>
-          <button
-            type="button"
-            className={`btn-chip ${game.autoPlay ? 'active' : ''}`}
-            onClick={game.toggleAutoPlay}
-          >
-            托管
-          </button>
-          <button
-            type="button"
-            className={`btn-chip ${cheatActive ? 'cheat-on' : ''}`}
-            onClick={onOpenTrainer}
-          >
-            ⚡修改器
-          </button>
-          <button
-            type="button"
-            className={`btn-chip ${settings.bgmEnabled ? 'active' : ''}`}
-            onClick={() => {
-              const next = !settings.bgmEnabled;
-              onUpdateSettings({ bgmEnabled: next });
-              if (next) soundEngine.resumeIfNeeded();
-            }}
-            title="开关背景音乐"
-          >
-            {settings.bgmEnabled ? '🎵' : '🔇'}
-          </button>
-          <button
-            type="button"
-            className={`btn-chip ${settings.powerMode !== 'standard' ? 'active' : ''}`}
-            onClick={() =>
-              onUpdateSettings({ powerMode: POWER_NEXT[settings.powerMode] })
-            }
-          >
-            🔋{POWER_SHORT[settings.powerMode]}
-          </button>
-          <button type="button" className="btn-chip" onClick={onOpenRules}>
-            番表
-          </button>
-          <button type="button" className="btn-chip" onClick={onOpenSettings}>
-            设置
-          </button>
-        </div>
-      </header>
+    <div className="mj-table-layout safe-area jade">
+      <GameBar settings={settings} onExitToLobby={game.resetToLobby} onOpenRules={onOpenRules} onOpenSettings={onOpenSettings} onOpenTrainer={onOpenTrainer}>
+        <b className="mj-brand">经典麻将</b>
+        <span className="mj-base">底分 <b>{state.baseScore}</b>{state.cheatMultiplier > 1 && ' ×' + state.cheatMultiplier}</span>
+        <Coins value={balance}/>
+        <button className={'btn-chip' + (game.tutorialMode ? ' active' : '')} onClick={game.toggleTutorialMode} aria-pressed={game.tutorialMode}><GraduationCap/>{game.tutorialMode ? '教学中' : '教学'}</button>
+        <button className="btn-chip" onClick={onOpenTutorial}>入门课</button>
+        <button className={'btn-chip' + (game.autoPlay ? ' active' : '')} onClick={game.toggleAutoPlay}><Bot/>{game.autoPlay ? '取消托管' : '托管'}</button>
+      </GameBar>
 
       {/* Row 2: Optional X-Ray Wall Peek + Coach Banner */}
       <div className="mj-sub-strip">
@@ -223,7 +153,7 @@ export function MahjongTable({
         )}
         {game.tutorialMode && coachAdvice && (
           <div className="mj-coach-banner" role="status">
-            <span className="mj-coach-pill">🎓 {coachAdvice.progressLabel}</span>
+            <span className="mj-coach-pill">{coachAdvice.progressLabel}</span>
             <span className="mj-coach-text">{coachAdvice.message}</span>
           </div>
         )}
@@ -254,7 +184,7 @@ export function MahjongTable({
                 <span className={`mj-c-wind w ${state.currentSeat === 3 ? 'lit' : ''}`}>西</span>
                 <div className="mj-c-core">
                   <span className="mj-c-label">余牌</span>
-                  <span className="mj-c-num">{state.wall.length}</span>
+                  <span key={state.wall.length} className="mj-c-num">{state.wall.length}</span>
                 </div>
                 <span className={`mj-c-wind e ${state.currentSeat === 1 ? 'lit' : ''}`}>东</span>
                 <span className={`mj-c-wind s ${state.currentSeat === 0 ? 'lit' : ''}`}>南</span>
@@ -287,6 +217,7 @@ export function MahjongTable({
         </div>
 
         <div className="action-controls">
+          {state.phase === 'claim_window' && state.lastDiscard && game.playerClaims.length > 0 && !game.autoPlay && <span className="mj-guide">{MJ_SEAT_NAMES[state.lastDiscard.seat].replace('AI','')}打出 <b>{tileLabel(state.lastDiscard.tile.kind)}</b></span>}
           {state.phase === 'claim_window' && game.playerClaims.length > 0 && !game.autoPlay ? (
             <>
               {game.playerClaims.map((opt, idx) => {
@@ -319,6 +250,8 @@ export function MahjongTable({
             </>
           ) : isPlayerDiscardTurn ? (
             <>
+              {!game.canSelfHu && !selectedTenpaiWaits && !game.currentWaits.length && <span className="mj-guide">{selectedTile ?
+                <>再点一次打出 <b>{tileLabel(selectedTile.kind)}</b></> : '轮到你了 · 请选择一张牌'}</span>}
               {game.canSelfHu && (
                 <button
                   type="button"
@@ -373,11 +306,11 @@ export function MahjongTable({
       <section className="mj-player-rail">
         <MeldRow melds={state.melds[0]} />
         <div className="mj-hand-tiles">
-          {state.hands[0].map((t, idx) => {
+          {hand.map((t, idx) => {
             const isFirstRecMatch =
               recKind !== null &&
               t.kind === recKind &&
-              state.hands[0].findIndex((x) => x.kind === recKind) === idx;
+              hand.findIndex((x) => x.kind === recKind) === idx;
             return (
               <MahjongTile
                 key={t.id}

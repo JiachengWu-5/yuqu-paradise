@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import {
   EYE_COLORS,
   HAIR_COLORS,
@@ -13,82 +14,39 @@ import {
  * shoulders 108..212; waist 131..189; hips 118..202; knees y=388; ankles y=492).
  */
 export function PaperDollCanvas({ look }: { look: DressUpLook }) {
+  const ns = useId().replace(/:/g,'');
   const hair = HAIR_COLORS.find((h) => h.id === look.hairColor) ?? HAIR_COLORS[0];
   const skin = SKIN_TONES.find((s) => s.id === look.skinTone) ?? SKIN_TONES[0];
   const eyeCol = EYE_COLORS.find((e) => e.id === look.eyeColor)?.hex ?? '#8b5a2b';
   const lipCol = LIP_COLORS.find((l) => l.id === look.lipColor)?.hex ?? '#f48999';
 
   return (
-    <svg viewBox="0 0 320 560" className="du-doll-svg" role="img" aria-label="精绘纸娃娃换装舞台">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 15 320 525" className="du-doll-svg" role="img" aria-label="精绘纸娃娃换装舞台">
       <defs>
-        <linearGradient id="pdHairGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+        <linearGradient id={ns+'HairGrad'} x1="0%" y1="0%" x2="0%" y2="100%">
           <stop offset="0%" stopColor={hair.hi} />
           <stop offset="35%" stopColor={hair.base} />
           <stop offset="100%" stopColor={hair.shade} />
         </linearGradient>
-        <linearGradient id="pdSkinGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <linearGradient id={ns+'SkinGrad'} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor={skin.base} />
           <stop offset="100%" stopColor={skin.shade} />
         </linearGradient>
-        <radialGradient id="pdBlush" cx="50%" cy="50%" r="50%">
+        <radialGradient id={ns+'Blush'} cx="50%" cy="50%" r="50%">
           <stop offset="0%" stopColor="#fb7185" stopOpacity="0.48" />
           <stop offset="100%" stopColor="#fb7185" stopOpacity="0" />
         </radialGradient>
-        <linearGradient id="pdFloorShadow" x1="0%" y1="0%" x2="0%" y2="100%">
+        <linearGradient id={ns+'FloorShadow'} x1="0%" y1="0%" x2="0%" y2="100%">
           <stop offset="0%" stopColor="#1e1b4b" stopOpacity="0.22" />
           <stop offset="100%" stopColor="#1e1b4b" stopOpacity="0" />
         </linearGradient>
       </defs>
 
-      {/* Layer 0: Illustrated Scenic Stage Details */}
-      {look.backdrop === 'sakura' && (
-        <g opacity="0.72">
-          <path d="M0,45 Q75,20 130,68" fill="none" stroke="#881337" strokeWidth="6" strokeLinecap="round" />
-          <circle cx="48" cy="40" r="14" fill="#f9a8d4" />
-          <circle cx="78" cy="54" r="11" fill="#fbcfe8" />
-          <circle cx="275" cy="90" r="7" fill="#f9a8d4" />
-          <circle cx="42" cy="185" r="5" fill="#f472b6" />
-          <circle cx="262" cy="240" r="6" fill="#fbcfe8" />
-          <circle cx="64" cy="310" r="4" fill="#f9a8d4" />
-        </g>
-      )}
-      {look.backdrop === 'paris' && (
-        <g opacity="0.3" fill="#475569">
-          <path d="M245,420 L254,300 L262,210 L268,210 L276,300 L285,420 L270,420 Q265,375 260,420 Z" />
-          <rect x="250" y="325" width="30" height="7" rx="2" />
-          <rect x="256" y="255" width="18" height="6" rx="2" />
-        </g>
-      )}
-      {look.backdrop === 'redcarpet' && (
-        <g>
-          <polygon points="85,560 120,440 200,440 235,560" fill="#ef4444" opacity="0.65" />
-          <polygon points="35,0 135,0 175,540 125,540" fill="#fef08a" opacity="0.09" />
-          <polygon points="285,0 185,0 145,540 195,540" fill="#fef08a" opacity="0.09" />
-        </g>
-      )}
-      {look.backdrop === 'starlight' && (
-        <g fill="#fde047" opacity="0.72">
-          <circle cx="46" cy="84" r="3" />
-          <circle cx="272" cy="64" r="4" />
-          <circle cx="255" cy="180" r="2.5" />
-          <circle cx="52" cy="260" r="3.5" />
-          <path d="M40,150 L43,159 L52,162 L43,165 L40,174 L37,165 L28,162 L37,159 Z" />
-          <path d="M276,120 L279,128 L287,131 L279,134 L276,142 L273,134 L265,131 L273,128 Z" />
-        </g>
-      )}
-      {look.backdrop === 'beach' && (
-        <g>
-          <circle cx="268" cy="70" r="30" fill="#fef08a" opacity="0.85" />
-          <path d="M0,415 Q80,398 160,415 T320,415 L320,560 L0,560 Z" fill="#0284c7" opacity="0.32" />
-          <path d="M0,468 Q90,452 180,468 T320,468 L320,560 L0,560 Z" fill="#fde68a" opacity="0.65" />
-        </g>
-      )}
-
       {/* Stage Ground Ellipse Shadow */}
-      <ellipse cx="160" cy="524" rx="74" ry="12" fill="url(#pdFloorShadow)" />
+      <ellipse cx="160" cy="524" rx="74" ry="12" fill={'url(#'+ns+'FloorShadow)'} />
 
       {/* Layer 1: Back Hair (drawn behind neck & shoulders) */}
-      <g fill="url(#pdHairGrad)" stroke={hair.shade} strokeWidth="2" strokeLinejoin="round">
+      <g fill={'url(#'+ns+'HairGrad)'} stroke={hair.shade} strokeWidth="2" strokeLinejoin="round">
         {look.hairBack === 'long_straight' && (
           <path d="M104,96 Q98,210 92,316 Q160,334 228,316 Q222,210 216,96 Q204,40 160,40 Q116,40 104,96 Z" />
         )}
@@ -126,29 +84,29 @@ export function PaperDollCanvas({ look }: { look: DressUpLook }) {
         {/* Left & Right graceful arms */}
         <path
           d="M116,174 Q94,230 88,280 Q86,294 94,300 L102,296 Q104,282 110,242 L126,188 Z"
-          fill="url(#pdSkinGrad)"
+          fill={'url(#'+ns+'SkinGrad)'}
         />
         <path
           d="M204,174 Q226,230 232,280 Q234,294 226,300 L218,296 Q216,282 210,242 L194,188 Z"
-          fill="url(#pdSkinGrad)"
+          fill={'url(#'+ns+'SkinGrad)'}
         />
         {/* Neck seamlessly connecting chin to shoulders */}
         <path d="M148,142 L148,174 Q160,182 172,174 L172,142 Z" fill={skin.shade} />
         {/* Torso + Waist + Hips */}
         <path
           d="M122,168 Q160,158 198,168 L206,182 L188,244 Q202,276 202,296 L118,296 Q118,276 132,244 L114,182 Z"
-          fill="url(#pdSkinGrad)"
+          fill={'url(#'+ns+'SkinGrad)'}
         />
         {/* Delicate collarbone hint */}
         <path d="M138,180 Q152,184 158,181 M182,180 Q168,184 162,181" fill="none" stroke={skin.shade} strokeWidth="2" />
         {/* Shapely long legs */}
         <path
           d="M122,294 L156,294 L154,394 Q151,448 148,498 L134,498 Q128,448 124,394 Z"
-          fill="url(#pdSkinGrad)"
+          fill={'url(#'+ns+'SkinGrad)'}
         />
         <path
           d="M164,294 L198,294 L196,394 Q192,448 186,498 L172,498 Q169,448 166,394 Z"
-          fill="url(#pdSkinGrad)"
+          fill={'url(#'+ns+'SkinGrad)'}
         />
         {/* Ears */}
         <ellipse cx="111" cy="112" rx="6" ry="9" fill={skin.shade} />
@@ -156,15 +114,15 @@ export function PaperDollCanvas({ look }: { look: DressUpLook }) {
         {/* Graceful Head Oval */}
         <path
           d="M113,98 Q113,56 160,56 Q207,56 207,98 Q207,138 160,154 Q113,138 113,98 Z"
-          fill="url(#pdSkinGrad)"
+          fill={'url(#'+ns+'SkinGrad)'}
         />
       </g>
 
       {/* Layer 3: Expressive Facial Features */}
       <g>
         {/* Soft cheek blush */}
-        <ellipse cx="132" cy="121" rx="12" ry="6.5" fill="url(#pdBlush)" />
-        <ellipse cx="188" cy="121" rx="12" ry="6.5" fill="url(#pdBlush)" />
+        <ellipse cx="132" cy="121" rx="12" ry="6.5" fill={'url(#'+ns+'Blush)'} />
+        <ellipse cx="188" cy="121" rx="12" ry="6.5" fill={'url(#'+ns+'Blush)'} />
         {/* Eyebrows */}
         <path d="M124,95 Q136,89 147,94" fill="none" stroke={hair.shade} strokeWidth="2.4" strokeLinecap="round" />
         <path d="M173,94 Q184,89 196,95" fill="none" stroke={hair.shade} strokeWidth="2.4" strokeLinecap="round" />
@@ -460,7 +418,7 @@ export function PaperDollCanvas({ look }: { look: DressUpLook }) {
       )}
 
       {/* Layer 9: Front Hair / Bangs cleanly framing forehead */}
-      <g fill="url(#pdHairGrad)" stroke={hair.shade} strokeWidth="1.8" strokeLinejoin="round">
+      <g fill={'url(#'+ns+'HairGrad)'} stroke={hair.shade} strokeWidth="1.8" strokeLinejoin="round">
         {look.hairFront === 'air' && (
           <path d="M110,104 Q112,50 160,48 Q208,50 210,104 L198,90 Q186,102 178,86 Q168,105 160,88 Q150,106 140,86 Q130,102 120,90 Z" />
         )}

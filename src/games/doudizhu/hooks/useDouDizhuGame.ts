@@ -58,6 +58,7 @@ export interface UseDouDizhuGameReturn {
 export function useDouDizhuGame(
   settings: AppSettings,
   onMatchFinished: (state: GameState) => void,
+  paused = false,
 ): UseDouDizhuGameReturn {
   const [state, dispatch] = useReducer(
     gameReducer,
@@ -148,7 +149,7 @@ export function useDouDizhuGame(
   useEffect(() => {
     setSelectedIds(new Set());
     setHintIndex(0);
-  }, [state.matchId, state.turnNumber, state.phase]);
+  }, [state.matchId, state.phase, state.hands[0]]);
 
   // Trigger banner + sound when special scoring combos occur
   useEffect(() => {
@@ -230,7 +231,12 @@ export function useDouDizhuGame(
       if (state.lastPlaySeat === 0) {
         triggerHapticPattern('card_play', settings.hapticsEnabled, settings.powerMode);
       }
-      emitVfx('card_slap', undefined, undefined, '#fef08a', 420);
+      if (t === 'triple_single' || t === 'triple_pair') {
+        soundEngine.playCombo();
+        emitVfx('burst', state.lastPlay.label, undefined, '#51dec6', 720);
+      } else {
+        emitVfx('card_slap', undefined, undefined, '#fef08a', 420);
+      }
     }
   }, [
     state.phase,
@@ -263,7 +269,7 @@ export function useDouDizhuGame(
 
   // AI & Auto-play driver — pauses automatically when backgrounded (zero battery drain)
   useEffect(() => {
-    if (isBackgrounded) return;
+    if (isBackgrounded || paused) return;
     if (state.phase === 'idle' || state.phase === 'finished') return;
 
     const shouldAiAct =
@@ -324,6 +330,7 @@ export function useDouDizhuGame(
     state,
     autoPlay,
     isBackgrounded,
+    paused,
     settings.powerMode,
     settings.cheats.ddzFreezeAi,
   ]);
@@ -376,6 +383,9 @@ export function useDouDizhuGame(
     setSelectedIds(new Set());
     setHintIndex(0);
     lastBonusCountRef.current = 0;
+    lastPlayTurnRef.current = -1;
+    setVfxEvent(null);
+    setBanner(null);
     soundEngine.playCardSnap();
     dispatch({
       type: 'START_MATCH',
@@ -459,7 +469,6 @@ export function useDouDizhuGame(
   const playSelected = useCallback(() => {
     if (!canPlaySelected) return;
     soundEngine.playCardSnap(selectedIds.size);
-    triggerHaptic('medium', settings.hapticsEnabled, settings.powerMode);
     dispatch({
       type: 'PLAY_CARDS',
       seat: 0,

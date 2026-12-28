@@ -1,0 +1,892 @@
+.rg {
+  --panel: #101931ed;
+  --rw: clamp(10px, min(1.63vw, 3.38dvh), 19px);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  font-size: var(--rw);
+  font-weight: 650;
+  color: #f9f4e3;
+  padding: max(0px, env(safe-area-inset-top)) max(0px, env(safe-area-inset-right))
+    max(0px, env(safe-area-inset-bottom)) max(0px, env(safe-area-inset-left));
+  background:
+    radial-gradient(ellipse at 50% 24%, #0a143848, #040a21d4),
+    var(--photo) center/cover;
+}
+.rg-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.rg-bar,
+.rg-bar span,
+.rg-bar b,
+.rg-lead,
+.rg-route,
+.rg-route span,
+.rg-route strong,
+.rg-select,
+.rg-picks,
+.rg-picker,
+.rg-begin,
+.rg-trail,
+.rg-trail i,
+.rg-end,
+.rg-intent strong,
+.rg-intent span,
+.rg-hearts,
+.rg-gauge b,
+.rg-vital,
+.rg-impact b,
+.rg-home,
+.rg-gauge > div,
+.rg-pane,
+.rg-hand,
+.rg-floor,
+.rg-reserves,
+.rg-reserves b,
+.rg-card,
+.rg-art,
+.rg-relics button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.rg-bar {
+  gap: 1.4vw;
+  min-height: 0;
+  flex: none;
+  white-space: nowrap;
+  justify-content: flex-start;
+  padding: 1.36dvh 1.7vw;
+  background: linear-gradient(135deg, #1a2444, #0a152f 73%);
+  border-bottom: 1px solid #ffc56975;
+}
+.rg-bar > strong {
+  color: #ffe6a3;
+  font-size: 1.23em;
+  font-weight: 950;
+  letter-spacing: 0.066em;
+}
+.rg-bar > span {
+  color: #dce9ff;
+  font-size: var(--small);
+}
+.rg-bar .rg-book {
+  margin-left: auto;
+  color: #ffe1a0;
+  background: #97713830;
+  border-color: #d59b5063;
+}
+.rg-bar .rg-hearts {
+  color: #ffa39d;
+  gap: 0.3em;
+}
+.rg svg:not(.game-tool svg) {
+  width: 1.14em;
+  height: 1.14em;
+  flex: none;
+}
+.rg .rg-nosave {
+  position: absolute;
+  top: 13%;
+  left: 28%;
+  z-index: 10;
+  color: #ffdf9b;
+  background: #451917;
+  padding: 0.33em 0.7em;
+}
+.rg-lead,
+.rg-home,
+.rg-pane,
+.rg-end,
+.rg-reserves,
+.rg-card,
+.rg-relics button {
+  flex-direction: column;
+}
+.rg h1,
+.rg h2,
+.rg p {
+  margin: 0;
+}
+.rg-home,
+.rg-pane {
+  flex: 1;
+  min-height: 0;
+  padding: 2.3dvh 2.4vw 3.25dvh;
+  gap: 2.8dvh;
+}
+.rg-home {
+  justify-content: space-evenly;
+}
+.rg h1,
+.rg-pane h2 {
+  font-size: clamp(18px, 6.34dvh, 39px);
+  font-weight: 950;
+  letter-spacing: 0.078em;
+  color: #ffeab2;
+  text-shadow:
+    0 2px 2px #662b1a,
+    0 4px 9px #0e0618;
+}
+.rg-lead p,
+.rg-footnote {
+  font-size: 1em;
+  line-height: 1.44;
+  color: #f8f6ec;
+  text-shadow: 0 2px 4px #0b0820;
+}
+.rg-select,
+.rg-picks {
+  gap: 1.8vw;
+  min-height: 0;
+  width: 100%;
+}
+.rg-select {
+  flex: 1;
+  max-height: 30vw;
+}
+.rg-picker,
+.rg-relics button,
+.rg-route {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 1.25em;
+  border: 1px solid #f4ddb163;
+  background: linear-gradient(138deg, #253e69, #141d38 76%);
+  box-shadow:
+    inset 0 1px #fbebc22c,
+    0 3px #050c1e8c,
+    0 9px 24px #07142982;
+}
+.rg-picker {
+  width: min(30%, 520px);
+  height: 100%;
+  flex-direction: column;
+  gap: 0.47em;
+  align-items: stretch;
+  text-align: center;
+  padding: 0.58em 0.99em 0.88em;
+  --glow: #50a987;
+}
+.rg-picker:nth-child(2) {
+  --glow: #eb7744;
+}
+.rg-picker:nth-child(3) {
+  --glow: #9d59d1;
+}
+.rg-picker[aria-pressed='true'] {
+  border-color: #ffe098;
+  box-shadow:
+    inset 0 0 0 1.5px #ffcd62,
+    0 0 15px #ffa73049;
+}
+.rg-picker[aria-pressed='true']::after {
+  position: absolute;
+  content: '';
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(140deg, #f5b65e23, #ffd78508);
+}
+.rg-picker::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse 65% 58% at 50% 29%, var(--glow), transparent);
+}
+.rg-picker .rg-portrait {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.rg-picker .rg-portrait .bird-icon {
+  position: absolute;
+  height: 44%;
+  bottom: 0;
+  right: 6%;
+  filter: drop-shadow(0 3px 3px #06081c);
+}
+.rg-picker span {
+  position: absolute;
+  left: 5%;
+  top: 6.3%;
+  font-weight: 800;
+  font-size: 0.95em;
+  color: #ffbfbb;
+  text-shadow: 0 2px 3px #370f19;
+}
+.rg-picker span svg {
+  height: 0.93em;
+  vertical-align: -0.13em;
+}
+.rg-picker b {
+  font-size: 1.22em;
+  font-weight: 900;
+  color: #ffdb83;
+}
+.rg-picker p {
+  margin-top: 0.4em;
+  font-size: 0.94em;
+  line-height: 1.42;
+  min-height: 2.84em;
+  color: #f1f5ff;
+  text-wrap: balance;
+}
+.rg-picker > svg {
+  position: absolute;
+  top: 6%;
+  right: 5%;
+  font-size: 1.55em;
+  color: #442610;
+  background: #ffda76;
+  border-radius: 50%;
+  padding: 0.12em;
+}
+.rg-actor {
+  height: 100%;
+  aspect-ratio: 1;
+  max-width: 100%;
+  display: block;
+  margin: auto;
+  background-size: 300% 200%;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0.44em 0.27em #0505166b);
+}
+.rg-begin {
+  gap: 1em;
+}
+.rg-begin .btn {
+  font-size: 1.13em;
+  min-width: 22vw;
+  padding: 0.74em 1.45em;
+  font-weight: 900;
+}
+.rg-pane {
+  gap: 3.8dvh;
+  background: linear-gradient(transparent, #050c2161);
+}
+.rg-trail {
+  gap: 0.53em;
+  position: relative;
+  isolation: isolate;
+}
+.rg-trail::before {
+  content: '';
+  position: absolute;
+  inset: 44% 1% 44%;
+  background: #655641;
+  z-index: -1;
+}
+.rg-trail i {
+  width: 1.84em;
+  aspect-ratio: 1;
+  font-style: normal;
+  font-weight: 900;
+  background: #222d4d;
+  border: 1px solid #746b6b;
+  color: #ded8c6;
+  border-radius: 50%;
+}
+.rg-trail i[data-step='past'] {
+  background: #347664;
+  color: #b4fbd3;
+  border-color: #69dfa6;
+}
+.rg-trail i[data-step='current'] {
+  background: #ffde84;
+  color: #4c2a09;
+  box-shadow:
+    0 0 0 3px #d29739,
+    0 0 17px #ffc154a1;
+}
+.rg-paths {
+  display: flex;
+  justify-content: center;
+  gap: 2vw;
+  min-height: 0;
+  width: 100%;
+}
+.rg-route {
+  height: min(43dvh, 28vw);
+  width: min(44%, 650px);
+  text-align: left;
+  padding: 0.95em 0.89em;
+  gap: 0.33em;
+  background: linear-gradient(134deg, #204562, #102e3b 73%);
+  border-color: #6fddc9bd;
+}
+.rg-route.veteran {
+  background: linear-gradient(134deg, #5c2f46, #321d39 70%);
+  border-color: #ffa978bd;
+}
+.rg-route .rg-actor {
+  flex: none;
+  height: auto;
+  width: min(47%, 36dvh);
+  margin: auto 0;
+}
+.rg-route > div {
+  flex: 1;
+}
+.rg-route b {
+  display: block;
+  font-weight: 950;
+  font-size: 1.24em;
+  margin: 0.37em 0;
+}
+.rg-route span,
+.rg-route strong {
+  font-weight: 800;
+  font-size: 0.92em;
+  justify-content: flex-start;
+  color: #a0f7cf;
+  gap: 0.25em;
+}
+.rg-route.veteran span {
+  color: #ffaf81;
+}
+.rg-route p {
+  font-size: 0.92em;
+  line-height: 1.48;
+  min-height: 2.96em;
+  color: #e0e6ef;
+}
+.rg-route strong {
+  margin-top: 0.75em;
+  color: #ffde84;
+}
+.rg-picks {
+  height: 49dvh;
+  max-height: 31vw;
+}
+.rg-relics button {
+  width: min(26%, 33dvh);
+  height: 100%;
+  gap: 1em;
+  text-align: center;
+  padding: 1em;
+  font-size: 1em;
+}
+.rg-relics svg {
+  font-size: 2.38em;
+  color: #fcd26b;
+}
+.rg-relics b {
+  color: #fff1be;
+  font-size: 1.37em;
+}
+.rg-relics span {
+  color: #d9e8ff;
+  font-size: 0.97em;
+  line-height: 1.44;
+}
+.rg-gauge {
+  width: 100%;
+  max-width: 46dvh;
+  display: grid;
+  gap: 0.16em;
+  background: #080f24c7;
+  border-radius: 0.82em;
+  padding: 0.36em 0.56em 0.51em;
+  border: 1px solid #b6d4ff38;
+}
+.rg-gauge > div {
+  gap: 0.4em;
+  line-height: 1.2;
+}
+.rg-gauge b {
+  color: #90edff;
+  gap: 0.22em;
+}
+.rg-vital {
+  position: relative;
+  isolation: isolate;
+  background: #071023;
+  font-size: 0.89em;
+  border-radius: 0.72em;
+  overflow: hidden;
+  padding: 0.06em 0;
+}
+.rg-vital strong {
+  font-weight: 900;
+  text-shadow:
+    0 1px 2px #181321,
+    0 -1px #12132652;
+}
+.rg-vital i {
+  background: linear-gradient(#40db86, #148753);
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 0;
+  transition: width 0.3s ease-out;
+}
+.foe .rg-vital i {
+  background: linear-gradient(#ff965d, #cb324a);
+}
+.rg-reserves,
+.rg-end {
+  width: 12.6vw;
+  flex: none;
+  gap: 0.42em;
+  font-size: 1em;
+}
+.rg-reserves b {
+  color: #ffe39c;
+  font-size: 2.34em;
+  gap: 0.05em;
+  line-height: 1;
+  font-weight: 950;
+  animation: rg-pop 0.19s ease-out;
+}
+.rg-reserves b svg {
+  width: 0.86em;
+  height: 0.86em;
+}
+.rg-end button {
+  font-size: 1em;
+  font-weight: 850;
+  padding: 0.71em 0.74em;
+  width: 100%;
+  gap: 0.26em;
+}
+.rg-end small,
+.rg-reserves small {
+  font-size: 0.84em;
+  color: #c9d9ef;
+}
+.rg-reserves small {
+  padding: 0.5em 0.63em;
+  background: #ffffff15;
+  border: 1px solid #ffffff30;
+  border-radius: 0.6em;
+  white-space: nowrap;
+}
+.rg-hand {
+  width: 100%;
+  gap: 0.61vw;
+  height: 100%;
+}
+.rg-card {
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+  width: min(30dvh, calc(100% / var(--n) - 0.61vw));
+  gap: 0.27em;
+  padding: 0.22em 0.24em 0.35em;
+  color: #282024;
+  font-size: 1em;
+  background: linear-gradient(132deg, #fff2cc 30%, #fce1ad);
+  border: 2px solid #ffce79;
+  border-radius: 0.82em;
+  box-shadow:
+    0 0.3em 0 #a57849,
+    0 0.41em 0.7em #05071e7c,
+    inset 0 0 0 1px #fff9d9cc;
+  --base: #922b33;
+  --art: #fe9465;
+  touch-action: none;
+  animation: rg-draw 0.19s ease-out calc(0.021s * var(--i)) backwards;
+}
+.rg-card.block {
+  --base: #184c7a;
+  --art: #72dcff;
+}
+.rg-card.tactic {
+  --base: #5b3467;
+  --art: #d5abff;
+}
+.rg-card.up {
+  border-color: #80efb9;
+  box-shadow:
+    0 0.3em #388564,
+    0 0 0 1px #286249,
+    0 0 9px #5effb244;
+}
+.rg-card:disabled {
+  opacity: 0.79;
+  filter: saturate(0.36) brightness(0.82);
+}
+.rg-card:active:enabled {
+  transform: translateY(-7%) scale(1.03);
+}
+.rg-point {
+  position: absolute;
+  z-index: 1;
+  left: -0.12em;
+  top: -0.13em;
+  font-size: 1.21em;
+  color: #fff6bb;
+  background: #193455;
+  border: 0.12em solid #ffdb76;
+  width: 1.52em;
+  line-height: 1.3em;
+  height: 1.52em;
+  border-radius: 50%;
+  font-weight: 950;
+  font-style: normal;
+  box-shadow: 0 2px 3px #15233c80;
+}
+.rg-card[data-cost='0'] .rg-point {
+  background: #137d67;
+}
+.rg-plus {
+  position: absolute;
+  right: 0.2em;
+  top: 0.27em;
+  border-radius: 40%;
+  background: #a1ffd0;
+  color: #0f543b;
+  z-index: 1;
+}
+.rg-art {
+  min-height: 0;
+  flex: 1;
+  width: 100%;
+  border-radius: 0.62em 0.62em 0.18em 0.18em;
+  background: radial-gradient(ellipse at 57% 54%, #fff9e8, var(--art) 55%, var(--base));
+  overflow: hidden;
+}
+.rg-art .bird-icon {
+  height: min(100%, 11vw);
+  filter: drop-shadow(0 0.16em 0.16em #24152773);
+}
+.rg-card strong {
+  font-weight: 950;
+  font-size: 1.01em;
+  white-space: nowrap;
+  color: var(--base);
+}
+.rg-card small {
+  font-size: 0.88em;
+  line-height: 1.24;
+  font-weight: 700;
+  min-height: 2.48em;
+  text-wrap: balance;
+  display: grid;
+  align-items: center;
+}
+.rg-treasure .rg-card {
+  font-size: 1.23em;
+  width: min(36dvh, 22vw);
+}
+.rg-treasure .bird-icon {
+  height: min(100%, 17vw);
+}
+.rg-popup {
+  max-width: min(93vw, 1200px);
+  width: min(92vw, 198dvh);
+}
+.rg-popup .modal-body {
+  color: #d8eafb;
+  gap: 0.79em;
+}
+.rg-popup .modal-body b {
+  color: #ffdf94;
+}
+.rg-library {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(75px, 22dvh, 153px), 1fr));
+  gap: 1em 0.67em;
+  padding-bottom: 0.4em;
+}
+.rg-library .rg-card {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 0.713;
+  font-size: var(--small);
+  touch-action: pan-y;
+}
+.rg-library span {
+  white-space: nowrap;
+}
+.rg-library .rg-card .bird-icon {
+  height: 100%;
+}
+.rg-impact {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.rg-impact strong,
+.rg-impact b {
+  position: absolute;
+  left: 75%;
+  top: 45%;
+  font-size: 2.36em;
+  font-weight: 1000;
+  color: #ffe46c;
+  text-shadow:
+    0 2px 0 #85251d,
+    0 0 0.21em #6b271d;
+  animation: rg-damage 0.66s ease-out forwards;
+}
+.rg-impact.incoming strong,
+.rg-impact b {
+  left: 16%;
+  color: #ff8a86;
+}
+.rg-impact b {
+  color: #affeeb;
+  text-shadow: 0 2px #0a469d;
+  gap: 0.18em;
+  font-size: 1.81em;
+}
+.rg-impact .bird-icon {
+  position: absolute;
+  left: 15%;
+  bottom: 3%;
+  width: min(7.3vw, 18dvh);
+  animation: rg-echo 0.51s cubic-bezier(0.36, 0.07, 0.44, 0.98) forwards;
+}
+.rg-impact > i:not(.bird-icon) {
+  position: absolute;
+  left: 80%;
+  top: 58%;
+  width: 11dvh;
+  aspect-ratio: 1;
+  border: 4px solid #ffdf74;
+  border-radius: 50%;
+  animation: rg-ring 0.39s ease-out forwards;
+  opacity: 0;
+}
+.rg-impact.incoming > i:not(.bird-icon),
+.rg-impact.support > i:not(.bird-icon) {
+  left: 19%;
+  border-color: #8cddff;
+}
+.rg-impact.support > i:not(.bird-icon) {
+  border-color: #87ffcc;
+}
+.rg-impact.support .bird-icon {
+  animation-name: rg-support;
+}
+.rg-impact b {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  left: 12%;
+}
+.rg-card[aria-disabled='true']:not(:disabled) {
+  cursor: default;
+}
+@keyframes rg-support {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.3;
+  }
+  48% {
+    transform: translate(35%, -55%) scale(1.2);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(55%, -140%);
+    opacity: 0;
+  }
+}
+.rg-impact > i:nth-last-child(2) {
+  animation-delay: 0.09s;
+}
+.rg-impact > i:last-child {
+  animation-delay: 0.16s;
+}
+@keyframes rg-draw {
+  from {
+    opacity: 0.2;
+    transform: translate(9px, 24px) rotate(4deg);
+  }
+}
+@keyframes rg-pop {
+  from {
+    transform: scale(1.1);
+  }
+}
+@keyframes rg-damage {
+  0% {
+    transform: scale(0.7);
+  }
+  23% {
+    transform: scale(1.35);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-145%);
+    opacity: 0;
+  }
+}
+@keyframes rg-ring {
+  from {
+    transform: translate(-50%, -50%) scale(0.24);
+    opacity: 0.9;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(2.32);
+    opacity: 0;
+  }
+}
+@keyframes rg-echo {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.3;
+  }
+  44% {
+    transform: translateY(-100%);
+    opacity: 1;
+  }
+  100% {
+    left: 79%;
+    bottom: 33%;
+    opacity: 0;
+  }
+}
+@media (max-width: 700px) {
+  .rg-card {
+    font-size: clamp(10px, 1.72vw, 12px);
+  }
+  .rg-picker {
+    width: 31%;
+    padding: 0.38em 0.52em 0.63em;
+  }
+  .rg-route {
+    width: 46%;
+    padding: 0.56em 0.68em;
+  }
+  .rg-route .rg-actor {
+    width: 42%;
+  }
+  .rg-bar {
+    gap: 1vw;
+  }
+  .rg-floor {
+    gap: 0.64vw;
+  }
+  .rg-end button {
+    padding: 0.41em 0.32em;
+  }
+  .rg-reserves small {
+    padding: 0.41em 0.3em;
+  }
+  .rg-card small {
+    font-size: 10px;
+  }
+}
+@media (max-aspect-ratio: 17/10) {
+  .rg-picker .rg-portrait {
+    max-height: 16.4vw;
+  }
+  .rg-select {
+    max-height: 35vw;
+  }
+  .rg-card strong {
+    font-size: 0.93em;
+  }
+  .rg-hand:has(.rg-card:nth-child(7)) .rg-card strong {
+    font-size: 0.78em;
+  }
+  .rg-field {
+    background-size: cover;
+  }
+}
+@media (orientation: portrait) {
+  .rg-bar > span,
+  .rg-bar strong {
+    display: none;
+  }
+  .rg-select {
+    max-height: none;
+    flex-direction: column;
+  }
+  .rg-picker {
+    width: 95%;
+    flex-direction: row;
+    align-items: center;
+    font-size: 13px;
+    text-align: left;
+  }
+  .rg-picker .rg-portrait {
+    height: 100%;
+    width: 33%;
+    flex: none;
+    max-height: 31vw;
+  }
+  .rg-picker > div:nth-child(2) {
+    flex: 1;
+  }
+  .rg-picker span {
+    position: static;
+    display: block;
+    margin-bottom: 0.34em;
+  }
+  .rg-field {
+    padding: 2dvh 1vw;
+    align-items: end;
+  }
+  .rg-center {
+    top: 18%;
+    width: 85%;
+  }
+  .rg-team {
+    width: 47vw;
+    height: 60%;
+  }
+  .rg-us .rg-buffs {
+    right: 0;
+  }
+  .rg-them .rg-buffs {
+    left: 0;
+  }
+  .rg-home,
+  .rg-pane {
+    font-size: 13px;
+  }
+  .rg-paths {
+    flex-direction: column;
+    gap: 1.5vh;
+    align-items: center;
+  }
+  .rg-route {
+    width: 100%;
+    height: 23vh;
+  }
+  .rg-trail {
+    font-size: 11px;
+  }
+  .rg-treasure .rg-picks,
+  .rg-relics {
+    max-height: none;
+    height: 45vw;
+  }
+  .rg-treasure .rg-card,
+  .rg-relics button {
+    width: 30%;
+    font-size: 11px;
+  }
+  .rg-hand {
+    flex-wrap: wrap;
+    height: 76%;
+    width: 100%;
+  }
+  .rg-hand .rg-card {
+    height: 49%;
+    width: 24%;
+    font-size: 11px;
+  }
+  .rg-floor {
+    flex-wrap: wrap;
+    gap: 0.3em;
+    justify-content: space-evenly;
+  }
+  .rg-reserves,
+  .rg-end {
+    order: 3;
+    flex-direction: row;
+    width: auto;
+  }
+}

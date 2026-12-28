@@ -1,7 +1,9 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">轻弈游乐厅</string>
-    <string name="title_activity_main">轻弈游乐厅</string>
+    <string name="app_name">羽趣乐园</string>
+    <string name="title_activity_main">羽趣乐园</string>
     <string name="package_name">com.doudizhu.cardgame</string>
     <string name="custom_url_scheme">com.doudizhu.cardgame</string>
+    <string name="field_note">护鸟小贴士　%1$s</string>
+    <string name="field_note_default">远远看见鸟巢，就把安静留给它们。</string>
 </resources>

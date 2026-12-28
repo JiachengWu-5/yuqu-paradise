@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { observe } from '../../birds/journal';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { Lightbulb, RotateCcw, Shuffle } from 'lucide-react';
 import {
   cheatSpawnRainbowPair,
   createMatch3Board,
@@ -7,279 +9,381 @@ import {
   shuffleMatch3Board,
   type M3Cell,
   type M3Pos,
+  type M3CascadeStep,
 } from '../engine/match3Engine';
-import { GemIcon } from './GemIcon';
+import { BirdIcon } from '../../birds/BirdIcon';
+import { speciesNames } from '../../birds/species';
+import { GemIcon, gemColors, gemNames } from './GemIcon';
 import { triggerHapticPattern } from '../../../platform/nativeBridge';
 import { soundEngine } from '../../../platform/soundEngine';
-import { isAnyCheatActive, type AppSettings } from '../../../platform/types';
-import { VfxOverlay, vfxShakeClass, type VfxEvent } from '../../../ui/VfxOverlay';
+import { Back, Coins, GameTools } from '../../../ui/Tools';
+import { MiniResult } from '../../../ui/MiniResult';
+import type { MiniGameProps } from '../../../ui/MiniGame';
+import { useSequence } from '../../../ui/useSequence';
+import './crystal.css';
 
-export interface Match3TableProps {
-  settings: AppSettings;
-  balance: number;
-  onExitToLobby: () => void;
-  onOpenSettings: () => void;
-  onOpenTrainer: () => void;
-  onGameReward: (won: boolean, score: number, deltaCoins: number) => void;
-  cheatSignalRef?: React.MutableRefObject<(() => void) | null>;
-}
+type Swap = { a: M3Pos; b: M3Pos };
+type Press = { id: number; x: number; y: number; start: M3Pos };
+type Summary = { won: boolean; coins: number };
+const same = (a: M3Pos | null | undefined, b: M3Pos) => a?.r === b.r && a.c === b.c;
+const xy = (p: M3Pos) => ({ left: p.c * 12.5 + '%', top: p.r * 12.5 + '%' });
+const specials = { none: '', row: '横扫', col: '竖扫', bomb: '爆破', rainbow: '彩虹球' };
 
-export function Match3Table({
-  settings,
-  balance,
-  onExitToLobby,
-  onOpenSettings,
-  onOpenTrainer,
-  onGameReward,
-  cheatSignalRef,
-}: Match3TableProps) {
+export function Match3Table(props: MiniGameProps) {
+  const { settings, balance, onExitToLobby, onGameReward, cheatSignalRef } = props;
   const [level, setLevel] = useState(1);
-  const [board, setBoard] = useState<M3Cell[][]>(() => createMatch3Board());
+  const [board, setBoard] = useState<M3Cell[][]>(createMatch3Board);
   const [score, setScore] = useState(0);
-  const [movesLeft, setMovesLeft] = useState(22);
+  const [moves, setMoves] = useState(22);
   const [selected, setSelected] = useState<M3Pos | null>(null);
-  const [hintMove, setHintMove] = useState<{ a: M3Pos; b: M3Pos } | null>(null);
-  const [phase, setPhase] = useState<'playing' | 'cleared' | 'failed'>('playing');
-  const [comboText, setComboText] = useState<string>('');
-  const [vfx, setVfx] = useState<VfxEvent | null>(null);
-  const dragStartRef = useRef<M3Pos | null>(null);
-  const vfxId = useRef(0);
-  const vfxTimer = useRef<number | null>(null);
+  const [hint, setHint] = useState<Swap | null>(null);
+  const [result, setResult] = useState<Summary | null>(null);
+  const [burst, setBurst] = useState<M3CascadeStep | null>(null);
+  const [float, setFloat] = useState<(M3Pos & { value: number; combo: number }) | null>(null);
+  const [message, setMessage] = useState('滑动交换相邻宝石');
+  const [born, setBorn] = useState<Map<number, number>>(new Map());
+  const [busy, setBusy] = useState(false);
+  const [highest, setHighest] = useState(0);
+  const [miss, setMiss] = useState<Swap | null>(null);
+  const press = useRef<Press | null>(null);
+  const queued = useRef(false);
+  const { wait, cancel } = useSequence();
+  const infinite = settings.cheats.match3InfiniteMoves;
+  const target = 1500 + (level - 1) * 750;
+  const progress = (value: number) => Math.min(3, Math.floor((value * 3) / target));
+  const freed = progress(score);
+  const companions = Array.from({ length: 3 }, (_, i) => ((level - 1) * 3 + i) % speciesNames.length);
+  const speed = settings.powerMode === 'oled-eco' ? 0.06 : settings.powerMode === 'eco' ? 0.55 : 1;
 
-  const targetScore = 1500 + (level - 1) * 750;
-  const infMoves = settings.cheats.match3InfiniteMoves;
-
-  const emitVfx = useCallback((kind: VfxEvent['kind'], title?: string, subtitle?: string, accent?: string) => {
-    if (vfxTimer.current !== null) window.clearTimeout(vfxTimer.current);
-    vfxId.current++;
-    setVfx({ id: vfxId.current, kind, title, subtitle, accent });
-    vfxTimer.current = window.setTimeout(() => setVfx(null), 950);
-  }, []);
-
+  function prepare() {
+    setBoard(cheatSpawnRainbowPair);
+    setMessage('交换中间两颗彩虹球清屏');
+    setHint({ a: { r: 3, c: 3 }, b: { r: 3, c: 4 } });
+    setSelected(null);
+    soundEngine.playCombo();
+  }
   useEffect(() => {
-    return () => {
-      if (vfxTimer.current !== null) window.clearTimeout(vfxTimer.current);
+    if (!cheatSignalRef) return;
+    cheatSignalRef.current = () => {
+      if (result) return;
+      if (busy) queued.current = true;
+      else prepare();
     };
-  }, []);
+    return () => {
+      cheatSignalRef.current = null;
+    };
+  }, [cheatSignalRef, busy, result]);
 
-  useEffect(() => {
-    if (cheatSignalRef) {
-      cheatSignalRef.current = () => {
-        setBoard((prev) => cheatSpawnRainbowPair(prev));
-        soundEngine.playCombo();
-        emitVfx('burst', '双彩球就绪!', '交换两颗彩虹球清屏', '#f472b6');
-      };
-      return () => {
-        cheatSignalRef.current = null;
-      };
-    }
-  }, [cheatSignalRef, emitVfx]);
-
-  const startLevel = (nextLv: number) => {
+  function restart(lv: number) {
+    cancel();
+    press.current = null;
+    queued.current = false;
     soundEngine.playCardSnap(3);
-    setLevel(nextLv);
-    setBoard(createMatch3Board());
+    setLevel(lv);
     setScore(0);
-    setMovesLeft(22 + Math.min(8, Math.floor((nextLv - 1) / 2)));
+    setHighest(0);
+    setBoard(createMatch3Board());
     setSelected(null);
-    setHintMove(null);
-    setComboText('');
-    setPhase('playing');
-  };
+    setHint(null);
+    setBurst(null);
+    setBusy(false);
+    setBorn(new Map());
+    setMiss(null);
+    setFloat(null);
+    setMessage('滑动交换相邻宝石');
+    setMoves(22 + Math.min(8, Math.floor((lv - 1) / 2)));
+    setResult(null);
+  }
 
-  const trySwap = (a: M3Pos, b: M3Pos) => {
-    if (phase !== 'playing') return;
-    const res = resolveMatch3Swap(board, a, b);
-    if (!res.valid) {
+  async function swap(a: M3Pos, b: M3Pos) {
+    if (busy || result || !board[b.r]?.[b.c]) return;
+    const resolved = resolveMatch3Swap(board, a, b);
+    setSelected(null);
+    setHint(null);
+    setBusy(true);
+    setFloat(null);
+    setBorn(new Map());
+    if (!resolved.valid) {
       soundEngine.playPass();
-      setSelected(null);
+      setMiss({ a, b });
+      setMessage('未连成三颗，不扣步数');
+      if (!(await wait(270 * speed))) return;
+      setMiss(null);
+      setBusy(false);
       return;
     }
-
-    setBoard(res.board);
-    setSelected(null);
-    setHintMove(null);
-    const nextScore = score + res.totalPoints;
-    setScore(nextScore);
-    const nextMoves = infMoves ? movesLeft : Math.max(0, movesLeft - 1);
-    setMovesLeft(nextMoves);
-
-    soundEngine.playMatchPop(res.maxCombo);
-    if (res.specialsTriggered > 0 || res.maxCombo >= 3) {
-      triggerHapticPattern('match_burst', settings.hapticsEnabled, settings.powerMode);
-      emitVfx(
-        res.specialsTriggered >= 2 ? 'bomb' : 'burst',
-        res.maxCombo >= 3 ? `${res.maxCombo}连消!` : '特效爆破!',
-        `+${res.totalPoints} 分`,
-        '#fde047',
+    const remaining = infinite ? moves : moves - 1;
+    setBoard(resolved.steps[0].before);
+    setMoves(remaining);
+    soundEngine.playStepTick();
+    if (!(await wait(148 * speed))) return;
+    let total = score;
+    for (const step of resolved.steps) {
+      const previous = progress(total);
+      setBurst(step);
+      total += step.points;
+      if (progress(total) > previous) {
+        observe('match3', ...companions.slice(previous, progress(total)));
+        soundEngine.playArcadeEffect('bird', previous);
+      }
+      setScore(total);
+      const hit = step.cleared.find((p) => step.before[p.r][p.c].special !== 'none');
+      const origin = hit ?? step.cleared[Math.floor(step.cleared.length / 2)];
+      setFloat({ ...origin, value: step.points, combo: step.comboIndex });
+      setHighest((v) => Math.max(v, step.comboIndex));
+      setMessage(
+        step.cleared.length === 64
+          ? '全屏爆破！'
+          : hit
+            ? '特效连锁 · ' + step.cleared.length + ' 颗'
+            : step.spawnedSpecials.length
+              ? '合成' + specials[step.spawnedSpecials[0].special]
+              : step.comboIndex + ' 连消 · +' + step.points,
       );
-    } else {
-      triggerHapticPattern('tap', settings.hapticsEnabled, settings.powerMode);
+      soundEngine.playMatchPop(step.comboIndex);
+      if (hit) soundEngine.playBomb();
+      triggerHapticPattern(
+        hit || step.comboIndex >= 2 ? 'match_burst' : 'tap',
+        settings.hapticsEnabled,
+        settings.powerMode,
+      );
+      if (!(await wait((hit ? 217 : 150) * speed))) return;
+      const old = new Set(step.before.flat().map((cell) => cell.id));
+      const spawned = new Map<number, number>();
+      step.after.forEach((row, r) =>
+        row.forEach((cell, c) => {
+          if (old.has(cell.id)) return;
+          const special = step.spawnedSpecials.find((s) => s.pos.c === c && s.special === cell.special);
+          spawned.set(cell.id, special ? Math.max(0, r - special.pos.r) : r + 1);
+        }),
+      );
+      setBorn(spawned);
+      setBoard(step.after);
+      setBurst(null);
+      if (!(await wait(246 * speed))) return;
     }
-    setComboText(`+${res.totalPoints} (${res.maxCombo}连)`);
-
-    if (nextScore >= targetScore) {
-      const coins = (120 + level * 40 + nextMoves * 15) * settings.cheats.multiplierBoost;
-      setPhase('cleared');
-      soundEngine.playHuFanfare();
-      triggerHapticPattern('hu_win', settings.hapticsEnabled, settings.powerMode);
-      emitVfx('jackpot', `第 ${level} 关通关!`, `+${coins} 积分`, '#34d399');
-      onGameReward(true, nextScore, coins);
-    } else if (nextMoves <= 0 && !infMoves) {
-      setPhase('failed');
-      soundEngine.playLose();
-      onGameReward(false, nextScore, 0);
+    const last = resolved.steps[resolved.steps.length - 1].after;
+    setBoard(resolved.board);
+    if (last.some((row, r) => row.some((v, c) => v.id !== resolved.board[r][c].id)))
+      setMessage('没有可走步，已自动重排');
+    else if (resolved.steps.length > 1) setMessage(resolved.maxCombo + ' 连消 · +' + resolved.totalPoints);
+    setBusy(false);
+    const won = total >= target;
+    if (won || (remaining === 0 && !infinite)) {
+      const coins = won ? (120 + level * 40 + remaining * 15) * settings.cheats.multiplierBoost : 0;
+      setResult({ won, coins });
+      onGameReward(won, total, coins);
+      if (won) {
+        soundEngine.playHuFanfare();
+        triggerHapticPattern('hu_win', settings.hapticsEnabled, settings.powerMode);
+      } else soundEngine.playLose();
+    } else if (queued.current) {
+      queued.current = false;
+      prepare();
     }
-  };
-
-  const handleCellClick = (r: number, c: number) => {
-    if (phase !== 'playing') return;
-    const pos = { r, c };
-    if (!selected) {
+  }
+  function choose(p: M3Pos) {
+    if (busy || result) return;
+    setHint(null);
+    if (selected && Math.abs(selected.c - p.c) + Math.abs(selected.r - p.r) === 1) void swap(selected, p);
+    else {
+      setSelected(same(selected, p) ? null : p);
       soundEngine.playSelectTick();
-      setSelected(pos);
-      return;
     }
-    if (selected.r === r && selected.c === c) {
-      setSelected(null);
-      return;
-    }
-    const dist = Math.abs(selected.r - r) + Math.abs(selected.c - c);
-    if (dist === 1) {
-      trySwap(selected, pos);
-    } else {
-      soundEngine.playSelectTick();
-      setSelected(pos);
-    }
-  };
-
-  const handleHint = () => {
+  }
+  function slide(e: PointerEvent<HTMLButtonElement>) {
+    const down = press.current;
+    if (!down || down.id !== e.pointerId) return false;
+    const dx = e.clientX - down.x,
+      dy = e.clientY - down.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < Math.max(8, e.currentTarget.offsetWidth * 0.34))
+      return false;
+    const horiz = Math.abs(dx) > Math.abs(dy);
+    const to = {
+      r: down.start.r + (horiz ? 0 : Math.sign(dy)),
+      c: down.start.c + (horiz ? Math.sign(dx) : 0),
+    };
+    press.current = null;
+    void swap(down.start, to);
+    return true;
+  }
+  function showHint() {
     const moves = findValidMoves(board);
-    if (moves.length > 0) {
-      setHintMove(moves[0]);
-      soundEngine.playSelectTick();
-    }
-  };
-
-  const handleShuffle = () => {
-    setBoard((prev) => shuffleMatch3Board(prev));
-    setHintMove(null);
+    if (!moves.length) return;
+    const best = moves.find(({ a, b }) => [a, b].some(({ r, c }) => board[r][c].special === 'rainbow'));
     setSelected(null);
-    soundEngine.playCardSnap(3);
-  };
+    setHint(best ?? moves[0]);
+    soundEngine.playSelectTick();
+    setMessage('交换金色框里的两颗宝石');
+  }
 
-  const pct = Math.min(100, Math.round((score / targetScore) * 100));
-  const cheatActive = isAnyCheatActive(settings.cheats);
-
+  const exploding = new Set(burst?.cleared.map((p) => p.r * 8 + p.c));
+  const wave = burst?.cleared.filter((p) => burst.before[p.r][p.c].special !== 'none') ?? [];
   return (
-    <div className="arc-layout safe-area match3-bg">
-      <div className={`m3-shell ${vfxShakeClass(vfx)}`}>
-        <VfxOverlay event={vfx} />
-
-        {/* Left Info Panel */}
-        <aside className="m3-side">
-          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-            <button type="button" className="btn-chip" onClick={onExitToLobby}>← 大厅</button>
-            <button type="button" className={`btn-chip ${cheatActive ? 'cheat-on' : ''}`} onClick={onOpenTrainer}>⚡修改器</button>
-            <button type="button" className="btn-chip" onClick={onOpenSettings}>设置</button>
-          </div>
-
-          <div className="panel-card" style={{ padding: '10px 12px', gap: 6 }}>
-            <div style={{ fontSize: 16, fontWeight: 900, color: 'var(--gold-bright)' }}>
-              宝石对对碰 · 第 {level} 关
-            </div>
-            <div className="hud-pill" style={{ justifyContent: 'space-between' }}>
-              <span>分数</span><strong>{score} / {targetScore}</strong>
-            </div>
-            <div className="m3-progress-track">
-              <div className="m3-progress-fill" style={{ width: `${pct}%` }} />
-            </div>
-            <div className="hud-pill" style={{ justifyContent: 'space-between' }}>
-              <span>剩余步数</span>
-              <strong style={{ color: !infMoves && movesLeft <= 5 ? '#fca5a5' : '#fde047' }}>
-                {infMoves ? '∞' : movesLeft}
-              </strong>
-            </div>
-            <div className="hud-pill" style={{ justifyContent: 'space-between' }}>
-              <span>共享积分</span><strong>{balance}</strong>
-            </div>
-            {comboText && (
-              <div style={{ fontSize: 12, color: '#6ee7b7', fontWeight: 700, textAlign: 'center' }}>
-                {comboText}
-              </div>
-            )}
-          </div>
-
-          <div className="panel-card" style={{ padding: '8px 10px', gap: 5, fontSize: 11, color: 'var(--text-muted)' }}>
-            <div>• 4连生成横/纵激光宝石</div>
-            <div>• L/T型生成 3×3 炸弹</div>
-            <div>• 5连生成彩虹清屏球</div>
-            <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
-              <button type="button" className="btn btn-amber" style={{ flex: 1, padding: '6px' }} onClick={handleHint}>提示</button>
-              <button type="button" className="btn btn-ghost" style={{ flex: 1, padding: '6px' }} onClick={handleShuffle}>重排</button>
-            </div>
-            <button type="button" className="btn btn-ghost" style={{ padding: '5px' }} onClick={() => startLevel(level)}>重玩本关</button>
-          </div>
-        </aside>
-
-        {/* Center 8x8 Grid */}
-        <main className="m3-board-wrap">
-          <div className="m3-grid">
-            {board.map((row, r) =>
-              row.map((cell, c) => {
-                const isSel = selected?.r === r && selected?.c === c;
-                const isHint =
-                  (hintMove?.a.r === r && hintMove?.a.c === c) ||
-                  (hintMove?.b.r === r && hintMove?.b.c === c);
-                return (
-                  <button
-                    key={cell.id}
-                    type="button"
-                    className={`m3-cell ${isSel ? 'selected' : ''} ${isHint ? 'hint' : ''} ${cell.special !== 'none' ? 'special' : ''}`}
-                    onClick={() => handleCellClick(r, c)}
-                    onPointerDown={() => {
-                      dragStartRef.current = { r, c };
-                    }}
-                    onPointerEnter={(e) => {
-                      if (e.buttons === 1 && dragStartRef.current) {
-                        const s = dragStartRef.current;
-                        if (Math.abs(s.r - r) + Math.abs(s.c - c) === 1) {
-                          dragStartRef.current = null;
-                          trySwap(s, { r, c });
-                        }
-                      }
-                    }}
-                  >
-                    <GemIcon kind={cell.kind} special={cell.special} />
-                  </button>
-                );
-              }),
-            )}
-          </div>
-        </main>
-      </div>
-
-      {phase !== 'playing' && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true">
-          <div className="modal-card" style={{ width: 'min(340px, 90vw)', textAlign: 'center' }}>
-            <div className="modal-header">
-              <h2 className="modal-title">{phase === 'cleared' ? `🎉 第 ${level} 关过关!` : '步数用尽'}</h2>
-            </div>
-            <div className="modal-body">
-              <p style={{ fontSize: 16, color: 'var(--gold-bright)', fontWeight: 800 }}>
-                最终得分：{score} / {targetScore}
-              </p>
-            </div>
-            <div className="modal-footer" style={{ justifyContent: 'center' }}>
-              <button type="button" className="btn btn-ghost" onClick={onExitToLobby}>返回大厅</button>
-              {phase === 'cleared' ? (
-                <button type="button" className="btn btn-gold" onClick={() => startLevel(level + 1)}>下一关</button>
-              ) : (
-                <button type="button" className="btn btn-gold" onClick={() => startLevel(level)}>再挑战</button>
-              )}
-            </div>
-          </div>
+    <div className="crystal-room safe-area" style={{ '--speed': speed } as CSSProperties}>
+      <aside>
+        <div className="crystal-nav">
+          <Back onClick={onExitToLobby} />
+          <Coins value={balance} />
         </div>
+        <section className="crystal-info">
+          <b className="gem-level">第 {level} 关</b>
+          <div className="gem-rescues" aria-label={'放飞 ' + freed + ' / 3 只鸟'}>
+            {companions.map((id, i) => (
+              <span key={id} data-free={i < freed} aria-label={speciesNames[id]}>
+                <BirdIcon id={id} />
+              </span>
+            ))}
+          </div>
+          <strong>{score.toLocaleString()}</strong>
+          <div className="gem-track">
+            <i style={{ width: Math.min(100, (score / target) * 100) + '%' }} />
+          </div>
+          <span>
+            目标 {target.toLocaleString()} · 已放飞 {freed}/3
+          </span>
+        </section>
+        <section className="crystal-info compact">
+          <span>剩余步数</span>
+          <strong className={!infinite && moves <= 5 ? 'warning' : ''}>{infinite ? '∞' : moves}</strong>
+        </section>
+      </aside>
+      <main className="gem-rim">
+        <div className="gem-field" data-busy={busy}>
+          {board.flatMap((row, r) =>
+            row.map((cell, c) => {
+              const pos = { r, c },
+                on = same(selected, pos),
+                marked = same(hint?.a, pos) || same(hint?.b, pos);
+              const other = miss && (same(miss.a, pos) ? miss.b : same(miss.b, pos) ? miss.a : null);
+              const drop = born.get(cell.id),
+                popping = exploding.has(r * 8 + c);
+              return (
+                <button
+                  type="button"
+                  key={cell.id}
+                  data-cell={r + '-' + c}
+                  data-special={cell.special}
+                  aria-label={
+                    specials[cell.special] +
+                    (cell.kind < 0 ? '' : gemNames[cell.kind]) +
+                    ' ' +
+                    (r + 1) +
+                    '行' +
+                    (c + 1) +
+                    '列'
+                  }
+                  aria-pressed={on}
+                  data-hint={marked || undefined}
+                  className={
+                    'gem-cell' +
+                    (popping ? ' popping' : '') +
+                    (other ? ' miss' : '') +
+                    (drop != null ? ' gem-new' : '')
+                  }
+                  style={
+                    {
+                      ...xy(pos),
+                      '--dx': other ? (other.c - c) * 100 + '%' : 0,
+                      '--dy': other ? (other.r - r) * 100 + '%' : 0,
+                      '--color': gemColors[cell.kind] ?? '#fff',
+                      '--fall': -(drop ?? 0) * 100 + '%',
+                    } as CSSProperties
+                  }
+                  onPointerDown={(e) => {
+                    if (!e.isPrimary || result || busy || e.button !== 0) return;
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    press.current = { id: e.pointerId, start: pos, x: e.clientX, y: e.clientY };
+                  }}
+                  onPointerMove={slide}
+                  onPointerUp={(e) => {
+                    if (press.current?.id !== e.pointerId || slide(e)) return;
+                    press.current = null;
+                    choose(pos);
+                  }}
+                  onPointerCancel={() => {
+                    press.current = null;
+                  }}
+                  onClick={(e) => {
+                    if (e.detail === 0) choose(pos);
+                  }}
+                >
+                  <GemIcon {...cell} />
+                  {popping && <i className="gem-sparks" />}
+                </button>
+              );
+            }),
+          )}
+          {wave.map((p) => (
+            <i key={p.r * 8 + p.c} className={'gem-wave wave-' + board[p.r][p.c].special} style={xy(p)} />
+          ))}
+          {float && (
+            <span
+              className="gem-points"
+              key={score}
+              style={{
+                top: (Math.max(1.3, float.r) + 0.5) * 12.5 + '%',
+                left: (Math.min(6, Math.max(1, float.c)) + 0.5) * 12.5 + '%',
+              }}
+            >
+              {float.combo > 1 && <b>×{float.combo} 连消</b>}+{float.value}
+            </span>
+          )}
+        </div>
+      </main>
+      <aside>
+        <GameTools {...props} />
+        <section className="crystal-info crystal-explain">
+          <b role="status">{message}</b>
+          <span>
+            <GemIcon kind={1} special="row" />
+            四连清一线
+          </span>
+          <span>
+            <GemIcon kind={5} special="bomb" />
+            拐角炸一片
+          </span>
+          <span>
+            <GemIcon kind={-1} special="rainbow" />
+            五连清同色
+          </span>
+        </section>
+        <div className="crystal-buttons">
+          <button type="button" className="btn btn-gold" disabled={busy} onClick={showHint}>
+            <Lightbulb />
+            提示
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={busy}
+            onClick={() => {
+              soundEngine.playCardSnap(3);
+              setBoard(shuffleMatch3Board);
+              setHint(null);
+              setSelected(null);
+              setMessage('已重新排列');
+            }}
+          >
+            <Shuffle />
+            重排
+          </button>
+          <button type="button" className="btn" onClick={() => restart(level)}>
+            <RotateCcw />
+            重玩本关
+          </button>
+        </div>
+      </aside>
+      {result && (
+        <MiniResult
+          {...result}
+          score={score}
+          title={result.won ? '第 ' + level + ' 关通过' : '再试一次'}
+          action={result.won ? '下一关' : '再挑战'}
+          summary={'放飞 ' + freed + ' 只鸟 · 最高 ' + highest + ' 连消 · 剩余 ' + moves + ' 步'}
+          onExit={onExitToLobby}
+          onReplay={() => restart(level + Number(result.won))}
+        />
       )}
     </div>
   );

@@ -1,27 +1,32 @@
+import { GameStreak } from '../../../ui/GameStreak';
+import { BirdIcon } from '../../birds/BirdIcon';
+import { Celebration } from '../../../ui/VfxOverlay';
 import { getRole, SEAT_NAMES, type MatchSettlement } from '../engine/types';
 
 export interface SettlementModalProps {
   settlement: MatchSettlement;
   balance: number;
+  cast: number[];
   onPlayAgain: () => void;
   onBackToLobby: () => void;
 }
 
 export function SettlementModal({
   settlement,
+  cast,
   balance,
   onPlayAgain,
   onBackToLobby,
 }: SettlementModalProps) {
-  const landlordSeat =
-    settlement.seats.find((s) => s.role === 'landlord')?.seat ?? 0;
+  const landlordSeat = settlement.seats.find((s) => s.role === 'landlord')?.seat ?? 0;
   const playerRole = getRole(0, landlordSeat);
   const playerWon = playerRole === settlement.winnerRole;
   const { breakdown } = settlement;
 
   const factorParts = [`底分 ${breakdown.baseScore}`, `叫分 ×${breakdown.bidScore}`];
   if (breakdown.bombCount > 0) factorParts.push(`炸弹(${breakdown.bombCount}) ×${2 ** breakdown.bombCount}`);
-  if (breakdown.rocketCount > 0) factorParts.push(`王炸(${breakdown.rocketCount}) ×${2 ** breakdown.rocketCount}`);
+  if (breakdown.rocketCount > 0)
+    factorParts.push(`王炸(${breakdown.rocketCount}) ×${2 ** breakdown.rocketCount}`);
   if (breakdown.isSpring) factorParts.push('春天 ×2');
   if (breakdown.isAntiSpring) factorParts.push('反春 ×2');
   if (breakdown.cheatMultiplier > 1) {
@@ -30,10 +35,12 @@ export function SettlementModal({
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="本局结算">
+      <Celebration won={playerWon} />
       <div className="modal-card">
         <div className="modal-header">
           <h2 className="modal-title">
-            {playerWon ? '🎉 本局胜利' : '本局惜败'}
+            {playerWon ? '救援成功' : '本局惜败'} · {settlement.winnerRole === 'landlord' ? '领队' : '搭档'}
+            先解围
             {breakdown.isSpring && ' · 春天'}
             {breakdown.isAntiSpring && ' · 反春'}
           </h2>
@@ -43,6 +50,7 @@ export function SettlementModal({
         </div>
 
         <div className="modal-body">
+          <GameStreak />
           <div
             style={{
               background: 'var(--surface-soft)',
@@ -55,10 +63,8 @@ export function SettlementModal({
               gap: 6,
             }}
           >
-            <span>倍率公式：{factorParts.join(' · ')}</span>
-            <strong style={{ color: 'var(--gold-bright)' }}>
-              台面总倍率 ×{breakdown.tableMultiplier}
-            </strong>
+            <span>本局倍率　{factorParts.join(' · ')}</span>
+            <strong style={{ color: 'var(--gold-bright)' }}>台面总倍率 ×{breakdown.tableMultiplier}</strong>
           </div>
 
           <table className="data-table">
@@ -74,19 +80,20 @@ export function SettlementModal({
             <tbody>
               {settlement.seats.map((seat) => (
                 <tr key={seat.seat}>
-                  <td>{SEAT_NAMES[seat.seat]}</td>
                   <td>
-                    {seat.role === 'landlord' ? '地主' : '农民'}
+                    <span className="ddz-final">
+                      <BirdIcon id={cast[seat.seat]} />
+                      {SEAT_NAMES[seat.seat].replace('AI', '')}
+                    </span>
+                  </td>
+                  <td>
+                    {seat.role === 'landlord' ? '领队' : '搭档'}
                     {seat.doubleChoice > 1 ? ` ×${seat.doubleChoice}` : ''}
                   </td>
                   <td className={seat.classicDelta >= 0 ? 'delta-pos' : 'delta-neg'}>
                     {seat.classicDelta >= 0 ? `+${seat.classicDelta}` : seat.classicDelta}
                   </td>
-                  <td>
-                    {settlement.scoringMode === 'dual'
-                      ? `+${seat.comboBonusDelta}`
-                      : '关闭'}
-                  </td>
+                  <td>{settlement.scoringMode === 'dual' ? `+${seat.comboBonusDelta}` : '关闭'}</td>
                   <td className={seat.netDelta >= 0 ? 'delta-pos' : 'delta-neg'}>
                     {seat.netDelta >= 0 ? `+${seat.netDelta}` : seat.netDelta}
                   </td>

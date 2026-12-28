@@ -227,7 +227,15 @@ export function shuffleLlkGrid(grid: LlkGrid): LlkGrid {
     });
     if (findAnyLlkPair(next)) return next;
   }
-  return grid;
+  // Even with a pathological RNG there is always a path between the
+  // topmost tiles of two columns, via the empty row above the board.
+  if (positions.length < 2) return grid;
+  const a=positions[0], b=positions.find(p=>p.c!==a.c)??positions[1];
+  const twin=positions.find(p=>p!==a && grid[p.r][p.c]===grid[a.r][a.c]);
+  if(!twin) return grid;
+  const next=grid.map(row=>row.slice());
+  [next[b.r][b.c],next[twin.r][twin.c]]=[next[twin.r][twin.c],next[b.r][b.c]];
+  return next;
 }
 
 export function removeLlkPair(grid: LlkGrid, a: LlkPos, b: LlkPos, gravity: LlkGravity): LlkGrid {

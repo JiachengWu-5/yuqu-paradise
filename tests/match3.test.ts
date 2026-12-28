@@ -32,6 +32,28 @@ describe('Match-3 engine', () => {
     expect(res.totalPoints).toBeGreaterThan(0);
     expect(res.maxCombo).toBeGreaterThanOrEqual(1);
     expect(res.board.flat()).toHaveLength(64);
+    for (const [i,step] of res.steps.entries()) {
+      if (i) expect(step.before).toEqual(res.steps[i-1].after);
+      expect(step.before).not.toBe(step.after);
+      expect(new Set(step.after.flat().map(c=>c.id)).size).toBe(64);
+      expect(step.before[0]).not.toBe(step.after[0]);
+    }
+    expect(res.steps.reduce((n,s)=>n+s.points,0)).toBe(res.totalPoints);
+  });
+
+  it('rejects cells off the board without touching the original grid', () => {
+    const b=createMatch3Board();
+    expect(resolveMatch3Swap(b,{r:0,c:0},{r:-1,c:0})).toMatchObject({valid:false,board:b,steps:[]});
+  });
+
+  it('clears only the selected color and the activated rainbow on direct swap',()=>{
+    const b=createMatch3Board();
+    b[3][3]={...b[3][3],kind:-1,special:'rainbow'};
+    const expected=b[3][4].kind;
+    const res=resolveMatch3Swap(b,{r:3,c:3},{r:3,c:4});
+    expect(res.steps[0].cleared.length).toBe(b.flat().filter(g=>g.kind===expected).length+1);
+    for (const {r,c} of res.steps[0].cleared) expect([expected,-1]).toContain(res.steps[0].before[r][c].kind);
+    expect(b[3][3].kind).toBe(-1);
   });
 
   it('rainbow + rainbow cheat pair clears all 64 tiles at once', () => {

@@ -1,0 +1,483 @@
+.field-guide {
+  display: flex;
+  flex-direction: column;
+  color: #17342f;
+  width: min(1100px, 100%);
+  height: min(94dvh, 680px);
+  background: linear-gradient(147deg, #fffdf1, #e5efde);
+  border-radius: clamp(16px, 3dvh, 32px);
+  overflow: hidden;
+  --gap: clamp(5px, 1.3dvh, 12px);
+  font-size: var(--normal);
+  animation: dialog-in 0.2s ease-out;
+}
+.field-guide header,
+.field-guide h2,
+.field-guide header b,
+.field-sketch,
+.field-skills strong {
+  display: flex;
+  align-items: center;
+  gap: 0.44em;
+}
+.field-guide header {
+  padding: 0.57em 1.05em;
+  background: linear-gradient(106deg, #10463c, #235c51);
+  color: #fff;
+  gap: 1.2em;
+  flex: none;
+}
+.field-guide header h2 {
+  font-size: 1.33em;
+  margin: 0;
+}
+.field-guide header span {
+  font-size: var(--small);
+  color: #c3e2cf;
+}
+.field-guide header b {
+  font-size: 0.93em;
+  color: #ffdf80;
+}
+.field-guide header svg,
+.field-skills svg {
+  width: 1.15em;
+  height: 1.15em;
+}
+.field-guide .game-tool {
+  margin-left: auto;
+}
+.field-main {
+  display: grid;
+  padding: var(--gap);
+  gap: calc(var(--gap) * 1.5);
+  grid-template-columns: 1.78fr 1fr;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  flex: 1;
+}
+.field-cells {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.field-cells button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  background: #fffdf4;
+  color: #366258;
+  font-size: var(--small);
+  border: 1px solid #9caa8538;
+  border-radius: 1.05em;
+  gap: 0.1em;
+  min-width: 0;
+  min-height: 0;
+  line-height: 1.25;
+  padding: 0.18em 0.08em;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.field-cells button .bird-icon {
+  height: calc(100% - 1.4em);
+  max-width: 100%;
+  width: auto;
+  opacity: 0.52;
+  filter: grayscale(0.88);
+}
+.field-cells button[data-seen='true'] {
+  background: linear-gradient(0deg, #d3ead8, #fffef5);
+  box-shadow: 0 2px 5px #2e795b10;
+}
+.field-cells button[data-seen='true'] .bird-icon,
+.field-cells button[aria-pressed='true'] .bird-icon {
+  filter: none;
+  opacity: 1;
+}
+.field-cells button[aria-pressed='true'] {
+  color: #374025;
+  background: #ffe5a6;
+  box-shadow: 0 0 0 2px #e1a63a;
+}
+.field-cells button svg {
+  position: absolute;
+  right: 3%;
+  top: 5%;
+  color: white;
+  fill: #12815a;
+  width: 1.4em;
+  height: 1.4em;
+}
+.field-detail {
+  display: flex;
+  flex-direction: column;
+  border-radius: 1.2em;
+  background: #ffffffba;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.field-sketch {
+  height: 39%;
+  flex: none;
+  justify-content: center;
+  padding: 0 0.4em;
+  background:
+    linear-gradient(115deg, #164d4b2b, #0d3229ce 70%),
+    url('/art/lotus.webp') center/cover;
+  color: white;
+}
+.field-sketch .bird-icon {
+  height: 93%;
+  width: auto;
+  max-width: 45%;
+  filter: drop-shadow(0 3px 5px #020f1a7a);
+  animation: bird-study 0.28s ease-out;
+}
+.field-sketch h3 {
+  font-size: 1.36em;
+  font-weight: 950;
+  margin: 0 0 0.35em;
+}
+.field-sketch small {
+  color: #ffdf8d;
+  font-size: var(--small);
+}
+.field-skills {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 0.7em;
+  flex: 1;
+  padding: 0.82em 1em;
+  line-height: 1.45;
+  font-size: var(--small);
+}
+.field-skills p {
+  margin: 0.3em 0 0 0;
+  color: #466256;
+}
+.field-skills strong {
+  font-size: 1.06em;
+  color: #075542;
+}
+@keyframes bird-study {
+  from {
+    transform: translateY(10%) scale(0.85);
+    opacity: 0.2;
+  }
+}
+@media (orientation: landscape) and (max-width: 680px) {
+  .field-main {
+    grid-template-columns: 1.63fr 1fr;
+  }
+  .field-guide header {
+    padding: 0.36em 0.62em;
+  }
+  .field-cells button {
+    font-size: 9px;
+    letter-spacing: -0.03em;
+  }
+  .field-cells button span[data-long] {
+    letter-spacing: -0.085em;
+    transform: scaleX(0.92);
+  }
+  .field-skills {
+    gap: 0.42em;
+    padding: 0.65em;
+  }
+  .field-sketch h3 {
+    font-size: 1.09em;
+  }
+}
+@media (orientation: portrait) {
+  .field-guide header span {
+    display: none;
+  }
+  .field-guide header {
+    gap: 0.54em;
+    padding: 0.6em;
+  }
+  .field-main {
+    grid-template-columns: 100%;
+    grid-template-rows: 1.2fr 1fr;
+  }
+  .field-cells {
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(6, minmax(60px, 1fr));
+    overflow: auto;
+    padding: 3px;
+  }
+  .field-cells button {
+    font-size: 10px;
+  }
+}
+
+.field-guide header nav {
+  display: flex;
+  align-items: center;
+  gap: 0.22em;
+  font-size: var(--small);
+  margin-left: auto;
+}
+.field-guide nav button {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  white-space: nowrap;
+  padding: 0.6em 0.75em;
+  color: #daf8e3;
+  background: #13352d51;
+  border-radius: 2em;
+  font-weight: 750;
+}
+.field-guide nav button[aria-pressed='true'] {
+  background: #ffe598;
+  color: #503606;
+}
+.field-guide nav button small {
+  font-size: 0.92em;
+  opacity: 0.83;
+}
+.field-guide .game-tool {
+  margin-left: 0;
+}
+.field-find {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.44em;
+  background: linear-gradient(#147b61, #095846);
+  color: white;
+  font-weight: 750;
+  min-height: var(--control);
+  width: 100%;
+  flex: none;
+  font-size: 1.03em;
+}
+.field-find svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+.field-sketch {
+  height: 34%;
+}
+.field-skills {
+  gap: 0.5em;
+  padding: 0.55em 0.83em;
+  line-height: 1.32;
+}
+.field-skills p {
+  margin: 0.25em 0 0;
+}
+@media (max-width: 810px) {
+  .field-guide header {
+    gap: 0.68em;
+  }
+  .field-guide nav button {
+    padding: 0.58em 0.7em;
+  }
+  .field-guide header nav button small {
+    display: none;
+  }
+}
+@media (max-width: 670px) {
+  .field-guide header {
+    gap: 0.35em;
+  }
+  .field-guide header b svg {
+    display: none;
+  }
+  .field-guide nav button {
+    padding: 0.62em 0.53em;
+  }
+  .field-sketch {
+    height: 30%;
+  }
+  .field-skills {
+    font-size: 10px;
+    gap: 0.4em;
+    line-height: 1.23;
+  }
+  .field-guide header h2 {
+    font-size: 1.12em;
+  }
+}
+@media (orientation: portrait) {
+  .field-guide header {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .field-guide header nav {
+    order: 5;
+    margin: auto;
+  }
+  .field-sketch {
+    height: 34%;
+  }
+}
+
+.field-guide {
+  background: #f6eedb;
+  --normal: clamp(11px, 3.45dvh, 18px);
+  --small: clamp(10px, 3.05dvh, 15px);
+}
+.field-guide header {
+  background: #153f3d;
+}
+.field-guide header b {
+  color: #ffdc9f;
+}
+.field-guide .field-cells button {
+  background: #fff9eb;
+  border-radius: 0.8em;
+  color: #234943;
+  overflow: hidden;
+  position: relative;
+}
+.field-cells button[data-seen='true'] {
+  background: #e3eddf;
+}
+.field-cells button .bird-icon {
+  opacity: 0.93;
+  filter: saturate(0.78);
+}
+.field-cells button[aria-pressed='true'] {
+  background: #ffdf9c;
+  color: #523220;
+  box-shadow: 0 0 0 1.5px #bf722f;
+}
+.field-cells button[data-singing='true'] .bird-icon {
+  animation: call-nod 0.68s ease infinite alternate;
+  transform-origin: 50% 92%;
+}
+@keyframes call-nod {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(3deg) scale(1.05);
+  }
+}
+.field-detail {
+  background: #fffaf0;
+  font-size: var(--normal);
+}
+.field-singer {
+  display: flex;
+  flex: 0 0 42%;
+  height: 100%;
+  justify-content: center;
+  align-items: center;
+  padding: 0;
+  min-width: 0;
+}
+.field-sketch .field-singer .bird-icon {
+  height: 94%;
+  max-height: 38vw;
+  width: auto;
+  max-width: 100%;
+  filter: drop-shadow(0 2px 2px #0a192285);
+}
+.field-sketch {
+  height: 37%;
+  gap: 0.1em;
+  justify-content: space-between;
+}
+.field-sketch h3 {
+  font-size: 1.27em;
+  margin: 0 0 0.14em;
+}
+.field-sketch > div {
+  flex: 1;
+  min-width: 0;
+  text-shadow: 0 1px 3px #15342a;
+}
+.field-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.36em;
+  margin-top: 0.48em;
+  font-size: 0.93em;
+}
+.field-credit-button {
+  display: grid;
+  place-items: center;
+  min-width: 2.1em;
+  min-height: 2.1em;
+  padding: 0.22em;
+  background: #0f353e9e;
+  border-radius: 50%;
+  color: white;
+}
+.field-credit-button[aria-pressed='true'] {
+  background: #ffe7b8;
+  color: #27473c;
+}
+.field-credit-button svg {
+  width: 1.28em;
+  height: 1.28em;
+}
+.field-sketch .call-button {
+  padding-inline: 0.59em;
+}
+.field-skills {
+  line-height: 1.28;
+  padding: 0.6em 0.87em;
+  gap: 0.38em;
+}
+.field-skills strong {
+  font-size: 1.02em;
+}
+.field-skills p {
+  font-weight: 600;
+  color: #38483f;
+}
+.field-skills p + p {
+  color: #7b492f;
+}
+.field-detail .field-find {
+  width: auto;
+  align-self: stretch;
+  border-radius: 0.76em;
+  background: #1a6156;
+  color: #fff9df;
+  box-shadow: none;
+  margin: 0.12em 0.58em 0.55em;
+  padding: 0.6em;
+}
+@media (max-width: 700px) and (orientation: landscape) {
+  .field-sketch {
+    height: 35%;
+    padding: 0 0.22em 0 0;
+  }
+  .field-controls {
+    gap: 0.08em;
+    font-size: 10px;
+    margin-top: 0.31em;
+  }
+  .field-singer {
+    flex-basis: 37%;
+  }
+  .field-controls .call-label {
+    font-size: 0.91em;
+  }
+  .field-sketch h3 {
+    font-size: 1.13em;
+  }
+  .field-skills {
+    gap: 0.3em;
+    padding: 0.48em 0.6em;
+  }
+  .field-detail .field-find {
+    font-size: 10px;
+    margin-bottom: 0.29em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .field-cells button[data-singing='true'] .bird-icon {
+    animation: none;
+  }
+}

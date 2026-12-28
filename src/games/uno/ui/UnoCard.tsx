@@ -1,3 +1,5 @@
+import {BirdIcon} from '../../birds/BirdIcon';
+import { ArrowRightLeft, Ban, Shuffle } from 'lucide-react';
 import React from 'react';
 import { unoCardFullName, unoValueLabel } from '../engine/deck';
 import type { UnoCard as UnoCardData } from '../engine/types';
@@ -25,13 +27,14 @@ export const UnoCard = React.memo(function UnoCard({
     return (
       <div className={`uno-card back ${sizeClass}`.trim()} aria-label="UNO暗牌">
         <span className="uno-oval">
-          <span className="uno-back-logo">UNO</span>
+          <BirdIcon id={1}/>
         </span>
       </div>
     );
   }
 
-  const label = unoValueLabel(card.value);
+  const label = card.value === 'wild' ? <Shuffle/> : card.value === 'reverse' ? <ArrowRightLeft/> :
+    card.value === 'skip' ? <Ban/> : unoValueLabel(card.value);
   const colorClass = `uno-${card.color}`;
   const isWild = card.color === 'wild';
   const classes = [

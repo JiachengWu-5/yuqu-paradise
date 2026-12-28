@@ -1,0 +1,206 @@
+.prefs {
+  width: min(680px, 95vw);
+}
+.prefs-confirm {
+  width: min(410px, 93vw);
+}
+.prefs .modal-title,
+.prefs-modes button,
+.prefs-toggles button,
+.pref-switch,
+.pref-switch button,
+.prefs-list b,
+.prefs-list form {
+  display: flex;
+  align-items: center;
+  gap: 0.57em;
+}
+.prefs .modal-title svg {
+  height: 1.24em;
+  width: 1.24em;
+}
+.prefs-columns {
+  display: grid;
+  grid-template-columns: 1.12fr 1fr;
+  gap: clamp(8px, 2vw, 23px);
+}
+.prefs-modes,
+.prefs-toggles,
+.prefs-list {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 1.5dvh, 10px);
+}
+.prefs-modes button,
+.prefs-toggles button,
+.prefs-list .config-row {
+  background: var(--sheet);
+  color: var(--ink);
+  border-radius: var(--curve);
+  border: 1px solid var(--surface-border);
+  font: inherit;
+  text-align: left;
+  font-weight: 700;
+  flex: 1;
+  line-height: 1.36;
+  padding: 0.56em 0.86em;
+  min-height: var(--control);
+}
+.prefs-modes button svg,
+.prefs-toggles button svg,
+.prefs-list b svg {
+  width: 1.36em;
+  height: 1.36em;
+  color: var(--success);
+}
+.prefs-modes button[aria-pressed='true'] {
+  color: var(--success);
+  border-color: var(--success);
+  background: var(--surface);
+}
+.prefs-modes button[aria-pressed='true'] svg {
+  color: var(--success);
+}
+.prefs-modes button svg:last-child {
+  margin-left: auto;
+}
+.prefs-modes small,
+.prefs-list small {
+  display: block;
+  font-size: var(--small);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.prefs-list b {
+  font-weight: 700;
+}
+.prefs-toggles i {
+  margin-left: auto;
+  flex: none;
+  display: block;
+  width: 2.68em;
+  height: 1.52em;
+  border-radius: 5em;
+  padding: 0.17em;
+  background: #7b918b;
+  transition: background 0.18s ease-out;
+}
+.prefs-toggles i::before {
+  content: '';
+  display: block;
+  width: 1.18em;
+  height: 1.18em;
+  border-radius: 50%;
+  background: white;
+  transition: transform 0.18s ease-out;
+  box-shadow: 0 2px 3px #04091a55;
+}
+.prefs-toggles [aria-checked='true'] i {
+  background: #116a5b;
+}
+.prefs-toggles [aria-checked='true'] i::before {
+  transform: translateX(1.16em);
+}
+.prefs-footer {
+  justify-content: space-between;
+  gap: 1em;
+}
+.prefs-footer > span {
+  color: var(--text-muted);
+  font-size: var(--small);
+}
+.modal-card.prefs .prefs-footer button.btn-chip {
+  color: var(--danger);
+}
+.pref-switch {
+  border-radius: 2em;
+  background: var(--surface-soft);
+  padding: 3px;
+  font-size: var(--normal);
+}
+.pref-switch button {
+  color: var(--text-muted);
+  border-radius: 2em;
+  font: inherit;
+  font-weight: 800;
+  min-height: var(--control);
+  padding: 0 0.96em;
+}
+.pref-switch button svg {
+  width: 1.16em;
+  height: 1.16em;
+}
+.pref-switch button[aria-pressed='true'] {
+  color: white;
+  background: #165c54;
+}
+.prefs-list .btn-chip {
+  min-width: 5em;
+}
+.prefs-list .chip-group {
+  display: flex;
+  gap: 5px;
+}
+.prefs-list .chip-group button {
+  min-width: var(--control);
+  padding-inline: 0.72em;
+}
+.prefs-list .trainer-input {
+  height: var(--control);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--normal);
+  width: 9em;
+  user-select: text;
+}
+.prefs-list .prefs-dice .chip-group {
+  flex-wrap: nowrap;
+}
+.prefs-list .prefs-dice .chip-group button {
+  padding-inline: 0.61em;
+}
+@media (max-height: 390px) {
+  .prefs .modal-header,
+  .prefs .modal-footer {
+    padding-block: 5px;
+  }
+  .prefs .modal-body {
+    padding-block: 2dvh;
+  }
+  .prefs-modes button,
+  .prefs-toggles button {
+    padding-block: 0.37em;
+  }
+  .prefs-list .config-row {
+    padding-block: 0.38em;
+  }
+}
+@media (max-width: 540px) {
+  .prefs-columns {
+    display: flex;
+  }
+  .prefs-toggles button {
+    padding: 0.83em;
+  }
+  .pref-switch {
+    gap: 0;
+  }
+  .pref-switch button {
+    padding-inline: 0.65em;
+  }
+  .prefs-list .config-row {
+    flex-wrap: wrap;
+    gap: 0.62em;
+  }
+  .prefs-list .prefs-dice .chip-group {
+    width: 100%;
+    gap: 3px;
+  }
+  .prefs-list .prefs-dice .chip-group button {
+    flex: 1;
+    padding: 0;
+  }
+  .prefs-list .trainer-input {
+    width: 7em;
+  }
+}

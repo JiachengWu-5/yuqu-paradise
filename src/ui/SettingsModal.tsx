@@ -1,4 +1,21 @@
-import type { AppSettings, PowerMode } from '../platform/types';
+import { useState } from 'react';
+import {
+  BatteryMedium,
+  Check,
+  Layers,
+  MoonStar,
+  Music2,
+  RotateCcw,
+  Settings2,
+  Sparkles,
+  Vibrate,
+  Volume2,
+} from 'lucide-react';
+import type { AppSettings } from '../platform/types';
+import { triggerHapticPattern } from '../platform/nativeBridge';
+import { soundEngine } from '../platform/soundEngine';
+import { GameStreak } from './GameStreak';
+import './preferences.css';
 
 export interface SettingsModalProps {
   settings: AppSettings;
@@ -7,123 +24,129 @@ export interface SettingsModalProps {
   onClose: () => void;
 }
 
-const POWER_MODES: Array<{ value: PowerMode; title: string; desc: string }> = [
-  { value: 'standard', title: '标准流畅', desc: '翡翠牌桌 · 短促动画 · 震动反馈' },
-  { value: 'eco', title: '省电模式', desc: '精简动画与阴影 · 更快 AI 节奏' },
-  { value: 'oled-eco', title: 'OLED 极省', desc: '纯黑底色 · 零动画零阴影 · 最低耗电' },
-];
+const modes = [
+  ['standard', '流畅', '完整特效与节奏震动', Sparkles],
+  ['eco', '省电', '精简动画，缩短震动', BatteryMedium],
+  ['oled-eco', 'OLED 极省', '深黑背景，关闭震动', MoonStar],
+] as const;
+const switches = [
+  ['soundEnabled', '游戏音效', Volume2],
+  ['bgmEnabled', '背景音乐', Music2],
+  ['hapticsEnabled', '震动反馈', Vibrate],
+  ['showCardCounter', '记牌器', Layers],
+] as const;
 
-export function SettingsModal({
-  settings,
-  onUpdateSettings,
-  onResetStats,
-  onClose,
-}: SettingsModalProps) {
+export function SettingsModal({ settings, onUpdateSettings, onResetStats, onClose }: SettingsModalProps) {
+  const [confirm, setConfirm] = useState(false);
+  if (confirm)
+    return (
+      <div className="modal-backdrop" role="dialog" aria-label="重置战绩" aria-modal>
+        <div className="modal-card prefs-confirm">
+          <div className="modal-header">
+            <h2 className="modal-title">确定重置战绩？</h2>
+          </div>
+          <div className="modal-body">
+            清空全部游戏的战绩、连胜和最高分，积分恢复到 5,000。观鸟相册和鸟友图鉴会保留。此操作无法撤销。
+          </div>
+          <div className="modal-footer">
+            <button type="button" data-dismiss className="btn" onClick={() => setConfirm(false)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                onResetStats();
+                onClose();
+              }}
+            >
+              确认重置
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="设置">
-      <div className="modal-card">
+    <div className="modal-backdrop" role="dialog" aria-modal aria-label="设置">
+      <div className="modal-card prefs">
         <div className="modal-header">
-          <h2 className="modal-title">设置与省电选项</h2>
-          <button type="button" className="btn-chip" onClick={onClose}>
+          <h2 className="modal-title">
+            <Settings2 />
+            游戏设置
+          </h2>
+          <GameStreak />
+          <button type="button" className="btn-chip" data-dismiss onClick={onClose}>
             完成
           </button>
         </div>
-
-        <div className="modal-body">
-          <div>
-            <strong style={{ display: 'block', marginBottom: 6, color: 'var(--gold-bright)' }}>
-              功耗与显示模式
-            </strong>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {POWER_MODES.map((m) => (
+        <div className="modal-body prefs-columns">
+          <div className="prefs-modes">
+            {modes.map(([id, title, note, Icon]) => {
+              const active = settings.powerMode === id;
+              return (
                 <button
-                  key={m.value}
                   type="button"
-                  onClick={() => onUpdateSettings({ powerMode: m.value })}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '8px 12px',
-                    borderRadius: 10,
-                    background:
-                      settings.powerMode === m.value
-                        ? 'rgba(245, 185, 66, 0.18)'
-                        : 'var(--surface-soft)',
-                    border:
-                      settings.powerMode === m.value
-                        ? '1px solid var(--gold)'
-                        : '1px solid rgba(255,255,255,0.12)',
-                    textAlign: 'left',
+                  key={id}
+                  aria-pressed={active}
+                  onClick={() => {
+                    onUpdateSettings({ powerMode: id });
+                    soundEngine.playSelectTick();
+                    triggerHapticPattern('tap', settings.hapticsEnabled, id);
                   }}
                 >
-                  <span style={{ fontWeight: 700 }}>{m.title}</span>
-                  <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                    {m.desc}
+                  <Icon />
+                  <span>
+                    <b>{title}</b>
+                    <small>{note}</small>
                   </span>
+                  {active && <Check />}
                 </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
-
-          <div className="config-row">
-            <span>背景音乐 BGM（低功耗硬件循环，切后台暂停）</span>
+          <div className="prefs-toggles">
+            {switches.map(([id, title, Icon]) => {
+              const muted = id === 'hapticsEnabled' && settings.powerMode === 'oled-eco';
+              return (
+                <button
+                  type="button"
+                  key={id}
+                  role="switch"
+                  aria-checked={settings[id] && !muted}
+                  disabled={muted}
+                  onClick={() => {
+                    if (id === 'hapticsEnabled')
+                      triggerHapticPattern('combo', !settings[id], settings.powerMode);
+                    if (id === 'soundEnabled' && !settings[id]) soundEngine.setEnabled(true);
+                    if (id !== 'soundEnabled' || !settings[id]) soundEngine.playSelectTick();
+                    onUpdateSettings({ [id]: !settings[id] });
+                  }}
+                >
+                  <Icon />
+                  {title}
+                  <i />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div className="modal-footer prefs-footer">
+          <span>羽趣乐园 · 3.5</span>
+          {settings.bgmEnabled && (
             <button
               type="button"
-              className={`btn-chip ${settings.bgmEnabled ? 'active' : ''}`}
-              onClick={() =>
-                onUpdateSettings({ bgmEnabled: !settings.bgmEnabled })
-              }
+              className="btn-chip"
+              style={{ color: 'var(--text)' }}
+              onClick={() => soundEngine.nextTrack()}
             >
-              {settings.bgmEnabled ? '已开启' : '已静音'}
+              <Music2 />
+              下一首
             </button>
-          </div>
-
-          <div className="config-row">
-            <span>出牌音效 (空闲2.5s自动休眠)</span>
-            <button
-              type="button"
-              className={`btn-chip ${settings.soundEnabled ? 'active' : ''}`}
-              onClick={() =>
-                onUpdateSettings({ soundEnabled: !settings.soundEnabled })
-              }
-            >
-              {settings.soundEnabled ? '已开启' : '已静音'}
-            </button>
-          </div>
-
-          <div className="config-row">
-            <span>震动反馈 (仅安卓标准模式生效)</span>
-            <button
-              type="button"
-              className={`btn-chip ${settings.hapticsEnabled ? 'active' : ''}`}
-              onClick={() =>
-                onUpdateSettings({ hapticsEnabled: !settings.hapticsEnabled })
-              }
-            >
-              {settings.hapticsEnabled ? '已开启' : '已关闭'}
-            </button>
-          </div>
-
-          <div className="config-row">
-            <span>默认显示记牌器</span>
-            <button
-              type="button"
-              className={`btn-chip ${settings.showCardCounter ? 'active' : ''}`}
-              onClick={() =>
-                onUpdateSettings({ showCardCounter: !settings.showCardCounter })
-              }
-            >
-              {settings.showCardCounter ? '显示' : '隐藏'}
-            </button>
-          </div>
-
-          <div className="config-row">
-            <span>战绩与积分</span>
-            <button type="button" className="btn btn-danger" style={{ padding: '4px 12px', fontSize: 11 }} onClick={onResetStats}>
-              重置为 5000 分
-            </button>
-          </div>
+          )}
+          <button type="button" className="btn-chip" onClick={() => setConfirm(true)}>
+            <RotateCcw />
+            重置战绩与积分
+          </button>
         </div>
       </div>
     </div>

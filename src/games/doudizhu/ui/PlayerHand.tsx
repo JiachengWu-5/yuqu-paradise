@@ -20,7 +20,7 @@ export const PlayerHand = React.memo(function PlayerHand({
   disabled = false,
 }: PlayerHandProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [containerWidth, setContainerWidth] = useState(740);
+  const [{ width: containerWidth, height }, measure] = useState({ width: 740, height: 390 });
   const dragStartIdxRef = useRef<number | null>(null);
   const dragRangeRef = useRef<[number, number] | null>(null);
   const [dragPreview, setDragPreview] = useState<Set<string>>(() => new Set());
@@ -28,19 +28,24 @@ export const PlayerHand = React.memo(function PlayerHand({
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const update = () => setContainerWidth(el.clientWidth || 740);
+    const update = () => measure({ width: el.clientWidth, height: window.innerHeight });
     update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
     window.addEventListener('resize', update);
-    return () => window.removeEventListener('resize', update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', update);
+    };
   }, []);
 
   // Dynamically compute card step so up to 20 enlarged cards always fit cleanly in landscape width
-  const cardWidth = containerWidth <= 760 ? 62 : 72;
+  const cardWidth = Math.round(Math.min(99, height * 0.178, containerWidth * 0.094));
   const maxTrackWidth = Math.max(260, containerWidth - 12);
   const step =
     cards.length <= 1
       ? cardWidth
-      : Math.min(42, Math.max(24, Math.floor((maxTrackWidth - cardWidth) / (cards.length - 1))));
+      : Math.min(Math.round(cardWidth * 0.7), Math.floor((maxTrackWidth - cardWidth) / (cards.length - 1)));
 
   const findCardIndexAtPoint = (clientX: number, clientY: number): number | null => {
     const el = document.elementFromPoint(clientX, clientY);
@@ -65,7 +70,7 @@ export const PlayerHand = React.memo(function PlayerHand({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (disabled || cards.length === 0) return;
+    if (!e.isPrimary || disabled || cards.length === 0) return;
     const idx = findCardIndexAtPoint(e.clientX, e.clientY);
     if (idx === null) return;
     dragStartIdxRef.current = idx;
@@ -74,7 +79,7 @@ export const PlayerHand = React.memo(function PlayerHand({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (dragStartIdxRef.current === null) return;
+    if (!e.isPrimary || dragStartIdxRef.current === null) return;
     const idx = findCardIndexAtPoint(e.clientX, e.clientY);
     if (idx === null) return;
     updatePreview(dragStartIdxRef.current, idx);
@@ -97,8 +102,20 @@ export const PlayerHand = React.memo(function PlayerHand({
       className="hand-zone"
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
-      onPointerUp={finishDrag}
-      onPointerCancel={finishDrag}
+      style={
+        {
+          '--cw': cardWidth + 'px',
+          '--ch': Math.round(cardWidth * 1.43) + 'px',
+          '--step': step + 'px',
+        } as React.CSSProperties
+      }
+      onPointerUp={(e) => {
+        if (e.isPrimary) finishDrag();
+      }}
+      onPointerCancel={() => {
+        dragRangeRef.current = null;
+        finishDrag();
+      }}
     >
       <div className="hand-track">
         {cards.map((card, i) => {
@@ -108,7 +125,7 @@ export const PlayerHand = React.memo(function PlayerHand({
             <div
               key={card.id}
               className="hand-card-slot"
-              style={{ width: `${slotWidth}px`, zIndex: i + 1 }}
+              style={{ width: slotWidth, zIndex: i + 1, animationDelay: i * 15 + 'ms' }}
             >
               <PlayingCard
                 card={card}

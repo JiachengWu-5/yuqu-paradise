@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   cheatClearLlkPairs,
   countRemainingTiles,
   createLlkGrid,
   findAnyLlkPair,
   findLinkPath,
-  removeLlkPair,
+  removeLlkPair, shuffleLlkGrid,
 } from '../src/games/lianliankan/engine/llkEngine';
 
 describe('Lianliankan <=2-turn BFS engine', () => {
@@ -45,6 +45,18 @@ describe('Lianliankan <=2-turn BFS engine', () => {
       [2, 2, 2, 0],
     ];
     expect(findLinkPath(gBlock, { r: 1, c: 1 }, { r: 1, c: 3 })).toBeNull();
+  });
+
+  it('preserves tiles and opens an outside path when every random reshuffle fails',()=>{
+    const grid=[[1,2],[2,1]];
+    expect(findAnyLlkPair(grid)).toBeNull();
+    const fixed=vi.spyOn(Math,'random').mockReturnValue(.999);
+    try {
+      const shuffled=shuffleLlkGrid(grid);
+      expect(shuffled.flat().sort()).toEqual([1,1,2,2]);
+      expect(findAnyLlkPair(shuffled)).not.toBeNull();
+      expect(grid).toEqual([[1,2],[2,1]]);
+    } finally { fixed.mockRestore(); }
   });
 
   it('creates balanced solvable boards and supports pair removal & cheat clear', () => {

@@ -1,542 +1,202 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DRESSUP_FACES, DRESSUP_OUTFITS, type OutfitItem } from './engine/catalog';
+import {observe} from '../birds/journal';
+import { useEffect, useRef, useState } from 'react';
+import { BookHeart, Camera, Check, ChevronRight, Heart, Sparkles, Star, X } from 'lucide-react';
 import {
-  ACCESSORIES,
-  applyInspirationFromCatalog,
-  BOTTOM_ITEMS,
-  COAT_ITEMS,
-  createDefaultLook,
-  deleteLookbookEntry,
-  DRESS_ITEMS,
-  evaluateLook,
-  EYE_COLORS,
-  EYE_STYLES,
-  HAIR_BACK_STYLES,
-  HAIR_COLORS,
-  HAIR_FRONT_STYLES,
-  HANDBAGS,
-  LIP_COLORS,
-  loadLookbook,
-  saveLookbookEntry,
-  SHOE_ITEMS,
-  SKIN_TONES,
-  SOCK_ITEMS,
-  STAGE_BACKDROPS,
-  STYLING_CHALLENGES,
-  TOP_ITEMS,
-  type DressUpLook,
-  type SavedLookEntry,
-  type StylingScoreResult,
+  createDefaultLook, deleteLookbookEntry, evaluateLook, loadLookbook, saveLookbookEntry,
+  STAGE_BACKDROPS as scenes, STYLING_CHALLENGES as jobs,
+  type DressUpLook, type SavedLookEntry, type StylingScoreResult,
 } from './engine/dressupEngine';
-import { PaperDollCanvas } from './ui/PaperDollCanvas';
+import {
+  briefs, briefLabels, filters, initialShot, isShot, judge, loadPhotos, randomShot,
+  read, write, type Shot, type Photo,
+} from './engine/studio';
+import { defaultClothes, isGarments, randomClothes, rateClothes, seasons, type Garments } from './engine/wardrobe';
+import { savePrint } from './engine/photograph';
+import { Album } from './ui/Album';
+import { FashionStage } from './ui/FashionStage';
+import { MixWardrobe, Inspiration, surpriseDoll } from './ui/MixWardrobe';
+import { modes, Wardrobe, WardrobeTabs, type Section, type StudioMode } from './ui/Wardrobe';
 import { triggerHapticPattern } from '../../platform/nativeBridge';
 import { soundEngine } from '../../platform/soundEngine';
-import { isAnyCheatActive, type AppSettings } from '../../platform/types';
-import { VfxOverlay, type VfxEvent } from '../../ui/VfxOverlay';
+import { GameTools, Tool, type NavProps } from '../../ui/Tools';
+import { Celebration } from '../../ui/VfxOverlay';
+import './studio.css';
 
-export interface DressUpStudioProps {
-  settings: AppSettings;
-  balance: number;
-  onExitToLobby: () => void;
-  onOpenSettings: () => void;
-  onOpenTrainer: () => void;
-  onGameReward: (won: boolean, score: number, deltaCoins: number) => void;
+export interface DressUpStudioProps extends NavProps {
+  balance:number;
+  onGameReward:(won:boolean,score:number,deltaCoins:number)=>void;
 }
 
-type ViewMode = 'doll' | 'inspiration';
-type TabId = 'hair' | 'dress' | 'separates' | 'outer' | 'stage' | 'challenge' | 'gallery';
+type State = {shot:Shot; wear:Garments; doll:DressUpLook; mode:StudioMode};
+const firstTab:Record<StudioMode,Section>={mix:'top',photo:'suit',classic:'manual'};
+function loadDraft():State {
+  const shot=read('draft',initialShot),wear=read('lastWear',defaultClothes);
+  return {shot:isShot(shot)?shot:initialShot,wear:isGarments(wear)?wear:defaultClothes,
+    doll:{...createDefaultLook(),...read('lastDoll',{})},mode:'mix'};
+}
+export function DressUpStudio(props:DressUpStudioProps) {
+  const {settings,onExitToLobby,onGameReward}=props;
+  const [look,setLook]=useState(loadDraft);
+  const {mode,shot,wear,doll}=look;
+  const [tab,setTab]=useState<Section>('top');
+  const [undo,setUndo]=useState<State[]>([]);
+  const [drawer,setDrawer]=useState<'album'|'quests'|'result'|null>(null);
+  const [score,setScore]=useState<StylingScoreResult|null>(null);
+  const [photos,setPhotos]=useState(loadPhotos);
+  const [book,setBook]=useState(loadLookbook);
+  const [job,setJob]=useState(()=>{
+    const last=read<string>('job','wetland_watch');
+    return Math.max(0,jobs.findIndex(j=>j.id===last));
+  });
+  const [flash,setFlash]=useState(0);
+  const [records,setRecords]=useState<Record<string,number>>(()=>read('records',{}));
+  const [notice,setNotice]=useState('');
+  const timer=useRef(0);
+  const stage=useRef<HTMLDivElement>(null);
+  const busy=useRef(false);
+  const classic=mode==='classic',mix=mode==='mix';
+  const current=jobs[job],season=current.targetSeasons[0];
+  const shown=classic?{...shot,fx:0,scene:Math.max(0,scenes.findIndex(s=>s.id===doll.backdrop))}:shot;
+  const key=mode+current.id;
+  const preview=mix?rateClothes(wear,shot,job):judge(shot,job);
 
-export function DressUpStudio({
-  settings,
-  balance,
-  onExitToLobby,
-  onOpenSettings,
-  onOpenTrainer,
-  onGameReward,
-}: DressUpStudioProps) {
-  const [look, setLook] = useState<DressUpLook>(() => createDefaultLook());
-  const [viewMode, setViewMode] = useState<ViewMode>('doll');
-  const [tab, setTab] = useState<TabId>('dress');
-  const [inspKind, setInspKind] = useState<'real' | 'anime' | 'faces'>('real');
-  const [challengeIdx, setChallengeIdx] = useState(0);
-  const [lastScore, setLastScore] = useState<StylingScoreResult | null>(null);
-  const [lookbook, setLookbook] = useState<SavedLookEntry[]>(() => loadLookbook());
-  const [vfx, setVfx] = useState<VfxEvent | null>(null);
-  const vfxId = useRef(0);
-  const vfxTimer = useRef<number | null>(null);
-
-  const emitVfx = useCallback((kind: VfxEvent['kind'], title?: string, subtitle?: string, accent?: string) => {
-    if (vfxTimer.current !== null) window.clearTimeout(vfxTimer.current);
-    vfxId.current++;
-    setVfx({ id: vfxId.current, kind, title, subtitle, accent });
-    vfxTimer.current = window.setTimeout(() => setVfx(null), 1050);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (vfxTimer.current !== null) window.clearTimeout(vfxTimer.current);
-    };
-  }, []);
-
-  const currentBackdrop = useMemo(
-    () => STAGE_BACKDROPS.find((b) => b.id === look.backdrop) ?? STAGE_BACKDROPS[0],
-    [look.backdrop],
-  );
-  const challenge = STYLING_CHALLENGES[challengeIdx];
-
-  const handleRandomize = () => {
+  useEffect(()=>()=>window.clearTimeout(timer.current),[]);
+  useEffect(()=>{
+    write('draft',shot); write('lastWear',wear); write('lastDoll',doll);
+  },[shot,wear,doll]);
+  function info(text:string) {
+    setNotice(text);window.clearTimeout(timer.current);
+    timer.current=window.setTimeout(()=>setNotice(''),1750);
+  }
+  function act() {
     soundEngine.playSelectTick();
-    triggerHapticPattern('tap', settings.hapticsEnabled, settings.powerMode);
-    const pick = <T,>(arr: ReadonlyArray<T>): T => arr[Math.floor(Math.random() * arr.length)];
-    const useDress = Math.random() > 0.38;
-    setLook({
-      hairBack: pick(HAIR_BACK_STYLES).id,
-      hairFront: pick(HAIR_FRONT_STYLES).id,
-      hairColor: pick(HAIR_COLORS).id,
-      skinTone: pick(SKIN_TONES).id,
-      eyeStyle: pick(EYE_STYLES).id,
-      eyeColor: pick(EYE_COLORS).id,
-      lipColor: pick(LIP_COLORS).id,
-      dress: useDress ? pick(DRESS_ITEMS.filter((x) => x.id !== 'none')).id : 'none',
-      top: pick(TOP_ITEMS).id,
-      bottom: pick(BOTTOM_ITEMS).id,
-      coat: useDress && Math.random() > 0.3 ? 'none' : pick(COAT_ITEMS).id,
-      socks: pick(SOCK_ITEMS).id,
-      shoes: pick(SHOE_ITEMS).id,
-      accessory: pick(ACCESSORIES).id,
-      handbag: pick(HANDBAGS).id,
-      backdrop: pick(STAGE_BACKDROPS).id,
-    });
-    setLastScore(null);
-    setViewMode('doll');
-  };
-
-  const handleApplyInspiration = (outfit: OutfitItem) => {
+    triggerHapticPattern('tap',settings.hapticsEnabled,settings.powerMode);
+  }
+  function update(change:Partial<State>,remember=true) {
+    if(change.mode && change.mode!==mode) setTab(firstTab[change.mode]);
+    if(remember) setUndo(prev=>[look,...prev.slice(0,29)]);
+    setLook({...look,...change});act();
+  }
+  function pickShot(next:Shot) {
+    if(classic) update({doll:{...doll,backdrop:scenes[next.scene].id}});
+    else {update({shot:next});if(next.fx===6&&shot.fx!==6)soundEngine.playArcadeEffect('bird',1);}
+  }
+  function shuffle() {
+    if(classic) update({doll:surpriseDoll(doll)});
+    else if(mix) update({wear:randomClothes()});
+    else update({shot:randomShot()});
     soundEngine.playCombo();
-    triggerHapticPattern('tap', settings.hapticsEnabled, settings.powerMode);
-    setLook((prev) => applyInspirationFromCatalog(outfit, prev));
-    setViewMode('doll');
-    setLastScore(null);
-    emitVfx('burst', '灵感换装!', outfit.name, '#f472b6');
-  };
-
-  const handleScoreChallenge = () => {
-    const res = evaluateLook(look, challenge, settings.cheats.dressupPerfectScore);
-    setLastScore(res);
-    setTab('challenge');
-    setViewMode('doll');
-    const coins = res.coins * settings.cheats.multiplierBoost;
-    soundEngine.playHuFanfare();
-    triggerHapticPattern(res.grade === 'SSS' ? 'hu_win' : 'combo', settings.hapticsEnabled, settings.powerMode);
-    emitVfx('mj_hu', `${res.grade} 评分!`, `${res.score}分 · +${coins}积分`, '#f472b6');
-    onGameReward(res.score >= 75, res.score, coins);
-  };
-
-  const handleSaveSnapshot = () => {
-    soundEngine.playShutter();
-    triggerHapticPattern('tap', settings.hapticsEnabled, settings.powerMode);
-    const ev = evaluateLook(look, challenge, settings.cheats.dressupPerfectScore);
-    const label =
-      look.dress !== 'none'
-        ? DRESS_ITEMS.find((d) => d.id === look.dress)?.name ?? '时尚造型'
-        : `${TOP_ITEMS.find((t) => t.id === look.top)?.name ?? '上衣'}穿搭`;
-    const entry: SavedLookEntry = {
-      id: `LK-${Date.now()}`,
-      timestamp: Date.now(),
-      label,
-      look: { ...look },
-      score: ev.score,
-      grade: ev.grade,
-    };
-    setLookbook(saveLookbookEntry(entry));
-    emitVfx('burst', '📷 已收录相册!', label, '#f472b6');
-  };
-
-  const cheatActive = isAnyCheatActive(settings.cheats);
-
-  return (
-    <div className="arc-layout safe-area du-bg">
-      <VfxOverlay event={vfx} />
-      <div className="du-layout">
-        {/* Left: Seamless 10-Layer Paper-Doll Runway Stage */}
-        <section className="du-stage-col">
-          <div className="du-top-mini">
-            <button type="button" className="btn-chip" onClick={onExitToLobby}>← 大厅</button>
-            <div className="chip-group">
-              <button type="button" className={`btn-chip ${viewMode === 'doll' ? 'active' : ''}`} onClick={() => setViewMode('doll')}>
-                ✨ 精绘换装
-              </button>
-              <button type="button" className={`btn-chip ${viewMode === 'inspiration' ? 'active' : ''}`} onClick={() => setViewMode('inspiration')}>
-                📖 灵感图鉴
-              </button>
-            </div>
-            <button type="button" className={`btn-chip ${cheatActive ? 'cheat-on' : ''}`} onClick={onOpenTrainer}>⚡</button>
-          </div>
-
-          <div className="du-runway" style={{ background: currentBackdrop.cssBg }}>
-            <div className="du-stage-badge">
-              {currentBackdrop.name}
-              {look.inspirationNote ? ` · 灵感:${look.inspirationNote}` : ''}
-            </div>
-            <div className="du-doll-stage">
-              <PaperDollCanvas look={look} />
-            </div>
-          </div>
-
-          <div className="du-stage-actions">
-            <button type="button" className="btn btn-amber" style={{ flex: 1, padding: '6px' }} onClick={handleRandomize}>🎲 随机灵感</button>
-            <button type="button" className="btn btn-green" style={{ flex: 1, padding: '6px' }} onClick={handleSaveSnapshot}>📷 保存造型</button>
-            <button type="button" className="btn btn-gold" style={{ flex: 1, padding: '6px' }} onClick={handleScoreChallenge}>⭐ 提交评分</button>
-          </div>
-        </section>
-
-        {/* Right: Wardrobe Tabs OR Local D:\nvzhuang Inspiration Gallery */}
-        <section className="du-wardrobe-col">
-          {viewMode === 'inspiration' ? (
-            <>
-              <div className="du-tabs">
-                <button type="button" className={`btn-chip ${inspKind === 'real' ? 'active' : ''}`} onClick={() => setInspKind('real')}>写实图鉴(30)</button>
-                <button type="button" className={`btn-chip ${inspKind === 'anime' ? 'active' : ''}`} onClick={() => setInspKind('anime')}>动漫图鉴(20)</button>
-                <button type="button" className={`btn-chip ${inspKind === 'faces' ? 'active' : ''}`} onClick={() => setInspKind('faces')}>容颜灵感(16)</button>
-                <button type="button" className="btn-chip" style={{ marginLeft: 'auto' }} onClick={() => setViewMode('doll')}>返回换装</button>
-              </div>
-              <div className="du-panel-scroll">
-                <div className="du-grid-cards">
-                  {inspKind === 'faces'
-                    ? DRESSUP_FACES.map((f) => (
-                        <div key={f.id} className="du-item-card">
-                          <img src={f.src} alt={f.name} loading="lazy" />
-                          <span>{f.name}</span>
-                          <button
-                            type="button"
-                            className="btn-chip"
-                            style={{ fontSize: 9, padding: '2px 7px', background: '#db2777', color: '#ffffff', borderColor: '#9d174d', fontWeight: 800 }}
-                            onClick={() => {
-                              const hairMap: Record<string, DressUpLook['hairBack']> = {
-                                短发: 'bob',
-                                中发: 'wavy',
-                                中长发: 'long_straight',
-                                长发: 'wavy',
-                              };
-                              setLook((p) => ({ ...p, hairBack: hairMap[f.hair] ?? 'wavy' }));
-                              setViewMode('doll');
-                              soundEngine.playSelectTick();
-                              emitVfx('burst', '发型同步!', f.name, '#f472b6');
-                            }}
-                          >
-                            套用发型
-                          </button>
-                        </div>
-                      ))
-                    : DRESSUP_OUTFITS.filter((o) => o.kind === inspKind).map((o) => (
-                        <div key={o.id} className="du-item-card">
-                          <img src={o.src} alt={o.name} loading="lazy" />
-                          <span>{o.name}</span>
-                          <button
-                            type="button"
-                            className="btn-chip"
-                            style={{ fontSize: 9, padding: '2px 7px', background: '#db2777', color: '#ffffff', borderColor: '#9d174d', fontWeight: 800 }}
-                            onClick={() => handleApplyInspiration(o)}
-                          >
-                            一键换装
-                          </button>
-                        </div>
-                      ))}
-                </div>
-              </div>
-              <div style={{ fontSize: 10, color: 'var(--text-muted)', textAlign: 'right' }}>
-                点击「一键换装」，自动将本地 D:\nvzhuang 穿搭风格无缝映射到精绘纸娃娃
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="du-tabs">
-                {[
-                  { id: 'hair', label: '发型妆容' },
-                  { id: 'dress', label: '连衣裙' },
-                  { id: 'separates', label: '上衣下装' },
-                  { id: 'outer', label: '外套袜鞋' },
-                  { id: 'stage', label: '配饰舞台' },
-                  { id: 'challenge', label: '评分挑战' },
-                  { id: 'gallery', label: `相册(${lookbook.length})` },
-                ].map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    className={`btn-chip ${tab === t.id ? 'active' : ''}`}
-                    onClick={() => setTab(t.id as TabId)}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-                <button type="button" className="btn-chip" style={{ marginLeft: 'auto' }} onClick={onOpenSettings}>设置</button>
-              </div>
-
-              <div className="du-panel-scroll">
-                {tab === 'hair' && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-                    <div>
-                      <div className="du-sub-title">后发造型</div>
-                      <div className="du-style-grid">
-                        {HAIR_BACK_STYLES.map((h) => (
-                          <button key={h.id} type="button" className={`du-style-pill ${look.hairBack === h.id ? 'active' : ''}`} onClick={() => { soundEngine.playSelectTick(); setLook((p) => ({ ...p, hairBack: h.id })); }}>
-                            {h.name}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="du-sub-title">刘海</div>
-                      <div className="du-style-grid">
-                        {HAIR_FRONT_STYLES.map((h) => (
-                          <button key={h.id} type="button" className={`du-style-pill ${look.hairFront === h.id ? 'active' : ''}`} onClick={() => { soundEngine.playSelectTick(); setLook((p) => ({ ...p, hairFront: h.id })); }}>
-                            {h.name}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="du-sub-title">发色</div>
-                      <div className="du-swatch-row">
-                        {HAIR_COLORS.map((c) => (
-                          <button key={c.id} type="button" title={c.name} className={`du-swatch-btn ${look.hairColor === c.id ? 'active' : ''}`} style={{ background: c.base }} onClick={() => setLook((p) => ({ ...p, hairColor: c.id }))} />
-                        ))}
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-                      <div>
-                        <div className="du-sub-title">肤色</div>
-                        <div className="du-swatch-row">
-                          {SKIN_TONES.map((s) => (
-                            <button key={s.id} type="button" title={s.name} className={`du-swatch-btn ${look.skinTone === s.id ? 'active' : ''}`} style={{ background: s.base }} onClick={() => setLook((p) => ({ ...p, skinTone: s.id }))} />
-                          ))}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="du-sub-title">瞳色</div>
-                        <div className="du-swatch-row">
-                          {EYE_COLORS.map((e) => (
-                            <button key={e.id} type="button" title={e.name} className={`du-swatch-btn ${look.eyeColor === e.id ? 'active' : ''}`} style={{ background: e.hex }} onClick={() => setLook((p) => ({ ...p, eyeColor: e.id }))} />
-                          ))}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="du-sub-title">唇彩</div>
-                        <div className="du-swatch-row">
-                          {LIP_COLORS.map((l) => (
-                            <button key={l.id} type="button" title={l.name} className={`du-swatch-btn ${look.lipColor === l.id ? 'active' : ''}`} style={{ background: l.hex }} onClick={() => setLook((p) => ({ ...p, lipColor: l.id }))} />
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                    <div>
-                      <div className="du-sub-title">眼型</div>
-                      <div className="du-style-grid">
-                        {EYE_STYLES.map((e) => (
-                          <button key={e.id} type="button" className={`du-style-pill ${look.eyeStyle === e.id ? 'active' : ''}`} onClick={() => setLook((p) => ({ ...p, eyeStyle: e.id }))}>
-                            {e.name}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {tab === 'dress' && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <div className="du-style-grid">
-                      {DRESS_ITEMS.map((d) => (
-                        <button
-                          key={d.id}
-                          type="button"
-                          className={`du-style-pill ${look.dress === d.id ? 'active' : ''}`}
-                          onClick={() => {
-                            soundEngine.playSelectTick();
-                            setLook((p) => ({ ...p, dress: d.id, inspirationNote: undefined }));
-                          }}
-                        >
-                          <span className="du-dot" style={{ background: d.color }} />
-                          <span>{d.name}</span>
-                        </button>
-                      ))}
-                    </div>
-                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                      提示：选择「自由上下装」后可在「上衣下装」页签自由混搭；也可点左上角「📖 灵感图鉴」一键套用 D:\nvzhuang 风格！
-                    </div>
-                  </div>
-                )}
-
-                {tab === 'separates' && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    <div>
-                      <div className="du-sub-title">上衣（点击自动切换为自由混搭）</div>
-                      <div className="du-style-grid">
-                        {TOP_ITEMS.map((t) => (
-                          <button
-                            key={t.id}
-                            type="button"
-                            className={`du-style-pill ${look.dress === 'none' && look.top === t.id ? 'active' : ''}`}
-                            onClick={() => {
-                              soundEngine.playSelectTick();
-                              setLook((p) => ({ ...p, dress: 'none', top: t.id, inspirationNote: undefined }));
-                            }}
-                          >
-                            <span className="du-dot" style={{ background: t.color }} />
-                            <span>{t.name}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="du-sub-title">下装（短裙 / 长裙 / 阔腿裤）</div>
-                      <div className="du-style-grid">
-                        {BOTTOM_ITEMS.map((b) => (
-                          <button
-                            key={b.id}
-                            type="button"
-                            className={`du-style-pill ${look.dress === 'none' && look.bottom === b.id ? 'active' : ''}`}
-                            onClick={() => {
-                              soundEngine.playSelectTick();
-                              setLook((p) => ({ ...p, dress: 'none', bottom: b.id, inspirationNote: undefined }));
-                            }}
-                          >
-                            <span className="du-dot" style={{ background: b.color }} />
-                            <span>{b.name}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {tab === 'outer' && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    <div>
-                      <div className="du-sub-title">外套</div>
-                      <div className="du-style-grid">
-                        {COAT_ITEMS.map((c) => (
-                          <button key={c.id} type="button" className={`du-style-pill ${look.coat === c.id ? 'active' : ''}`} onClick={() => { soundEngine.playSelectTick(); setLook((p) => ({ ...p, coat: c.id })); }}>
-                            <span className="du-dot" style={{ background: c.color }} />
-                            <span>{c.name}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="du-sub-title">袜子 / 丝袜</div>
-                      <div className="du-style-grid">
-                        {SOCK_ITEMS.map((s) => (
-                          <button key={s.id} type="button" className={`du-style-pill ${look.socks === s.id ? 'active' : ''}`} onClick={() => { soundEngine.playSelectTick(); setLook((p) => ({ ...p, socks: s.id })); }}>
-                            {s.name}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="du-sub-title">鞋履</div>
-                      <div className="du-style-grid">
-                        {SHOE_ITEMS.map((sh) => (
-                          <button key={sh.id} type="button" className={`du-style-pill ${look.shoes === sh.id ? 'active' : ''}`} onClick={() => { soundEngine.playSelectTick(); setLook((p) => ({ ...p, shoes: sh.id })); }}>
-                            <span className="du-dot" style={{ background: sh.color }} />
-                            <span>{sh.name}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {tab === 'stage' && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    <div>
-                      <div className="du-sub-title">头饰 / 项链 / 墨镜</div>
-                      <div className="chip-group" style={{ flexWrap: 'wrap' }}>
-                        {ACCESSORIES.map((a) => (
-                          <button key={a.id} type="button" className={`btn-chip ${look.accessory === a.id ? 'active' : ''}`} onClick={() => { soundEngine.playSelectTick(); setLook((p) => ({ ...p, accessory: a.id })); }}>
-                            {a.icon} {a.name}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="du-sub-title">随身包包</div>
-                      <div className="chip-group" style={{ flexWrap: 'wrap' }}>
-                        {HANDBAGS.map((h) => (
-                          <button key={h.id} type="button" className={`btn-chip ${look.handbag === h.id ? 'active' : ''}`} onClick={() => { soundEngine.playSelectTick(); setLook((p) => ({ ...p, handbag: h.id })); }}>
-                            {h.icon} {h.name}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="du-sub-title">舞台背景</div>
-                      <div className="du-bg-grid">
-                        {STAGE_BACKDROPS.map((b) => (
-                          <button key={b.id} type="button" className={`du-bg-chip ${look.backdrop === b.id ? 'active' : ''}`} style={{ background: b.cssBg }} onClick={() => { soundEngine.playSelectTick(); setLook((p) => ({ ...p, backdrop: b.id })); }}>
-                            {b.name}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {tab === 'challenge' && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <div className="hud-pill" style={{ justifyContent: 'space-between' }}>
-                      <span>当前共享积分</span>
-                      <strong>{balance}</strong>
-                    </div>
-                    <div className="du-chal-list">
-                      {STYLING_CHALLENGES.map((ch, i) => (
-                        <button key={ch.id} type="button" className={`du-chal-card ${challengeIdx === i ? 'active' : ''}`} onClick={() => { setChallengeIdx(i); setLastScore(null); }}>
-                          <strong>{ch.name}</strong>
-                          <span>{ch.desc}</span>
-                          <em style={{ color: '#fde047' }}>奖励 {ch.rewardCoins}+ 积分</em>
-                        </button>
-                      ))}
-                    </div>
-                    {lastScore && (
-                      <div className="panel-card" style={{ padding: '8px 10px', borderColor: '#f472b6' }}>
-                        <div style={{ fontSize: 15, fontWeight: 900, color: '#fde047' }}>
-                          评级 {lastScore.grade} · {lastScore.score} 分（+{lastScore.coins * settings.cheats.multiplierBoost} 积分）
-                        </div>
-                        <div style={{ fontSize: 12, color: 'var(--text-main)' }}>{lastScore.critique}</div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {tab === 'gallery' && (
-                  <div className="du-grid-cards">
-                    {lookbook.length === 0 ? (
-                      <div style={{ gridColumn: '1 / -1', textAlign: 'center', fontSize: 12, color: 'var(--text-muted)', padding: 20 }}>
-                        暂无收藏造型，点击左侧「📷 保存造型」即可收录！
-                      </div>
-                    ) : (
-                      lookbook.map((item) => (
-                        <div key={item.id} className="du-item-card" style={{ background: 'rgba(15,23,42,0.75)', color: '#fff' }}>
-                          <div style={{ width: '100%', height: 74, display: 'flex', justifyContent: 'center' }}>
-                            <PaperDollCanvas look={item.look} />
-                          </div>
-                          <span>{item.grade} · {item.label}</span>
-                          <div style={{ display: 'flex', gap: 4 }}>
-                            <button type="button" className="btn-chip active" style={{ fontSize: 9, padding: '1px 5px' }} onClick={() => setLook(item.look)}>换上</button>
-                            <button type="button" className="btn-chip" style={{ fontSize: 9, padding: '1px 5px' }} onClick={() => setLookbook(deleteLookbookEntry(item.id))}>删</button>
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                )}
-              </div>
-              <div style={{ fontSize: 10, color: 'var(--text-muted)', textAlign: 'right' }}>
-                无缝10层纸娃娃系统 · 可在「📖 灵感图鉴」一键映射本地 D:\nvzhuang 风格
-              </div>
-            </>
-          )}
-        </section>
+  }
+  function snap() {
+    const id=Date.now();
+    if(classic) {
+      const {score,grade}=evaluateLook(doll,current);
+      if(book.length>=18) {info('手绘相册已满，请先删除旧作品');return;}
+      setBook(saveLookbookEntry({id:'LK-'+id,timestamp:id,score,grade,label:'手绘 · '+grade,look:doll}));
+    } else {
+      if(photos.length>=60) {info('相册已满，请先删除旧作品');return;}
+      const next=[{...shot,id,wear:mix?wear:undefined},...photos];
+      if(!write('photos',next)) {info('保存失败，请检查剩余空间');return;}
+      setPhotos(next);
+    }
+    if(shown.scene===6)observe('dressup',0);
+    if(shown.scene===7)observe('dressup',1);
+    if(shown.fx===6)observe('dressup',0,1,2);
+    setFlash(id);
+    soundEngine.playShutter();triggerHapticPattern('combo',settings.hapticsEnabled,settings.powerMode);
+    info('已收藏到「我的作品」');
+  }
+  async function exportCurrent() {
+    if (busy.current) return;
+    busy.current=true;
+    try {
+      await savePrint(shown,classic?stage.current?.querySelector('svg'):null,mix?wear:undefined);
+      soundEngine.playShutter();info('已导出高清照片');
+    } catch (e) {info((e as {code?:string}).code==='OLDER_ANDROID'?'导出需 Android 10 及以上':'导出失败，请检查可用空间');}
+    finally {busy.current=false;}
+  }
+  function openPhoto(item:Photo|SavedLookEntry) {
+    if ('look' in item) update({mode:'classic',doll:item.look});
+    else {
+      const {model,suit,pose,scene,fx}=item;
+      update({mode:item.wear?'mix':'photo',wear:item.wear??wear,shot:{model,suit,pose,scene,fx}});
+    }
+    setDrawer(null);
+  }
+  function remove(item:Photo|SavedLookEntry) {
+    if('look' in item) setBook(deleteLookbookEntry(item.id));
+    else {
+      const next=photos.filter(p=>p.id!==item.id);
+      if(write('photos',next)) setPhotos(next);
+    }
+  }
+  function submit() {
+    const perfect=settings.cheats.dressupPerfectScore;
+    const ev=classic?evaluateLook(doll,current,perfect):mix?rateClothes(wear,shot,job,perfect):judge(shot,job,perfect);
+    const record=records[key]||0;
+    const coins=(record>=ev.score?0:ev.coins)*settings.cheats.multiplierBoost;
+    if (ev.score>record) {
+      const next={...records,[key]:ev.score};
+      setRecords(next);write('records',next);
+      onGameReward(ev.score>=75,ev.score,coins);
+    }
+    setDrawer('result');setScore({...ev,coins});
+    if(ev.score>=95) soundEngine.playHuFanfare();else soundEngine.playCombo();
+    triggerHapticPattern(ev.score>=95?'hu_win':'combo',settings.hapticsEnabled,settings.powerMode);
+  }
+  const chooseJob=(i:number)=>{act();setJob(i);write('job',jobs[i].id);setDrawer(null);};
+  const note=(i:number)=>classic?jobs[i].desc:mix&&jobs[i].id==='wetland_watch'?'户外长裤 · 望远镜或相机 · 栈道或林间 · 伴飞':mix?
+    seasons[jobs[i].targetSeasons[0]]+'单品 · '+briefLabels(i)[1]+' · '+filters[briefs[i].fx]:briefLabels(i).join(' · ');
+  return <div className="fashion safe-area">
+    <FashionStage key={mode} shot={shown} doll={classic?doll:undefined} wear={mix?wear:undefined} stage={stage} flash={flash} notice={notice}
+      onBack={onExitToLobby} onRandom={shuffle}
+      onUndo={undo.length?()=>{update(undo[0],false);setUndo(undo.slice(1));}:undefined}
+      onChangePose={d=>pickShot(mix?{...shot,model:(shot.model+3+d)%3}:{...shot,pose:(shot.pose+3+d)%3})}/>
+    <section className="fashion-desk">
+      <header className="fashion-top">
+        <div className="fashion-modes">{(Object.keys(modes) as StudioMode[]).map(k=>
+          <button type="button" key={k} onClick={()=>mode!==k&&update({mode:k})} aria-pressed={k===mode}>{modes[k]}</button>)}</div>
+        <div className="fashion-profile"><Tool label="我的作品" icon={BookHeart} onClick={()=>setDrawer('album')}/><GameTools {...props}/></div>
+      </header>
+      <WardrobeTabs selected={tab} mode={mode} choose={k=>{setTab(k);soundEngine.playSelectTick();}}/>
+      <div className="fashion-content" key={tab}>
+        {tab==='manual'?<MixWardrobe look={doll} change={d=>update({doll:d})}/>:
+        tab==='inspiration'?<Inspiration look={doll} change={d=>update({doll:d})}/>:
+        <Wardrobe section={tab} shot={shown} wear={mix?wear:undefined} onWear={w=>update({wear:w})}
+          onChange={pickShot} job={job}/>}
       </div>
-    </div>
-  );
+      <footer className="fashion-bottom">
+        <button className="fashion-brief" onClick={()=>{act();setDrawer('quests');}}>
+          <span><Heart fill="currentColor"/>{current.name}<ChevronRight/></span>
+          <small>{classic?'选择委托':(mix&&current.id==='wetland_watch'?'户外':seasons[season])+' · 符合 '+preview.matches.filter(Boolean).length+' / '+preview.matches.length+' 项'}</small>
+        </button>
+        <button className="fashion-btn" onClick={snap}><Camera/>拍照</button>
+        <button className="fashion-btn primary" onClick={submit}><Sparkles/>评分</button>
+      </footer>
+      {drawer==='album'&&<Album photos={photos} previous={book} close={()=>setDrawer(null)}
+        apply={openPhoto} remove={remove} exportCurrent={exportCurrent}/>}
+      {drawer==='quests'&&<div className="fashion-sheet" role="dialog" aria-label="造型委托">
+        <header><strong>造型委托</strong><small>首次评分与刷新纪录可获积分</small>
+          <button className="fashion-x" aria-label="关闭" onClick={()=>setDrawer(null)}><X/></button></header>
+        <div className="fashion-quests">{jobs.map((q,i)=>
+          <button key={q.id} aria-pressed={i===job} onClick={()=>chooseJob(i)}>
+            <img alt="" src={'./art/'+q.preferredBackdrops[0]+'.webp'}/>
+            <span><b>{q.name}</b><small>{note(i)}</small></span>
+            <b>{records[mode+q.id]?records[mode+q.id]+' 分':i===job?<Check/>:<ChevronRight/>}</b>
+          </button>)}</div>
+      </div>}
+      {drawer==='result'&&score&&<div className="fashion-sheet" role="dialog" aria-label="评分结果">
+        <header><strong>{current.name}</strong><button className="fashion-x" aria-label="关闭" onClick={()=>setDrawer(null)}><X/></button></header>
+        {score.score>=95&&<Celebration won/>}
+        <div className="fashion-rating">
+          <strong>{score.grade}</strong>
+          <span>{score.score} 分</span>
+          <b><Star fill="currentColor"/>{score.coins?'+'+score.coins+' 积分':records[key]===100?'满分奖励已领取':'最佳 '+records[key]+' 分 · 刷新可再获奖'}</b>
+          <p>{score.critique}</p><small>{note(job)}</small>
+        </div>
+        <div className="fashion-actions"><button className="fashion-btn" onClick={()=>setDrawer(null)}>继续搭配</button>
+          <button className="fashion-btn primary" onClick={()=>chooseJob((job+1)%jobs.length)}>下一委托<ChevronRight/></button></div>
+      </div>}
+    </section>
+  </div>;
 }

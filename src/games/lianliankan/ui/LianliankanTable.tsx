@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { observe } from '../../birds/journal';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Hourglass, Lightbulb, RotateCcw, Shuffle, TimerOff } from 'lucide-react';
 import {
   cheatClearLlkPairs,
   countRemainingTiles,
@@ -14,307 +16,385 @@ import {
   type LlkPair,
   type LlkPos,
 } from '../engine/llkEngine';
+import { collections, speciesNames } from '../../birds/species';
 import { LlkTileFace } from './LlkTileIcon';
-import { triggerHapticPattern } from '../../../platform/nativeBridge';
-import { powerManager } from '../../../platform/powerManager';
 import { soundEngine } from '../../../platform/soundEngine';
-import { isAnyCheatActive, type AppSettings } from '../../../platform/types';
-import { VfxOverlay, type VfxEvent } from '../../../ui/VfxOverlay';
+import { triggerHapticPattern } from '../../../platform/nativeBridge';
+import { Back, Coins, GameTools } from '../../../ui/Tools';
+import type { MiniGameProps } from '../../../ui/MiniGame';
+import { MiniResult } from '../../../ui/MiniResult';
+import { useBackground } from '../../../ui/useBackground';
+import './orchard.css';
 
-export interface LianliankanTableProps {
-  settings: AppSettings;
-  balance: number;
-  onExitToLobby: () => void;
-  onOpenSettings: () => void;
-  onOpenTrainer: () => void;
-  onGameReward: (won: boolean, score: number, deltaCoins: number) => void;
-  cheatSignalRef?: React.MutableRefObject<(() => void) | null>;
-}
+const modes = { static: '静止', down: '下落', left: '左靠' };
+type Step = { id: number; points: number; path: LlkPos[]; a: LlkPos; b: LlkPos; kind: number };
+let nextId = 0;
+const stamp = (grid: LlkGrid) => grid.map((row) => row.map((n) => (n ? ++nextId : 0)));
+const create = (diff: LlkDifficulty, page = 0) => {
+  // Remap after dealing to keep identical pair counts and geometry in every album.
+  const grid = createLlkGrid(diff).map((row) => row.map((kind) => collections[page].ids[kind - 1] + 1));
+  return { grid, ids: stamp(grid) };
+};
+const same = (a: LlkPos | null | undefined, b: LlkPos) => a?.r === b.r && a.c === b.c;
 
-export function LianliankanTable({
-  settings,
-  balance,
-  onExitToLobby,
-  onOpenSettings,
-  onOpenTrainer,
-  onGameReward,
-  cheatSignalRef,
-}: LianliankanTableProps) {
+export function LianliankanTable(props: MiniGameProps & { paused?: boolean }) {
+  const { settings, onGameReward, cheatSignalRef, paused } = props;
   const [diff, setDiff] = useState<LlkDifficulty>('medium');
-  const [gravity, setGravity] = useState<LlkGravity>('static');
-  const [timedMode, setTimedMode] = useState(true);
-  const [grid, setGrid] = useState<LlkGrid>(() => createLlkGrid('medium'));
+  const [mode, setMode] = useState<LlkGravity>('static');
+  const [timed, setTimed] = useState(true);
+  const [page, setPage] = useState(0);
+  const [browse, setBrowse] = useState(false);
+  const [board, setBoard] = useState(() => create('medium'));
+  const { grid, ids } = board;
   const [selected, setSelected] = useState<LlkPos | null>(null);
-  const [activePath, setActivePath] = useState<LlkPos[] | null>(null);
-  const [hintPair, setHintPair] = useState<LlkPair | null>(null);
+  const [hint, setHint] = useState<LlkPair | null>(null);
+  const [step, setStep] = useState<Step | null>(null);
   const [score, setScore] = useState(0);
   const [combo, setCombo] = useState(0);
-  const [timeLeft, setTimeLeft] = useState(LLK_CONFIGS.medium.seconds);
-  const [phase, setPhase] = useState<'playing' | 'won' | 'timeout'>('playing');
-  const [isBg, setIsBg] = useState(() => powerManager.isBackgrounded());
-  const [vfx, setVfx] = useState<VfxEvent | null>(null);
-  const lastMatchAt = useRef(0);
-  const pathTimer = useRef<number | null>(null);
-  const vfxTimer = useRef<number | null>(null);
-  const vfxId = useRef(0);
-
-  const emitVfx = useCallback((kind: VfxEvent['kind'], title?: string, subtitle?: string, accent?: string) => {
-    if (vfxTimer.current !== null) window.clearTimeout(vfxTimer.current);
-    vfxId.current++;
-    setVfx({ id: vfxId.current, kind, title, subtitle, accent });
-    vfxTimer.current = window.setTimeout(() => setVfx(null), 950);
-  }, []);
+  const [time, setTime] = useState(LLK_CONFIGS.medium.seconds);
+  const [wrong, setWrong] = useState<LlkPos | null>(null);
+  const [feedback, setFeedback] = useState('同种鸟配对，最多拐两次');
+  const [result, setResult] = useState<{ won: boolean; coins: number } | null>(null);
+  const background = useBackground();
+  const ended = useRef(false);
+  const last = useRef(0);
+  const rows = grid.length,
+    cols = grid[0].length;
+  const remaining = countRemainingTiles(grid);
+  const tick = timed && !result && !background && !paused && !browse;
+  const scale = LLK_CONFIGS[diff];
 
   useEffect(() => {
-    return powerManager.subscribe(setIsBg);
-  }, []);
+    if (!tick) return;
+    const id = window.setInterval(() => setTime((v) => Math.max(0, v - 1)), 1000);
+    return () => window.clearInterval(id);
+  }, [tick, diff]);
+  useEffect(() => {
+    if (settings.cheats.xrayVision) setHint(findAnyLlkPair(grid));
+    else setHint(null);
+  }, [settings.cheats.xrayVision, grid]);
+  useEffect(() => {
+    if (!step) return;
+    const id = window.setTimeout(() => setStep(null), 480);
+    return () => clearTimeout(id);
+  }, [step]);
+  useEffect(() => {
+    if (!combo) return;
+    const id = window.setTimeout(() => {
+      setCombo(0);
+      last.current = 0;
+    }, 3200);
+    return () => clearTimeout(id);
+  }, [combo, score]);
+  useEffect(() => {
+    if (!wrong) return;
+    const id = window.setTimeout(() => setWrong(null), 250);
+    return () => clearTimeout(id);
+  }, [wrong]);
 
   useEffect(() => {
-    return () => {
-      if (pathTimer.current !== null) window.clearTimeout(pathTimer.current);
-      if (vfxTimer.current !== null) window.clearTimeout(vfxTimer.current);
-    };
-  }, []);
+    const won = remaining === 0;
+    if (ended.current || (!won && (!timed || time > 0))) return;
+    ended.current = true;
+    const bonus = diff === 'hard' ? 2.5 : diff === 'medium' ? 1.5 : 1;
+    const coins = won
+      ? Math.round((150 + (timed ? time * 2 : 0) + score * 0.15) * bonus) * settings.cheats.multiplierBoost
+      : 0;
+    setResult({ won, coins });
+    onGameReward(won, score, coins);
+    if (won) {
+      soundEngine.playWin();
+      triggerHapticPattern('hu_win', settings.hapticsEnabled, settings.powerMode);
+    } else soundEngine.playLose();
+  }, [remaining, time, timed, diff, settings, onGameReward, score]);
 
-  // Countdown timer (only when timed & foreground)
-  useEffect(() => {
-    if (!timedMode || isBg || phase !== 'playing') return;
-    const t = window.setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          setPhase('timeout');
-          soundEngine.playLose();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(t);
-  }, [timedMode, isBg, phase]);
-
-  // X-Ray auto-highlight a valid pair
-  useEffect(() => {
-    if (settings.cheats.xrayVision && phase === 'playing') {
-      setHintPair(findAnyLlkPair(grid));
-    } else if (!settings.cheats.xrayVision) {
-      setHintPair(null);
+  function put(next: LlkGrid, order?: LlkGrid) {
+    if (countRemainingTiles(next) && !findAnyLlkPair(next)) {
+      next = shuffleLlkGrid(next);
+      order = undefined;
+      setFeedback('没有能配对的鸟，已重排');
     }
-  }, [settings.cheats.xrayVision, grid, phase]);
-
-  const finishIfCleared = useCallback(
-    (nextGrid: LlkGrid, nextScore: number) => {
-      if (countRemainingTiles(nextGrid) === 0) {
-        setPhase('won');
-        const diffMult = diff === 'hard' ? 2.5 : diff === 'medium' ? 1.5 : 1;
-        const coins = Math.round((150 + timeLeft * 2 + nextScore * 0.15) * diffMult) * settings.cheats.multiplierBoost;
-        soundEngine.playHuFanfare();
-        triggerHapticPattern('hu_win', settings.hapticsEnabled, settings.powerMode);
-        emitVfx('mj_hu', '全部消除!', `+${coins} 积分`, '#34d399');
-        onGameReward(true, nextScore, coins);
-      }
-    },
-    [diff, timeLeft, settings.cheats.multiplierBoost, settings.hapticsEnabled, settings.powerMode, emitVfx, onGameReward],
-  );
-
-  useEffect(() => {
-    if (cheatSignalRef) {
-      cheatSignalRef.current = () => {
-        setGrid((prev) => {
-          const res = cheatClearLlkPairs(prev, 3, gravity);
-          if (res.cleared > 0) {
-            soundEngine.playLinkZap();
-            triggerHapticPattern('link_zap', settings.hapticsEnabled, settings.powerMode);
-            setScore((s) => {
-              const ns = s + res.cleared * 80;
-              finishIfCleared(res.grid, ns);
-              return ns;
-            });
-          }
-          return res.grid;
-        });
-      };
-      return () => {
-        cheatSignalRef.current = null;
-      };
-    }
-  }, [cheatSignalRef, gravity, settings.hapticsEnabled, settings.powerMode, finishIfCleared]);
-
-  const startNew = (nextDiff: LlkDifficulty = diff, nextGrav: LlkGravity = gravity) => {
-    soundEngine.playCardSnap(3);
-    setDiff(nextDiff);
-    setGravity(nextGrav);
-    setGrid(createLlkGrid(nextDiff));
     setSelected(null);
-    setActivePath(null);
-    setHintPair(null);
+    setBoard({ grid: next, ids: order ?? stamp(next) });
+  }
+
+  useEffect(() => {
+    if (!cheatSignalRef) return;
+    cheatSignalRef.current = () => {
+      if (ended.current) return;
+      const res = cheatClearLlkPairs(grid, 3, mode);
+      setScore((s) => s + res.cleared * 80);
+      setFeedback('清除 ' + res.cleared + ' 对');
+      setStep(null);
+      soundEngine.playCombo();
+      put(res.grid);
+    };
+    return () => {
+      cheatSignalRef.current = null;
+    };
+  }, [cheatSignalRef, grid, mode]);
+
+  function reset(d: LlkDifficulty = diff, collection = page) {
+    ended.current = false;
+    last.current = 0;
+    setPage(collection);
+    setBrowse(false);
+    setDiff(d);
+    setBoard(create(d, collection));
+    setResult(null);
     setScore(0);
     setCombo(0);
-    setTimeLeft(LLK_CONFIGS[nextDiff].seconds);
-    setPhase('playing');
-  };
-
-  const handleTileClick = (r: number, c: number) => {
-    if (phase !== 'playing' || grid[r][c] === 0) return;
-    if (!selected) {
-      soundEngine.playSelectTick();
-      setSelected({ r, c });
-      return;
-    }
-    if (selected.r === r && selected.c === c) {
-      setSelected(null);
-      return;
-    }
-    const path = findLinkPath(grid, selected, { r, c });
-    if (!path) {
-      soundEngine.playSelectTick();
-      setSelected({ r, c });
-      return;
-    }
-
-    // Valid match!
-    const now = Date.now();
-    const nextCombo = now - lastMatchAt.current < 3200 ? combo + 1 : 1;
-    lastMatchAt.current = now;
-    setCombo(nextCombo);
-    const pts = 50 + (nextCombo - 1) * 20;
-    const nextScore = score + pts;
-    setScore(nextScore);
-
-    soundEngine.playLinkZap();
-    triggerHapticPattern('link_zap', settings.hapticsEnabled, settings.powerMode);
-
-    setActivePath(path);
-    if (pathTimer.current !== null) window.clearTimeout(pathTimer.current);
-    pathTimer.current = window.setTimeout(() => setActivePath(null), 260);
-
-    let nextGrid = removeLlkPair(grid, selected, { r, c }, gravity);
-    if (countRemainingTiles(nextGrid) > 0 && !findAnyLlkPair(nextGrid)) {
-      nextGrid = shuffleLlkGrid(nextGrid);
-    }
-    setGrid(nextGrid);
     setSelected(null);
-    setHintPair(null);
-    if (timedMode) setTimeLeft((t) => Math.min(LLK_CONFIGS[diff].seconds, t + 2));
-    finishIfCleared(nextGrid, nextScore);
-  };
+    setStep(null);
+    setWrong(null);
+    setTime(LLK_CONFIGS[d].seconds);
+    setFeedback('同种鸟配对，最多拐两次');
+    soundEngine.playCardSnap(4);
+  }
 
-  const rows = grid.length;
-  const cols = grid[0].length;
-  const rem = countRemainingTiles(grid);
-  const cheatActive = isAnyCheatActive(settings.cheats);
-
-  // Convert padded polyline waypoints to SVG percentage coordinates
-  const toSvgPt = (p: LlkPos) => {
-    const x = ((p.c + 1.5) / (cols + 2)) * 1000;
-    const y = ((p.r + 1.5) / (rows + 2)) * 600;
-    return `${x},${y}`;
-  };
-
+  function choose(p: LlkPos) {
+    if (ended.current || paused || background) return;
+    const kind = grid[p.r][p.c];
+    if (!kind) return;
+    setWrong(null);
+    // Keep the matching bird highlighted until the second tap.
+    if (!settings.cheats.xrayVision && hint && !same(hint.a, p) && !same(hint.b, p)) setHint(null);
+    if (!selected || same(selected, p) || grid[selected.r][selected.c] !== kind) {
+      setSelected(same(selected, p) ? null : p);
+      setFeedback(same(selected, p) ? '同种鸟配对，最多拐两次' : speciesNames[kind - 1]);
+      soundEngine.playSelectTick();
+      triggerHapticPattern('tap', settings.hapticsEnabled, settings.powerMode);
+      return;
+    }
+    const path = findLinkPath(grid, selected, p);
+    if (!path) {
+      setWrong(p);
+      setFeedback('这条路线被挡住了');
+      soundEngine.playPass();
+      setSelected(p);
+      return;
+    }
+    const now = performance.now(),
+      chain = last.current > 0 && now - last.current < 3200 ? combo + 1 : 1;
+    const points = 50 + (chain - 1) * 20;
+    last.current = now;
+    setCombo(chain);
+    setStep({ id: ++nextId, path, points, a: selected, b: p, kind });
+    observe('lianliankan', kind - 1);
+    setScore(score + points);
+    setFeedback(chain >= 2 ? chain + ' 连击 · +' + points : '放飞' + speciesNames[kind - 1]);
+    if (timed) setTime((v) => Math.min(scale.seconds, v + 2));
+    soundEngine.playLinkZap();
+    if (chain > 1) soundEngine.playMatchPop(chain);
+    if (chain === 1 || chain % 4 === 0) soundEngine.playArcadeEffect('bird', kind % 3);
+    triggerHapticPattern(
+      chain > 2 ? 'match_burst' : 'link_zap',
+      settings.hapticsEnabled,
+      settings.powerMode,
+    );
+    put(removeLlkPair(grid, selected, p, mode), removeLlkPair(ids, selected, p, mode));
+  }
+  function locate(p: LlkPos) {
+    return {
+      left: ((p.c + 0.32) / (cols + 0.64)) * 100 + '%',
+      top: ((p.r + 0.32) / (rows + 0.64)) * 100 + '%',
+    };
+  }
+  const point = (n: number, max: number) => Math.min(max + 0.49, Math.max(0.15, n + 0.82));
   return (
-    <div className="arc-layout safe-area llk-bg">
-      <VfxOverlay event={vfx} />
-      <header className="hud-bar">
-        <div className="hud-left">
-          <button type="button" className="btn-chip" onClick={onExitToLobby}>← 大厅</button>
-          <span className="hud-pill">余牌 <strong>{rem}</strong></span>
-          <span className="hud-pill">得分 <strong>{score}</strong>{combo >= 2 ? ` · ${combo}连!` : ''}</span>
-          <span className="hud-pill">
-            {timedMode ? <>倒计时 <strong style={{ color: timeLeft <= 20 ? '#fca5a5' : '#fde047' }}>{timeLeft}s</strong></> : '休闲不限时'}
-          </span>
-          <span className="hud-pill">积分 <strong>{balance}</strong></span>
-        </div>
-        <div className="hud-right">
-          {(['easy', 'medium', 'hard'] as LlkDifficulty[]).map((d) => (
-            <button key={d} type="button" className={`btn-chip ${diff === d ? 'active' : ''}`} onClick={() => startNew(d, gravity)}>
-              {d === 'easy' ? '6×10' : d === 'medium' ? '8×12' : '8×14'}
-            </button>
-          ))}
-          <button type="button" className={`btn-chip ${timedMode ? 'active' : ''}`} onClick={() => setTimedMode((t) => !t)}>
-            {timedMode ? '计时' : '放松'}
-          </button>
-          <button type="button" className="btn-chip" onClick={() => setHintPair(findAnyLlkPair(grid))}>提示</button>
-          <button type="button" className="btn-chip" onClick={() => setGrid((g) => shuffleLlkGrid(g))}>重排</button>
-          <button type="button" className={`btn-chip ${cheatActive ? 'cheat-on' : ''}`} onClick={onOpenTrainer}>⚡</button>
-          <button type="button" className="btn-chip" onClick={onOpenSettings}>设置</button>
-        </div>
-      </header>
-
-      <main className="llk-stage">
-        <div className="llk-board-frame" style={{ gridTemplateColumns: `repeat(${cols + 2}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows + 2}, minmax(0, 1fr))` }}>
-          {/* Active SVG lightning connection overlay */}
-          {activePath && (
-            <svg className="llk-link-svg" viewBox="0 0 1000 600" preserveAspectRatio="none">
-              <polyline
-                points={activePath.map(toSvgPt).join(' ')}
-                fill="none"
-                stroke="#fde047"
-                strokeWidth="12"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <polyline
-                points={activePath.map(toSvgPt).join(' ')}
-                fill="none"
-                stroke="#ffffff"
-                strokeWidth="4.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          )}
-
-          {grid.map((row, r) =>
-            row.map((val, c) => {
-              const isSel = selected?.r === r && selected?.c === c;
-              const isHint =
-                (hintPair?.a.r === r && hintPair?.a.c === c) ||
-                (hintPair?.b.r === r && hintPair?.b.c === c);
-              return (
-                <button
-                  key={`${r}-${c}`}
-                  type="button"
-                  style={{ gridRow: r + 2, gridColumn: c + 2 }}
-                  className={`llk-cell ${val === 0 ? 'empty' : ''} ${isSel ? 'selected' : ''} ${isHint ? 'hint' : ''}`}
-                  onClick={() => handleTileClick(r, c)}
-                  disabled={val === 0}
-                >
-                  {val > 0 && <LlkTileFace kind={val} />}
-                </button>
-              );
-            }),
-          )}
-        </div>
-      </main>
-
-      <footer className="arc-footer">
-        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-          <span>重力：</span>
-          {(['static', 'down', 'left'] as LlkGravity[]).map((g) => (
-            <button key={g} type="button" className={`btn-chip ${gravity === g ? 'active' : ''}`} style={{ padding: '1px 7px', fontSize: 10 }} onClick={() => startNew(diff, g)}>
-              {g === 'static' ? '静止' : g === 'down' ? '下落' : '左靠'}
-            </button>
-          ))}
-        </div>
-        <span>≤2个拐角即可相连消除 · 连击加分+延时</span>
-      </footer>
-
-      {phase !== 'playing' && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true">
-          <div className="modal-card" style={{ width: 'min(340px, 90vw)', textAlign: 'center' }}>
-            <div className="modal-header">
-              <h2 className="modal-title">{phase === 'won' ? '🎉 恭喜通关连连看!' : '时间到了'}</h2>
-            </div>
-            <div className="modal-body">
-              <p style={{ fontSize: 16, color: 'var(--gold-bright)', fontWeight: 800 }}>
-                得分：{score} · 剩余 {rem} 张
-              </p>
-            </div>
-            <div className="modal-footer" style={{ justifyContent: 'center' }}>
-              <button type="button" className="btn btn-ghost" onClick={onExitToLobby}>返回大厅</button>
-              <button type="button" className="btn btn-gold" onClick={() => startNew(diff, gravity)}>再来一局</button>
-            </div>
+    <div
+      className="orchard safe-area"
+      style={
+        {
+          '--cols': cols,
+          '--rows': rows,
+          '--ratio': ((cols + 0.64) / (rows + 0.64)) * 1.04,
+        } as CSSProperties
+      }
+    >
+      <aside>
+        <Back onClick={props.onExitToLobby} />
+        <section className="orchard-score">
+          <Coins value={props.balance} />
+          <strong>{score}</strong>
+          <b>剩 {remaining / 2} 对</b>
+          <div key={score} className="orchard-combo" data-active={combo > 0}>
+            <span role="status">{feedback}</span>
+            {combo > 0 && <i />}
           </div>
+        </section>
+        <button className="orchard-page" onClick={() => setBrowse(true)} aria-label="切换鸟群">
+          {collections[page].name} ›
+        </button>
+        <section className="orchard-opts">
+          {(Object.keys(LLK_CONFIGS) as LlkDifficulty[]).map((d) => (
+            <button key={d} aria-pressed={d === diff} onClick={() => reset(d)}>
+              {LLK_CONFIGS[d].label}
+            </button>
+          ))}
+        </section>
+      </aside>
+      <main className="fruit-board">
+        {grid.flatMap((row, r) =>
+          row.map((kind, c) => {
+            if (!kind) return null;
+            const pos = { r, c },
+              on = same(selected, pos),
+              marked = same(hint?.a, pos) || same(hint?.b, pos);
+            return (
+              <button
+                key={ids[r][c]}
+                type="button"
+                aria-pressed={on}
+                data-kind={kind}
+                data-cell={r + '-' + c}
+                data-hint={marked || undefined}
+                className={'fruit-tile' + (same(wrong, pos) ? ' wrong' : '')}
+                style={locate(pos)}
+                onClick={() => choose(pos)}
+              >
+                <LlkTileFace kind={kind} />
+              </button>
+            );
+          }),
+        )}
+        {step && (
+          <div key={step.id} className="fruit-step" aria-hidden>
+            <svg viewBox={'0 0 ' + (cols + 0.64) + ' ' + (rows + 0.64)} preserveAspectRatio="none">
+              {['#0cb9cd', '#ffec79', '#ffffff'].map((color, i) => (
+                <polyline
+                  key={color}
+                  fill="none"
+                  stroke={color}
+                  strokeWidth={[0.24, 0.151, 0.082][i]}
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                  points={step.path.map((p) => point(p.c, cols) + ',' + point(p.r, rows)).join(' ')}
+                />
+              ))}
+            </svg>
+            {[step.a, step.b].map((p, i) => (
+              <div
+                key={i}
+                className="fruit-burst"
+                style={{ ...locate(p), '--fly': i ? '78%' : '-78%' } as CSSProperties}
+              >
+                <LlkTileFace kind={step.kind} />
+                <i />
+              </div>
+            ))}
+            <span style={locate({ ...step.b, r: Math.max(1, step.b.r) })}>+{step.points}</span>
+          </div>
+        )}
+      </main>
+      <aside>
+        <GameTools {...props} />
+        <button
+          className={'orchard-clock' + (timed && time < 20 ? ' urgent' : '')}
+          type="button"
+          onClick={() => {
+            setTimed(!timed);
+            soundEngine.playSelectTick();
+          }}
+        >
+          {timed ? <Hourglass /> : <TimerOff />}
+          {timed ? Math.floor(time / 60) + ':' + String(time % 60).padStart(2, '0') : '不限时'}
+          {timed && <i style={{ width: (100 * time) / scale.seconds + '%' }} />}
+        </button>
+        <section className="orchard-opts">
+          {(Object.keys(modes) as LlkGravity[]).map((m) => (
+            <button
+              key={m}
+              aria-pressed={mode === m}
+              onClick={() => {
+                setMode(m);
+                soundEngine.playSelectTick();
+                setFeedback('消除后' + modes[m]);
+              }}
+            >
+              {modes[m]}
+            </button>
+          ))}
+        </section>
+        <section className="orchard-tools">
+          <button
+            className="btn btn-gold"
+            onClick={() => {
+              setSelected(null);
+              setHint(findAnyLlkPair(grid));
+              soundEngine.playSelectTick();
+              setFeedback('点选两张发光的牌');
+            }}
+          >
+            <Lightbulb />
+            提示
+          </button>
+          <button
+            className="btn"
+            onClick={() => {
+              setStep(null);
+              put(shuffleLlkGrid(grid));
+              soundEngine.playCardSnap(3);
+            }}
+          >
+            <Shuffle />
+            重排
+          </button>
+          <button className="btn" onClick={() => reset()}>
+            <RotateCcw />
+            重玩
+          </button>
+        </section>
+      </aside>
+      {browse && (
+        <div role="dialog" aria-label="选择鸟群" aria-modal className="modal-backdrop">
+          <section className="modal-card">
+            <div className="modal-header">
+              <h2 className="modal-title">选择鸟群</h2>
+              <button data-dismiss className="btn-chip" onClick={() => setBrowse(false)}>
+                取消
+              </button>
+            </div>
+            <div className="modal-body orchard-pages">
+              换一组鸟会重新开局。大师档每组都有 24 种鸟。
+              {collections.map((collection, i) => (
+                <button
+                  key={i}
+                  className="btn"
+                  aria-pressed={page === i}
+                  onClick={() => {
+                    if (i === page) {
+                      setBrowse(false);
+                      return;
+                    }
+                    reset(diff, i);
+                  }}
+                >
+                  <b>{collection.name}</b>
+                  {collection.ids.slice(0, 4).map((id) => (
+                    <LlkTileFace key={id} kind={id + 1} />
+                  ))}
+                  {page === i ? '当前' : '开局'}
+                </button>
+              ))}
+            </div>
+          </section>
         </div>
+      )}
+      {result && (
+        <MiniResult
+          {...result}
+          score={score}
+          title={result.won ? '所有小鸟已放飞' : '时间到了'}
+          summary={
+            '放飞 ' +
+            (rows * cols - remaining) / 2 +
+            ' 对 · ' +
+            (result.won ? (timed ? '剩 ' + time + ' 秒' : '不限时') : '剩 ' + remaining / 2 + ' 对')
+          }
+          onExit={props.onExitToLobby}
+          onReplay={() => reset()}
+        />
       )}
     </div>
   );

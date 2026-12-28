@@ -48,6 +48,7 @@ function buildRecentHashes(state: XqState): string[] {
 export function useXiangqiGame(
   settings: AppSettings,
   onMatchFinished: (state: XqState) => void,
+  paused = false,
 ): UseXiangqiGameReturn {
   const [state, dispatch] = useReducer(
     xiangqiReducer,
@@ -118,8 +119,9 @@ export function useXiangqiGame(
   }, [settings.cheats.multiplierBoost]);
 
   useEffect(() => {
-    if (state.lastBanner && state.lastBanner !== lastBannerRef.current) {
-      lastBannerRef.current = state.lastBanner;
+    const stamp=state.history.length+':'+state.lastBanner;
+    if (state.lastBanner && stamp !== lastBannerRef.current) {
+      lastBannerRef.current = stamp;
       setBanner(state.lastBanner);
       if (state.lastBanner.includes('绝杀')) {
         soundEngine.playHuFanfare();
@@ -131,12 +133,13 @@ export function useXiangqiGame(
         emitVfx('capture', '将军!', undefined, '#ef4444', 900);
       } else if (state.lastBanner.startsWith('吃 ')) {
         triggerHapticPattern('capture', settings.hapticsEnabled, settings.powerMode);
-        emitVfx('card_slap', state.lastBanner, undefined, '#f59e0b', 550);
+        soundEngine.playTileClack();
       }
       if (bannerTimerRef.current !== null) window.clearTimeout(bannerTimerRef.current);
       bannerTimerRef.current = window.setTimeout(() => setBanner(null), 1500);
     } else if (!state.lastBanner) {
       lastBannerRef.current = null;
+      setBanner(null);
     }
   }, [state.lastBanner, state.history.length, settings.hapticsEnabled, settings.powerMode, emitVfx]);
 
@@ -158,9 +161,10 @@ export function useXiangqiGame(
     }
   }, [state, onMatchFinished]);
 
-  // Black AI turn (uses Web Worker for Lv.4–6 so UI stays 100% buttery smooth!)
+  // Search off the UI thread at the higher levels. A WebView can accept the
+  // constructor and fail later while loading the worker module.
   useEffect(() => {
-    if (isBackgrounded || state.phase !== 'playing' || state.turn !== 'black') {
+    if (isBackgrounded || paused || state.phase !== 'playing' || state.turn !== 'black') {
       setAiThinking(false);
       return;
     }
@@ -168,12 +172,13 @@ export function useXiangqiGame(
     const level: XiangqiLevel = settings.xiangqiLevel ?? 3;
     const delayMs =
       settings.powerMode === 'standard'
-        ? 260
+        ? 475
         : settings.powerMode === 'eco'
           ? 180
           : 150;
 
     let cancelled = false;
+    let cancelSearch: (() => void) | null = null;
     const timer = window.setTimeout(() => {
       if (cancelled) return;
       const historyKeys = buildHistoryKeys(state);
@@ -213,12 +218,35 @@ export function useXiangqiGame(
           const myReqId = ++reqIdRef.current;
           setAiThinking(true);
           const worker = workerRef.current;
-          const handleMsg = (e: MessageEvent<{ reqId: number; result: XiangqiAiDecision }>) => {
-            if (e.data.reqId !== myReqId) return;
+          let settled = false;
+          const detach = (stop: boolean) => {
+            settled = true;
+            window.clearTimeout(watchdog);
             worker.removeEventListener('message', handleMsg);
+            worker.removeEventListener('error', fallback);
+            worker.removeEventListener('messageerror', fallback);
+            if (stop && workerRef.current === worker) {
+              worker.terminate();
+              workerRef.current = null;
+            }
+            cancelSearch = null;
+          };
+          const fallback = (event?: Event) => {
+            event?.preventDefault();
+            if (settled || cancelled) return;
+            detach(true);
+            applyResult(chooseXiangqiAiMoveWithInfo(state, 'black', { ...opts, timeBudgetMs: 150 }));
+          };
+          const handleMsg = (e: MessageEvent<{ reqId: number; result: XiangqiAiDecision }>) => {
+            if (settled || cancelled || e.data.reqId !== myReqId) return;
+            detach(false);
             applyResult(e.data.result);
           };
+          const watchdog = window.setTimeout(fallback, 4500);
+          cancelSearch = () => detach(true);
           worker.addEventListener('message', handleMsg);
+          worker.addEventListener('error', fallback);
+          worker.addEventListener('messageerror', fallback);
           worker.postMessage({
             reqId: myReqId,
             board: state.board,
@@ -228,7 +256,7 @@ export function useXiangqiGame(
           });
           return;
         } catch {
-          // Fallback to sync search if worker fails in sandboxed webview
+          cancelSearch?.();
         }
       }
 
@@ -238,12 +266,14 @@ export function useXiangqiGame(
 
     return () => {
       cancelled = true;
+      cancelSearch?.();
       window.clearTimeout(timer);
       setAiThinking(false);
     };
   }, [
     state,
     isBackgrounded,
+    paused,
     settings.powerMode,
     settings.xiangqiLevel,
     settings.cheats.xqFreezeAi,
@@ -297,6 +327,12 @@ export function useXiangqiGame(
     (pos: XqPos) => {
       if (state.phase !== 'playing' || state.turn !== 'red') return;
       const piece = state.board[pos.r][pos.c];
+      setManualHint(null);
+      if (selectedPos?.r===pos.r && selectedPos.c===pos.c) {
+        setSelectedPos(null);
+        soundEngine.playSelectTick();
+        return;
+      }
 
       if (selectedPos) {
         const isTarget = legalTargets.some((t) => t.r === pos.r && t.c === pos.c);
@@ -311,8 +347,11 @@ export function useXiangqiGame(
       if (piece && piece.side === 'red') {
         soundEngine.playSelectTick();
         setSelectedPos(pos);
-      } else {
-        setSelectedPos(null);
+        triggerHapticPattern('tap',settings.hapticsEnabled,settings.powerMode);
+      } else if (selectedPos) {
+        soundEngine.playPass();setBanner('此步不可走');
+        if (bannerTimerRef.current!==null) window.clearTimeout(bannerTimerRef.current);
+        bannerTimerRef.current=window.setTimeout(()=>setBanner(null),800);
       }
     },
     [state.phase, state.turn, state.board, selectedPos, legalTargets, settings.hapticsEnabled, settings.powerMode],

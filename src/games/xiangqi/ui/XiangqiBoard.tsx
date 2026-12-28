@@ -10,6 +10,7 @@ export interface XiangqiBoardProps {
   hintMove: XqMove | null;
   inCheckSide: XqSide | null;
   onClickSquare: (pos: XqPos) => void;
+  animateMove?: boolean;
   disabled?: boolean;
 }
 
@@ -62,6 +63,7 @@ export const XiangqiBoard = React.memo(function XiangqiBoard({
   inCheckSide,
   onClickSquare,
   disabled = false,
+  animateMove = true,
 }: XiangqiBoardProps) {
   const targetSet = new Set(legalTargets.map((t) => `${t.r}-${t.c}`));
 
@@ -190,7 +192,7 @@ export const XiangqiBoard = React.memo(function XiangqiBoard({
               cy={cy(lastMove.to.r)}
               r="26"
               fill="none"
-              stroke="#f59e0b"
+              stroke="#166496"
               strokeWidth="3.2"
             />
           </>
@@ -203,7 +205,7 @@ export const XiangqiBoard = React.memo(function XiangqiBoard({
             const piece = board[r][c];
             return (
               <g
-                key={`cell-${r}-${c}`}
+                key={`cell-${r}-${c}`} data-square={r+"-"+c} data-target={isTarget || undefined}
                 onClick={disabled ? undefined : () => onClickSquare({ r, c })}
                 style={{ cursor: disabled ? 'default' : 'pointer' }}
               >
@@ -215,7 +217,7 @@ export const XiangqiBoard = React.memo(function XiangqiBoard({
                   fill="transparent"
                 />
                 {isTarget && !piece && (
-                  <circle cx={cx(c)} cy={cy(r)} r="9" fill="#0ea5e9" opacity="0.82" />
+                  <circle cx={cx(c)} cy={cy(r)} r="10" className="xq-target" fill="#098474" stroke="#fff8c7" strokeWidth="2.5" />
                 )}
               </g>
             );
@@ -230,6 +232,7 @@ export const XiangqiBoard = React.memo(function XiangqiBoard({
             const isSel = selectedPos && selectedPos.r === r && selectedPos.c === c;
             const isCapTarget = targetSet.has(`${r}-${c}`);
             const isCheckedKing = p.type === 'king' && inCheckSide === p.side;
+            const arrival=animateMove&&lastMove?.piece.id===p.id?lastMove:null;
             const isRed = p.side === 'red';
             return (
               <g
@@ -237,21 +240,26 @@ export const XiangqiBoard = React.memo(function XiangqiBoard({
                 transform={`translate(${cx(c)}, ${cy(r)})`}
                 onClick={disabled ? undefined : () => onClickSquare({ r, c })}
                 style={{ cursor: disabled ? 'default' : 'pointer' }}
-                className={isSel ? 'xq-piece-sel' : undefined}
+                data-piece={r+'-'+c} data-piece-name={pieceLabel(p)} data-side={p.side} data-selected={isSel||undefined}
               >
+                <g className={arrival?'xq-moving':''} style={arrival?{
+                  '--move-x': (arrival.from.c-c)*STEP+'px', '--move-y':(arrival.from.r-r)*STEP+'px',
+                } as React.CSSProperties:undefined}>
+                {isSel&&<circle r="27" className="xq-target" stroke="#0d8675" strokeWidth="4" fill="#ffefb2"/>}
                 {isCheckedKing && (
                   <circle r="27" fill="#ef4444" opacity="0.55" />
                 )}
                 {isCapTarget && (
-                  <circle r="27" fill="none" stroke="#ef4444" strokeWidth="3.5" />
+                  <circle r="27" fill="none" stroke="#dd2e24" strokeDasharray="13 4" className="xq-capture-target" strokeWidth="5" />
                 )}
                 {/* Subtle shadow */}
-                <circle cy="3" r="22.5" fill="rgba(0,0,0,0.34)" />
+                <circle cy="4.5" r="23" fill="#35150364" />
+                <circle cy="2.5" r="22.8" fill="#ae642c" stroke="#72330d" strokeWidth="1.4"/>
                 {/* Carved wooden disc */}
                 <circle
                   r="22.5"
                   fill={isRed ? 'url(#xqPieceRed)' : 'url(#xqPieceBlack)'}
-                  stroke={isSel ? '#0ea5e9' : isRed ? '#b91c1c' : '#1e293b'}
+                  stroke={isSel ? '#087d71' : isRed ? '#b91c1c' : '#1e293b'}
                   strokeWidth={isSel ? '3.4' : '2.2'}
                 />
                 <circle
@@ -263,13 +271,18 @@ export const XiangqiBoard = React.memo(function XiangqiBoard({
                 <text
                   y="9"
                   textAnchor="middle"
-                  fontSize="24"
+                  fontSize="25.5"
                   fontWeight="900"
                   fontFamily="'STKaiti', 'KaiTi', 'SimSun', serif"
                   fill={isRed ? '#b91c1c' : '#111827'}
                 >
                   {pieceLabel(p)}
                 </text>
+                </g>
+                {arrival?.captured&&<g className="xq-crack" pointerEvents="none">
+                  <circle r="28" fill="none" stroke="#ffffbf" strokeWidth="5"/>
+                  {Array.from({length:10},(_,k)=><path key={k} transform={'rotate('+k*36+')'} d="M0 -22 l-3 -13 4 -12 2 15 Z" fill={k%2?'#ffd336':'#ff5a13'}/>)}
+                </g>}
               </g>
             );
           }),
@@ -282,9 +295,9 @@ export const XiangqiBoard = React.memo(function XiangqiBoard({
             y1={cy(hintMove.from.r)}
             x2={cx(hintMove.to.c)}
             y2={cy(hintMove.to.r)}
-            stroke="#0ea5e9"
+            className="xq-hint" stroke="#0ea5e9"
             strokeWidth="4.5"
-            strokeDasharray="7 5"
+            strokeDasharray="10 5"
             markerEnd="url(#xqHintArrow)"
             pointerEvents="none"
             opacity="0.92"

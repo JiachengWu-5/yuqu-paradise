@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { MAX_OUTER_PROGRESS, planeTrackIndex, type LudoColor, type LudoState } from '../engine/ludoEngine';
 
 /**
@@ -61,10 +62,10 @@ export function hangarCoord(owner: LudoColor, planeId: number): { r: number; c: 
 }
 
 const BASE_LABELS: Record<LudoColor, string> = {
-  0: '红方基地',
-  1: '黄方基地',
-  2: '蓝方基地',
-  3: '绿方基地',
+  0: '夜鹭浅滩',
+  1: '红耳鹎林',
+  2: '八哥草甸',
+  3: '翠鸟溪畔',
 };
 
 const RICH_PALETTE: Record<LudoColor, { main: string; deep: string; soft: string; stroke: string }> = {
@@ -76,21 +77,13 @@ const RICH_PALETTE: Record<LudoColor, { main: string; deep: string; soft: string
 
 const START_INDICES = new Set([0, 13, 26, 39]);
 
-export function LudoBoard({
-  state,
-  onClickPlane,
-}: {
-  state: LudoState;
-  onClickPlane: (planeId: number) => void;
-}) {
-  const cell = 34;
-  const pad = 16;
-  const size = 15 * cell + pad * 2;
-  const cx = (c: number) => pad + (c + 0.5) * cell;
-  const cy = (r: number) => pad + (r + 0.5) * cell;
+const cell = 34;
+const pad = 16;
+const size = 15 * cell + pad * 2;
+const cx = (c: number) => pad + (c + 0.5) * cell;
+const cy = (r: number) => pad + (r + 0.5) * cell;
 
-  const isPlayerChoosing = state.phase === 'choose_plane' && state.currentSeat === 0;
-
+const Runways=memo(function Runways(){
   // Center pinwheel corners around (7, 7) covering 3x3 feel (5.5..9.5)
   const midX = cx(7);
   const midY = cy(7);
@@ -103,31 +96,17 @@ export function LudoBoard({
     if (fi !== null) sfStartSet.add(`${o}-${fi}`);
   });
 
-  // Group planes per occupied non-hangar tile so stacked tokens fan neatly
-  const stackMap = new Map<string, Array<{ owner: LudoColor; id: number }>>();
-  for (const p of state.planes.flat()) {
-    if (p.progress === -1) continue;
-    const key =
-      p.progress <= MAX_OUTER_PROGRESS
-        ? `t-${planeTrackIndex(p.owner, p.progress)}`
-        : `h-${p.owner}-${p.progress}`;
-    const list = stackMap.get(key) ?? [];
-    list.push({ owner: p.owner, id: p.id });
-    stackMap.set(key, list);
-  }
-
-  return (
-    <svg viewBox={`0 0 ${size} ${size}`} className="ludo-svg" aria-label="飞行棋棋盘">
+  return <>
       <defs>
-        <linearGradient id="ludoFrameWood" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#6b4423" />
-          <stop offset="50%" stopColor="#4a2c12" />
-          <stop offset="100%" stopColor="#3b220e" />
+        <linearGradient id="ludoFrame" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#418bcc" />
+          <stop offset="50%" stopColor="#2a5291" />
+          <stop offset="100%" stopColor="#152e60" />
         </linearGradient>
         <linearGradient id="ludoDeckGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#fffaf0" />
-          <stop offset="55%" stopColor="#f9eed6" />
-          <stop offset="100%" stopColor="#f1dfba" />
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="55%" stopColor="#f0f9ff" />
+          <stop offset="100%" stopColor="#daeaff" />
         </linearGradient>
         <radialGradient id="tkRed" cx="35%" cy="30%" r="70%">
           <stop offset="0%" stopColor="#fca5a5" />
@@ -154,10 +133,10 @@ export function LudoBoard({
         </filter>
       </defs>
 
-      {/* Outer Carved Wood & Gold Bevel Frame */}
-      <rect x="1" y="1" width={size - 2} height={size - 2} rx="22" fill="url(#ludoFrameWood)" stroke="#e8c468" strokeWidth="3" />
-      {/* Aviation Parchment Deck */}
-      <rect x="10" y="10" width={size - 20} height={size - 20} rx="16" fill="url(#ludoDeckGrad)" stroke="#b48a3e" strokeWidth="1.8" />
+      {/* Beveled border */}
+      <rect x="1" y="1" width={size - 2} height={size - 2} rx="22" fill="url(#ludoFrame)" stroke="#bddfff" strokeWidth="3" />
+      {/* Runway */}
+      <rect x="10" y="10" width={size - 20} height={size - 20} rx="16" fill="url(#ludoDeckGrad)" stroke="#b9e2ff" strokeWidth="1.8" />
 
       {/* Subtle decorative corner compass arcs */}
       <circle cx={midX} cy={midY} r={cell * 5.6} fill="none" stroke="#c8ad7f" strokeWidth="1.5" strokeDasharray="4 6" opacity="0.55" />
@@ -200,8 +179,8 @@ export function LudoBoard({
               opacity="0.92"
             />
             {/* Base banner pill */}
-            <rect x={bx + bw / 2 - 42} y={by + 12} width="84" height="19" rx="9" fill={pal.main} />
-            <text x={bx + bw / 2} y={by + 25} textAnchor="middle" fontSize="10.5" fontWeight="800" fill="#fff">
+            <rect x={bx + bw / 2 - 42} y={by + 12} width="84" height="23" rx="10" fill={pal.main} />
+            <text x={bx + bw / 2} y={by + 29} textAnchor="middle" fontSize="15" fontWeight="800" fill="#fff">
               {BASE_LABELS[b.o]}
             </text>
             {/* 4 Helipad parking circles */}
@@ -209,7 +188,7 @@ export function LudoBoard({
               const hp = hangarCoord(b.o, pid);
               return (
                 <g key={`pad-${b.o}-${pid}`}>
-                  <circle cx={cx(hp.c)} cy={cy(hp.r)} r="19" fill={pal.soft} stroke={pal.main} strokeWidth="2.2" />
+                  <circle cx={cx(hp.c)} cy={cy(hp.r)} r="23" fill={pal.soft} stroke={pal.main} strokeWidth="2.2" />
                   <circle cx={cx(hp.c)} cy={cy(hp.r)} r="14" fill="none" stroke={pal.stroke} strokeWidth="1.2" strokeDasharray="3 3" opacity="0.65" />
                   <text x={cx(hp.c)} y={cy(hp.r) + 4} textAnchor="middle" fontSize="11" fontWeight="800" fill={pal.deep} opacity="0.35">
                     H
@@ -273,12 +252,12 @@ export function LudoBoard({
             {/* Top specular sheen */}
             <rect x={x + 2} y={y + 2} width={s - 4} height="6" rx="3" fill="#ffffff" opacity={isStart ? '0.28' : '0.65'} />
             {isStart && (
-              <text x={cx(pt.c)} y={cy(pt.r) + 4} textAnchor="middle" fontSize="12" fontWeight="900" fill="#ffffff">
+              <text x={cx(pt.c)} y={cy(pt.r) + 6} textAnchor="middle" fontSize="17" fontWeight="900" fill="#ffffff">
                 起
               </text>
             )}
             {!isStart && isSfLaunch && (
-              <text x={cx(pt.c)} y={cy(pt.r) + 4.5} textAnchor="middle" fontSize="13" fontWeight="900" fill={pal.deep}>
+              <text x={cx(pt.c)} y={cy(pt.r) + 7} textAnchor="middle" fontSize="19" fontWeight="900" fill={pal.deep}>
                 ★
               </text>
             )}
@@ -328,10 +307,40 @@ export function LudoBoard({
         <polygon points={`${midX},${midY} ${midX + pinR - 3},${midY - pinR + 3} ${midX + pinR - 3},${midY + pinR - 3}`} fill="#10b981" stroke="#fff" strokeWidth="1.5" />
         {/* Center gold emblem */}
         <circle cx={midX} cy={midY} r="17" fill="#fef08a" stroke="#b45309" strokeWidth="2.5" />
-        <text x={midX} y={midY + 6} textAnchor="middle" fontSize="18">🏆</text>
+        <path transform={`translate(${midX} ${midY})`} d="M-9 -9H9 L6 0 Q5 4 1 5 V8 H6 V11 H-6 V8 H-1 V5 Q-5 4 -6 0Z" fill="#ac631e"/>
       </g>
 
-      {/* Glossy 3D Sculpted Airplane Tokens */}
+  </>;
+});
+
+export function LudoBoard({
+  state,
+  onClickPlane,
+  moving,
+}: {
+  state: LudoState;
+  moving?:number;
+  onClickPlane: (planeId: number) => void;
+}) {
+  const isPlayerChoosing = moving===undefined && state.phase === 'choose_plane' && state.currentSeat === 0;
+
+  // Group planes per occupied non-hangar tile so stacked tokens fan neatly
+  const stackMap = new Map<string, Array<{ owner: LudoColor; id: number }>>();
+  for (const p of state.planes.flat()) {
+    if (p.progress === -1) continue;
+    const key =
+      p.progress <= MAX_OUTER_PROGRESS
+        ? `t-${planeTrackIndex(p.owner, p.progress)}`
+        : `h-${p.owner}-${p.progress}`;
+    const list = stackMap.get(key) ?? [];
+    list.push({ owner: p.owner, id: p.id });
+    stackMap.set(key, list);
+  }
+
+  return (
+    <svg viewBox={`0 0 ${size} ${size}`} className="ludo-svg" aria-label="候鸟飞行棋棋盘">
+      <Runways/>
+      {/* The same species identify each flock in the roster and on the board. */}
       {state.planes.flat().map((p) => {
         let pos: { r: number; c: number };
         let stackIdx = 0;
@@ -358,39 +367,36 @@ export function LudoBoard({
         };
         const clickable = isPlayerChoosing && p.owner === 0 && state.movablePlaneIds.includes(p.id);
         const fan = stackTotal > 1 ? (stackIdx - (stackTotal - 1) / 2) * 7.5 : 0;
-        const tokenR = p.progress === -1 ? 14 : stackTotal > 1 ? 11.5 : 13.5;
-
+        const inHangar=p.progress<0;
+        const active=moving===p.id&&state.currentSeat===p.owner;
+        const tokenR = inHangar ? 21 : stackTotal > 1 ? 12.5 : 15.5;
+        const x=cx(pos.c)+fan;
+        const y=cy(pos.r)+(stackTotal>1?fan*.4:0);
         return (
-          <g
-            key={`${p.owner}-${p.id}`}
-            transform={`translate(${cx(pos.c) + fan}, ${cy(pos.r) + (stackTotal > 1 ? fan * 0.4 : 0)})`}
-            style={{ cursor: clickable ? 'pointer' : 'default' }}
-            onClick={clickable ? () => onClickPlane(p.id) : undefined}
-          >
-            {clickable && (
-              <circle r={tokenR + 5.5} fill="none" stroke="#fde047" strokeWidth="3.5" strokeDasharray="5 3" className="ludo-pulse" />
-            )}
-            {/* 3D shadow disc */}
-            <circle cy="2" r={tokenR} fill="rgba(15,23,42,0.42)" />
-            {/* Main glossy body */}
-            <circle r={tokenR} fill={gradIds[p.owner]} stroke={clickable ? '#fef08a' : '#ffffff'} strokeWidth={clickable ? 2.6 : 2} />
-            {/* Glossy top arc */}
-            <ellipse cy={-tokenR * 0.35} rx={tokenR * 0.62} ry={tokenR * 0.28} fill="#ffffff" opacity="0.32" />
-            {/* Crisp custom SVG jet silhouette */}
-            {p.progress >= 56 ? (
-              <text y="4.5" textAnchor="middle" fontSize="13" fill="#fef08a" fontWeight="900">★</text>
-            ) : (
-              <path
-                d="M0,-7.5 L1.8,-2 L8,1.5 L8,3.6 L1.8,2 L1.4,6 L3.6,7.5 L3.6,8.8 L0,7.8 L-3.6,8.8 L-3.6,7.5 L-1.4,6 L-1.8,2 L-8,3.6 L-8,1.5 L-1.8,-2 Z"
-                fill="#ffffff"
-                transform={`scale(${tokenR / 13.5})`}
-              />
-            )}
-            {/* Small plane index badge */}
-            <circle cx={tokenR * 0.72} cy={tokenR * 0.65} r="5.2" fill="#0f172a" stroke="#fff" strokeWidth="1" />
-            <text x={tokenR * 0.72} y={tokenR * 0.65 + 2.8} textAnchor="middle" fontSize="7" fontWeight="900" fill="#fde047">
-              {p.id + 1}
-            </text>
+          <g key={`${p.owner}-${p.id}`} className="ludo-pawn" data-clickable={clickable} data-moving={active}
+            style={{transform:`translate(${x}px,${y}px)`}}
+            role={clickable?'button':undefined} tabIndex={clickable?0:undefined}
+            aria-label={clickable?`移动 ${p.id+1} 号小鸟`:undefined}
+            onClick={clickable?()=>onClickPlane(p.id):undefined}
+            onKeyDown={clickable?e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onClickPlane(p.id)}}:undefined}>
+            {clickable&&<><circle r={inHangar?33:23} fill="#fff082" fillOpacity=".6"/>
+              <circle className="air-pulse" r={tokenR+6} fill="none" stroke="#ffad11" strokeWidth="5" strokeDasharray="9 3"/></>}
+            {active&&<circle r="22" stroke="#ffcc49" strokeWidth="3" fill="#fff088"/>}
+            <g className="air-piece">
+              <circle cy="3" r={tokenR} fill={RICH_PALETTE[p.owner].deep}/>
+              <circle r={tokenR} fill={gradIds[p.owner]} stroke="#ffffff" strokeWidth="2"/>
+              <ellipse cy={-tokenR*.42} rx={tokenR*.73} ry={tokenR*.28} fill="#fff" opacity=".27"/>
+              {p.progress>=56&&!active?
+                <path d="M0 -11 3 -4 11 -3 5 2 7 10 0 6 -7 10 -5 2 -11 -3 -3 -4Z" fill="#ffed84"/>:
+                <svg x={-tokenR*.83} y={-tokenR*.86} width={tokenR*1.66} height={tokenR*1.66} overflow="hidden"
+                  viewBox={[(p.owner%3)*288,Math.floor(p.owner/3)*288,288,288].join(' ')}>
+                  <image href="./art/birds-0.webp" width="864" height="576"/>
+                </svg>}
+              {p.progress<56&&<g transform={`translate(${tokenR*.85},${tokenR*.73})`}>
+                <circle r="8.2" fill="#132442" stroke="white" strokeWidth="1.4"/>
+                <text y="4.4" textAnchor="middle" fontSize="12.5" fill="#fff" fontWeight="900">{p.id+1}</text>
+              </g>}
+            </g>
           </g>
         );
       })}

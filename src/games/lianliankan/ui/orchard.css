@@ -1,0 +1,424 @@
+.orchard {
+  --pad: clamp(4px, 1.85dvh, 14px);
+  --space: clamp(5px, 1.5vw, 18px);
+  --tile-w: calc(100% / (var(--cols) + 0.64));
+  --tile-h: calc(100% / (var(--rows) + 0.64));
+  background:
+    linear-gradient(#163b2b26, #0c3c152f),
+    url('/art/garden.webp') center/cover;
+  height: 100%;
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) min(67vw, calc(95dvh * var(--ratio))) minmax(0, 1fr);
+  grid-template-rows: 100%;
+  gap: var(--space);
+  padding: max(2dvh, env(safe-area-inset-top)) max(1.6vw, env(safe-area-inset-right))
+    max(2dvh, env(safe-area-inset-bottom)) max(1.6vw, env(safe-area-inset-left));
+  font-size: var(--normal);
+  color: white;
+}
+.orchard aside {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  gap: var(--pad);
+  width: min(100%, 38dvh, 250px);
+  height: 100%;
+  justify-self: center;
+  padding-block: 1dvh;
+}
+.orchard aside > .game-tool {
+  align-self: flex-start;
+}
+.orchard .game-tool,
+.orchard-score,
+.orchard-clock,
+.orchard-opts,
+.orchard-tools .btn:not(.btn-gold) {
+  background: #0f4843ed;
+  border: 1px solid #fffae366;
+  box-shadow: 0 3px 6px #0734283e;
+}
+.orchard .game-tool[aria-pressed='true'] {
+  color: #ffce26;
+}
+.orchard-score,
+.orchard-opts,
+.orchard-clock {
+  border-radius: var(--curve);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.orchard-score {
+  flex: 1;
+  min-height: 0;
+  padding: var(--pad) 0.35em;
+  flex-direction: column;
+  gap: 1dvh;
+  text-align: center;
+}
+.orchard-score strong {
+  font-size: clamp(17px, 3.4vw, 40px);
+  line-height: 1.15;
+  font-weight: 950;
+  color: #fff7dc;
+}
+.orchard-score .coins {
+  font-size: var(--small);
+}
+.orchard-combo {
+  display: grid;
+  gap: 0.22em;
+  place-items: center;
+  width: 100%;
+  height: 3.6em;
+  font-size: var(--small);
+  background: #051c303d;
+  border-radius: 0.68em;
+  padding: 0.18em 0.55em;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.orchard-combo[data-active='true'] {
+  color: #ffe667;
+  animation: fruit-score 0.25s ease-out;
+}
+.orchard-combo i {
+  display: block;
+  height: 0.3em;
+  border-radius: 2em;
+  background: #ffdf6b;
+  width: 100%;
+  animation: fruit-drain 3.2s linear forwards;
+  transform-origin: left;
+}
+.orchard-clock {
+  position: relative;
+  overflow: hidden;
+  gap: 0.34em;
+  min-height: calc(var(--control) * 1.35);
+  font-size: 1.38em;
+  font-weight: 850;
+}
+.orchard-clock svg {
+  height: 1.1em;
+  width: 1.1em;
+}
+.orchard-clock i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 8%;
+  background: #7affbf;
+  transition: width 0.2s;
+}
+.orchard-clock.urgent {
+  background: #9d3730;
+}
+.orchard-opts,
+.orchard-tools {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 100%;
+  gap: clamp(3px, 1dvh, 9px);
+}
+.orchard-opts {
+  padding: 0.38em;
+}
+.orchard-opts button {
+  background: #ffffff10;
+  min-height: var(--control);
+  font-size: var(--small);
+  font-weight: 700;
+  border-radius: 0.6em;
+}
+.orchard-opts [aria-pressed='true'] {
+  color: #163b25;
+  background: #aff4ae;
+}
+.orchard-tools .btn {
+  padding: 0.28em 0.35em;
+}
+.fruit-board {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: var(--ratio);
+  width: 100%;
+  border-radius: clamp(11px, 5dvh, 30px);
+  background: linear-gradient(150deg, #184e4ce8, #0b403bdf);
+  box-shadow:
+    0 0 0 2px #fcffdfcf,
+    0 6px 16px #022c2c73,
+    inset 0 0 16px #053634ec;
+}
+.fruit-tile,
+.fruit-burst,
+.fruit-step > span {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: var(--tile-w);
+  height: var(--tile-h);
+}
+.fruit-tile {
+  transition:
+    left 0.18s ease-in,
+    top 0.18s ease-in;
+  touch-action: manipulation;
+  outline: none;
+}
+.fruit-tile:before {
+  position: absolute;
+  content: '';
+  inset: 3.5% 3.6% 8%;
+  border-radius: 20%;
+  background: linear-gradient(#fffef5, var(--tile-tint, #ffdf9e));
+  box-shadow:
+    inset 0 0 0 1px #fff,
+    0 2px #d3ae73,
+    0 3px #061b1690;
+}
+.llk-bird {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  inset: 4% 6% 9%;
+  pointer-events: none;
+}
+.llk-bird .bird-icon {
+  width: 100%;
+  max-height: 100%;
+}
+.fruit-tile:is([data-kind='1'], [data-kind='6'], [data-kind='8'], [data-kind='20']) {
+  --tile-tint: #a4d8ff;
+}
+.fruit-tile:is([data-kind='2'], [data-kind='7'], [data-kind='14'], [data-kind='18']) {
+  --tile-tint: #ffbebf;
+}
+.fruit-tile:is([data-kind='4'], [data-kind='5'], [data-kind='9'], [data-kind='15'], [data-kind='22']) {
+  --tile-tint: #ace8c5;
+}
+.fruit-tile:is([data-kind='10'], [data-kind='13'], [data-kind='17'], [data-kind='21'], [data-kind='23']) {
+  --tile-tint: #dec4fa;
+}
+.fruit-tile[data-hint]:before {
+  background: #fef990;
+  box-shadow:
+    inset 0 0 0 3px #ffd403,
+    0 0 8px #fbe113;
+  animation: fruit-hint 0.63s ease-in-out infinite alternate;
+}
+.fruit-tile[aria-pressed='true'] {
+  z-index: 2;
+  transform: translateY(-6%) scale(1.1);
+}
+.fruit-tile[aria-pressed='true']:before {
+  background: #d4fffa;
+  box-shadow:
+    inset 0 0 0 2px #50fce7,
+    0 4px #11ab88,
+    0 0 9px #52fff0;
+}
+.fruit-tile.wrong {
+  animation: fruit-wrong 0.24s ease-out;
+}
+.fruit-tile.wrong:before {
+  background: #ff8080;
+}
+.fruit-step,
+.fruit-step > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.fruit-step {
+  z-index: 4;
+}
+.fruit-step > svg {
+  animation: fruit-link 0.33s ease-out both;
+  filter: drop-shadow(0 0 3px #ffeb70);
+}
+.fruit-burst {
+  animation: fruit-burst 0.46s ease both;
+}
+.fruit-burst > i {
+  position: absolute;
+  inset: 3%;
+  border-radius: 50%;
+  border: 0.26em solid #fff2a4;
+  box-shadow:
+    0 0 8px #ffb73c,
+    inset 0 0 9px #fff9b5;
+}
+.fruit-step > span {
+  font-size: clamp(16px, 5.1dvh, 34px);
+  font-weight: 950;
+  color: #fff59b;
+  animation: fruit-fly 0.5s ease-out both;
+  text-shadow:
+    0 0.07em #984009,
+    0 0.1em 0.2em #261700;
+  line-height: 1;
+}
+@keyframes fruit-hint {
+  to {
+    box-shadow:
+      inset 0 0 0 3px #fff421,
+      0 0 14px #fbf10a;
+    scale: 1.08;
+  }
+}
+@keyframes fruit-link {
+  from {
+    opacity: 0.75;
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes fruit-burst {
+  24% {
+    transform: scale(1.36);
+    filter: brightness(1.3);
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--fly), -125%) scale(0.86) rotate(12deg);
+  }
+}
+@keyframes fruit-wrong {
+  25%,
+  75% {
+    transform: translateX(-3px);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+}
+@keyframes fruit-fly {
+  from {
+    transform: scale(0.7);
+  }
+  32% {
+    transform: translateY(-34%) scale(1.24);
+  }
+  to {
+    transform: translateY(-130%);
+    opacity: 0;
+  }
+}
+@keyframes fruit-drain {
+  to {
+    transform: scaleX(0);
+  }
+}
+@keyframes fruit-score {
+  40% {
+    transform: scale(1.09);
+  }
+}
+@media (max-width: 720px), (max-aspect-ratio: 1.62) {
+  .orchard {
+    padding-inline: 1.3vw;
+    --space: 1.05vw;
+    --pad: clamp(3px, 1.3dvh, 11px);
+  }
+  .orchard-score .coins {
+    font-size: var(--small);
+  }
+  .orchard-opts {
+    padding: 3px;
+  }
+  .orchard-opts button {
+    min-height: calc(var(--control) * 0.86);
+  }
+  .orchard-tools .btn {
+    font-size: var(--small);
+    min-height: var(--control);
+  }
+  .orchard-clock {
+    font-size: 1.14em;
+  }
+  .orchard-combo {
+    padding: 0.1em 0.15em;
+  }
+}
+@media (max-height: 350px) {
+  .orchard aside {
+    padding: 0;
+  }
+  .orchard {
+    --pad: 3px;
+  }
+  .orchard-opts button {
+    min-height: 24px;
+    font-size: 10px;
+  }
+  .orchard-tools,
+  .orchard-opts {
+    gap: 2px;
+  }
+}
+html[data-power='oled-eco'] .orchard {
+  background: black;
+}
+html[data-power='oled-eco'] .fruit-step .fruit-burst {
+  display: none;
+}
+
+.orchard-page {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  min-height: var(--control);
+  font-weight: 780;
+  color: #214b30;
+  font-size: var(--small);
+  background: #d9f8b9;
+  border-radius: var(--curve);
+  box-shadow: 0 2px 3px #062d3440;
+}
+.orchard-pages {
+  display: grid;
+  gap: 0.65em;
+}
+.orchard-pages .btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 0.84em;
+  min-height: 3.25em;
+  background: #142b43;
+}
+.orchard-pages .btn[aria-pressed='true'] {
+  background: #136560;
+}
+.orchard-pages .llk-bird {
+  position: static;
+  display: block;
+  flex: none;
+  width: 2.3em;
+  height: 2.3em;
+}
+.orchard-pages .bird-icon {
+  width: 100%;
+}
+@media (max-height: 360px) {
+  .orchard-page {
+    min-height: 26px;
+    font-size: 10px;
+  }
+  .orchard-score {
+    gap: 0.5dvh;
+  }
+}

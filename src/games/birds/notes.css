@@ -1,0 +1,240 @@
+.bird-opening {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #1b4843 center/cover;
+  color: #194643;
+  font-size: clamp(12px, 3.85vmin, 22px);
+}
+.bird-opening > div {
+  width: min(88%, 156vmin, 925px);
+  background: #fff6dff5;
+  border-radius: 1.6em;
+  display: flex;
+  align-items: center;
+  gap: 1.65em;
+  padding: 2em;
+  box-shadow: 0 1em 3.5em #0a211f45;
+}
+.bird-opening .bird-icon {
+  width: 25%;
+  max-height: 56dvh;
+}
+.bird-opening h2 {
+  font:
+    850 1.54em/1.48 'Noto Serif SC',
+    'STSong',
+    serif;
+  margin: 0.63em 0;
+}
+.bird-opening small,
+.field-writing small {
+  display: flex;
+  align-items: center;
+  gap: 0.52em;
+  color: #925126;
+  font-size: 1em;
+  font-weight: 800;
+}
+.bird-opening svg,
+.field-book svg,
+.field-note-mini svg {
+  width: 1.2em;
+  height: 1.2em;
+  flex: none;
+}
+.bird-opening section > span {
+  color: #4d685e;
+  font-size: 0.91em;
+}
+.field-guide header button.field-to-notes {
+  background: #e7c79820;
+  border: 1px solid #f4d9ad42;
+  color: #fff2ca;
+}
+.field-guide header button.field-to-notes[aria-pressed='true'] {
+  background: #ffdb94;
+  color: #503720;
+}
+.field-book {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  flex: 1;
+  padding: 1.7dvh 1.05em 0;
+}
+.field-leaf {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: 39% 1fr;
+  border-radius: 1.1em;
+  overflow: hidden;
+  background: #fffbf0;
+  box-shadow: 0 1px 3px #54401b15;
+}
+.field-land {
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  background-size: cover;
+  background-position: center;
+}
+.field-land .bird-icon {
+  width: min(80%, 54dvh);
+  filter: drop-shadow(0 2dvh 1.5dvh #10252254);
+}
+.field-land > b {
+  position: absolute;
+  bottom: 1em;
+  left: 1em;
+  background: #183f3ded;
+  border: 1px solid #fff6d744;
+  color: #fff5de;
+  padding: 0.35em 1em;
+  border-radius: 2em;
+  font-size: var(--small);
+}
+.field-writing {
+  display: flex;
+  min-height: 0;
+  overflow: auto;
+  touch-action: pan-y;
+  padding: 1.35em 2.1em;
+  color: #163c39;
+}
+.field-writing > div {
+  margin-block: auto;
+}
+.field-writing small {
+  font-size: var(--small);
+}
+.field-writing h3 {
+  font:
+    900 1.81em/1.28 'Noto Serif SC',
+    'STSong',
+    serif;
+  margin: 0.45em 0 0.65em;
+}
+.field-writing strong {
+  font-size: 1.22em;
+  line-height: 1.53;
+  color: #8a481f;
+}
+.field-writing p {
+  margin: 0.58em 0 1.25em;
+  line-height: 1.65;
+  font-weight: 500;
+}
+.field-writing a {
+  font-size: var(--small);
+  color: #40675d;
+  text-underline-offset: 0.24em;
+}
+.field-book footer,
+.field-book footer button,
+.field-note-mini,
+.field-book footer > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.48em;
+}
+.field-book footer {
+  justify-content: space-between;
+  padding: 0.57em 0;
+}
+.field-book footer button {
+  flex: none;
+  font-weight: 800;
+  font-size: 1em;
+  line-height: 1.35;
+  color: #144c46;
+  background: #fffcf1;
+  min-height: var(--control);
+  padding: 0 1.2em;
+  border-radius: 1.8em;
+}
+.field-book footer button:last-child {
+  background: #1a6258;
+  color: #fff8e9;
+}
+.field-book footer i {
+  width: 0.42em;
+  height: 0.42em;
+  border-radius: 1em;
+  background: #d5ccb5;
+}
+.field-book footer i.here {
+  background: #b66732;
+  width: 1.05em;
+}
+.field-note-mini {
+  grid-column: 1/-1;
+  font-size: var(--small);
+  padding: 0.53em 1em;
+  text-align: left;
+  border-radius: 0.8em;
+  line-height: 1.36;
+  background: #0f5d5010;
+  color: #214e48;
+}
+.field-note-mini span {
+  flex: 1;
+}
+@media (max-width: 650px) {
+  .field-writing {
+    padding: 1em 1.35em;
+  }
+  .field-writing strong {
+    font-size: 1.08em;
+  }
+  .field-writing h3 {
+    font-size: 1.65em;
+  }
+  .field-guide header button.field-to-notes svg {
+    display: none;
+  }
+}
+@media (orientation: portrait) {
+  .bird-opening > div {
+    flex-direction: column;
+    padding: 1.72em;
+  }
+  .bird-opening .bird-icon {
+    width: 48%;
+  }
+  .field-book {
+    font-size: clamp(13px, 3.7vw, 18px);
+  }
+  .field-leaf {
+    grid-template-columns: 1fr;
+    grid-template-rows: 43% 57%;
+  }
+  .field-land .bird-icon {
+    width: min(54vw, 25dvh);
+  }
+  .field-book footer > div {
+    gap: 0.25em;
+  }
+  .field-book footer i {
+    height: 0.32em;
+    width: 0.32em;
+  }
+  .field-book footer button {
+    padding: 0 0.63em;
+    min-height: 2.64em;
+  }
+}
+
+.bird-opening h2,
+.field-writing strong,
+.field-note-mini > span {
+  text-wrap: balance;
+}
+.field-writing strong {
+  display: block;
+}
+

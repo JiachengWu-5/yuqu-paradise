@@ -6,19 +6,46 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#0a291b" />
+    <meta name="theme-color" content="#163e3b" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="轻弈游乐厅" />
+    <meta name="apple-mobile-web-app-title" content="羽趣乐园" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png" />
-    <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
-    <title>轻弈游乐厅 · 十合一离线小游戏</title>
+    <title>羽趣乐园 · 18 款离线小游戏</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div role="status" style="position:fixed;inset:0;display:grid;justify-items:center;align-content:center;gap:12px;background:#153f3c;isolation:isolate;color:#fff7e3;font:900 clamp(18px,4vmin,32px) system-ui,sans-serif;letter-spacing:.06em">
+        <img src="./art/field-shore.webp" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2"/>
+        <div style="position:absolute;inset:0;background:linear-gradient(#103c3960,#0c342fd9);z-index:-1"></div>
+        <img src="./icons/icon-192.png" width="96" height="96" alt="" style="width:clamp(64px,21vmin,120px);height:auto;border-radius:25%;border:2px solid #ffd77c;box-shadow:0 6px 20px #030e2538"/>
+        <div>羽趣<span style="color:#ffdb7c">乐园</span></div>
+        <div style="margin-top:1em;font:650 clamp(12px,3.35vmin,19px)/1.6 system-ui,sans-serif;padding:0 8vw;text-align:center;text-wrap:balance">护鸟小贴士　<span id="loading-note">远远看见鸟巢，就把安静留给它们。</span></div>
+      </div>
+    </div>
+    <script>
+      (() => {
+        const book = /* bird-loading-notes */ null;
+        if (!book) return;
+        const show = i => {
+          if (!Number.isInteger(i) || !book.notes[i]) return;
+          const label = document.getElementById('loading-note');
+          if (label) label.textContent = book.notes[i];
+          try { localStorage.setItem(book.key, String(i)); } catch {}
+        };
+        // The Android cover was already visible before this document started.
+        window.addEventListener('yuqu-opening', event => show(event.detail), {once:true});
+        try {
+          const last = Number(localStorage.getItem(book.key) ?? -1);
+          const i = Number.isInteger(last) && last >= 0 && last < book.notes.length
+            ? (last + 1) % book.notes.length : 0;
+          show(i);
+        } catch { /* Keep the default line if storage is blocked. */ }
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

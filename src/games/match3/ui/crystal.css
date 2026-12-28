@@ -1,0 +1,484 @@
+.crystal-room {
+  --edge: clamp(5px, 2dvh, 16px);
+  display: grid;
+  grid-template-columns: 1fr min(95.6dvh, 52vw) 1fr;
+  grid-template-rows: 100%;
+  align-items: center;
+  height: 100%;
+  min-height: 0;
+  gap: clamp(5px, 1.7vw, 30px);
+  padding: max(1.95dvh, env(safe-area-inset-top)) max(2vw, env(safe-area-inset-right))
+    max(1.95dvh, env(safe-area-inset-bottom)) max(2vw, env(safe-area-inset-left));
+  background:
+    linear-gradient(90deg,#072e3644,transparent 65%,#12332f47),
+    url('/art/lotus.webp') center/cover;
+  font-size: var(--normal);
+  color: #fff;
+}
+.crystal-room aside {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  width: min(100%, 54dvh);
+  height: 100%;
+  justify-self: center;
+  padding-block: var(--edge);
+  gap: var(--edge);
+}
+.crystal-room .game-tool,
+.crystal-room .btn:not(.btn-gold),
+.crystal-info,
+.crystal-nav .coins {
+  background: #0d413eed;
+  border: 1px solid #fcf7e366;
+  box-shadow: 0 5px 15px #00052d4a;
+}
+.crystal-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.3em;
+}
+.crystal-nav .coins {
+  padding: 0.54em 0.68em 0.54em 0.52em;
+  border-radius: 3em;
+  font-size: var(--small);
+}
+.crystal-info {
+  display: flex;
+  flex-direction: column;
+  border-radius: calc(var(--curve) * 1.5);
+  justify-content: center;
+  gap: 0.54em;
+  padding: 0.8em 1em;
+  flex: 1;
+  align-items: center;
+  background: #123e3bed;
+}
+.crystal-info strong {
+  font-size: clamp(20px, min(4.1vw, 8.3dvh), 50px);
+  font-weight: 950;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  color: #ffe180;
+  text-shadow: 0 0.055em #93481d;
+}
+.crystal-info span {
+  color: #e3efe3;
+}
+.crystal-info > b {
+  font-size: 1.24em;
+  font-weight: 900;
+  text-align: center;
+}
+.gem-track {
+  width: 100%;
+  height: 0.84em;
+  background: #0b2d2b;
+  border-radius: 5em;
+  padding: 2px;
+}
+.gem-track i {
+  display: block;
+  background: #97dfb3;
+  box-shadow: 0 0 9px #ffd69733;
+  height: 100%;
+  border-radius: inherit;
+  transition: width 0.3s;
+}
+.crystal-info.compact {
+  flex: 0.55;
+}
+.crystal-info strong.warning {
+  color: #ff8f72;
+}
+.crystal-explain {
+  align-items: stretch;
+  gap: 1.8dvh;
+  text-align: center;
+}
+.crystal-explain b {
+  color: #ffdd83;
+  font-size: 1.07em;
+  line-height: 1.42;
+  border-bottom: 1px solid #bfceff40;
+  padding-bottom: 0.6em;
+}
+.crystal-explain span:not(.gem) {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.8em;
+  font-weight: 650;
+  font-size: var(--normal);
+}
+.crystal-explain .gem {
+  height: 1.8em;
+  width: 1.8em;
+  flex: none;
+}
+.crystal-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65em;
+}
+.crystal-buttons .btn {
+  padding: 0.3em;
+  min-height: calc(var(--control) * 1.15);
+}
+.crystal-buttons .btn:last-child {
+  grid-column: 1/-1;
+}
+.gem-rim {
+  width: 100%;
+  aspect-ratio: 1;
+  background: #e9d4a1;
+  border-radius: 5.3%;
+  padding: 1.05%;
+  box-shadow:
+    inset 0 1px 2px #fff,
+    0 2px 0 1px #563e2e,
+    0 0 22px #0a2d303d;
+}
+.gem-field {
+  position: relative;
+  isolation: isolate;
+  background: #0e3838fa;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 4.6%;
+  touch-action: none;
+}
+.gem-cell {
+  position: absolute;
+  width: 12.5%;
+  height: 12.5%;
+  touch-action: none;
+  padding: 1.08%;
+  outline: none;
+  will-change: auto;
+  transition:
+    top calc(0.185s * var(--speed)) ease-in,
+    left calc(0.138s * var(--speed)) ease-in-out;
+}
+.gem-cell:before {
+  content: '';
+  position: absolute;
+  inset: 4%;
+  border-radius: 21%;
+  background: #f7f4ce17;
+  border: 1px solid #ecdbff10;
+}
+.gem-cell:active:not(:disabled) {
+  transform: none;
+}
+.gem-cell[aria-pressed='true']:before,
+.gem-cell[data-hint]:before {
+  box-shadow:
+    inset 0 0 0 2.5px #ffe770,
+    inset 0 0 13px #ffb51eb0,
+    0 0 9px #f9bb60ab;
+  background: #fff8ce26;
+}
+.gem-cell[data-hint] .gem {
+  animation: gem-guide 0.75s ease-in-out infinite alternate;
+}
+.gem {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.gem > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 1px #030727c7);
+}
+.gem > svg {
+  position: absolute;
+  width: 68%;
+  height: 68%;
+  color: white;
+  filter: drop-shadow(0 1px 2px #070528da);
+}
+.gem:not(.gem-none) > img {
+  filter: drop-shadow(0 0 3px #fffade);
+}
+.gem-cell.miss {
+  animation: gem-return calc(0.265s * var(--speed)) ease;
+  z-index: 4;
+}
+.gem-cell.gem-new > .gem {
+  animation: gem-drop calc(0.224s * var(--speed)) cubic-bezier(0.37, 0.09, 0.46, 1.08) both;
+}
+.gem-cell.popping > .gem {
+  animation: gem-smash calc(0.15s * var(--speed)) ease-in both;
+  z-index: 4;
+}
+.gem-cell.popping:before {
+  background: var(--color);
+  opacity: 0.33;
+  box-shadow: 0 0 14px var(--color);
+}
+.gem-sparks,
+.gem-sparks:after {
+  position: absolute;
+  pointer-events: none;
+  top: 47%;
+  left: 46%;
+  width: 9%;
+  height: 9%;
+  border-radius: 50%;
+  color: var(--color);
+  z-index: 4;
+  box-shadow:
+    -1.7em 0,
+    0.15em 1.6em,
+    1em -1.18em,
+    1.48em 0.54em,
+    -1.3em 1.4em,
+    -1em -1.2em;
+  animation: gem-flecks calc(0.228s * var(--speed)) ease-out both;
+}
+.gem-sparks:after {
+  content: '';
+  width: 90%;
+  height: 90%;
+  background: white;
+  color: white;
+  transform: rotate(30deg);
+  animation: none;
+  left: 0;
+  top: 0;
+}
+.gem-wave {
+  pointer-events: none;
+  position: absolute;
+  z-index: 5;
+  width: 12.5%;
+  height: 12.5%;
+  animation: gem-flare calc(0.215s * var(--speed)) ease-out both;
+}
+.gem-wave:before,
+.gem-wave:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: 0 0 0.6em 0.26em #fff8bf;
+  background: white;
+}
+.gem-wave.wave-col:before,
+.gem-wave.wave-row:before {
+  inset: 46% -800% 46%;
+}
+.gem-wave.wave-col {
+  rotate: 90deg;
+}
+.gem-wave:after,
+.wave-rainbow:before {
+  border-radius: 50%;
+  background: radial-gradient(#fffef4, #fc73bf8c, #73ffff00);
+}
+.gem-wave.wave-bomb:before,
+.gem-wave.wave-rainbow:before {
+  inset: -120%;
+  border-radius: 50%;
+  background: radial-gradient(#fff7b8, #ffba1d90, transparent);
+}
+.gem-points {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: score-lift 0.62s ease-in both;
+  z-index: 6;
+  font-size: clamp(20px, 6.2dvh, 40px);
+  color: #ffffb0;
+  -webkit-text-stroke: 0.025em #7f3509;
+  line-height: 1;
+  text-shadow:
+    0 0.08em #9a3132,
+    0 0.12em 0.18em #260018;
+  white-space: nowrap;
+  font-weight: 1000;
+}
+.gem-points b {
+  color: white;
+  font-size: 0.7em;
+}
+@keyframes score-lift {
+  from {
+    transform: translate(-50%, -12%) scale(0.72);
+  }
+  26% {
+    transform: translate(-50%, -57%) scale(1.18);
+  }
+  73% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(-50%, -134%);
+    opacity: 0;
+  }
+}
+@keyframes gem-flare {
+  from {
+    scale: 0.3;
+    opacity: 0.8;
+  }
+  60% {
+    scale: 1.2;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes gem-guide {
+  to {
+    transform: scale(0.82);
+    filter: brightness(1.34);
+  }
+}
+@keyframes gem-return {
+  50% {
+    transform: translate(var(--dx), var(--dy));
+    filter: brightness(0.76);
+  }
+}
+@keyframes gem-drop {
+  0% {
+    transform: translateY(var(--fall));
+    opacity: 0.6;
+  }
+  84% {
+    transform: translateY(5%) scaleY(0.9);
+  }
+}
+@keyframes gem-smash {
+  35% {
+    transform: scale(1.28);
+    filter: brightness(1.7);
+  }
+  100% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+}
+@keyframes gem-flecks {
+  0% {
+    transform: scale(0.1);
+  }
+  100% {
+    transform: scale(1.18) rotate(30deg);
+    opacity: 0;
+  }
+}
+@media (max-width: 700px), (max-aspect-ratio: 1.63) {
+  .crystal-room {
+    gap: 1.1vw;
+    padding-inline: 1vw;
+    --edge: clamp(4px, 1.4dvh, 11px);
+  }
+  .crystal-info {
+    gap: 0.4em;
+    padding: 0.56em;
+  }
+  .crystal-explain span:not(.gem) {
+    font-size: var(--small);
+    gap: 0.28em;
+  }
+  .crystal-nav .coins {
+    padding: 0.55em;
+    font-size: var(--small);
+  }
+  .crystal-buttons {
+    gap: 0.38em;
+  }
+  .crystal-buttons .btn {
+    font-size: var(--small);
+  }
+}
+html[data-power='oled-eco'] .crystal-room,
+html[data-power='oled-eco'] .crystal-info {
+  background: #000;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gem-points {
+    display: none;
+  }
+}
+html[data-power='oled-eco'] .gem-points {
+  display: none;
+}
+
+.gem-rescues {
+  display: flex;
+  gap: 0.57em;
+  padding-block: 0.14em;
+}
+.gem-rescues > span {
+  position: relative;
+  width: min(4.9vw, 9.25dvh, 58px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  background: #1e194d;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px #ada2fa80;
+}
+.gem-rescues .bird-icon {
+  width: 94%;
+  filter: grayscale(0.76);
+  opacity: 0.6;
+}
+.gem-rescues > span[data-free='true'] {
+  background: #ffda85;
+  box-shadow:
+    0 0 1em #ffde557d,
+    0 0 0 1.5px white;
+}
+.gem-rescues > span[data-free='true'] > .bird-icon {
+  animation: gem-free 0.65s cubic-bezier(0.2, 0.84, 0.34, 1.27);
+  opacity: 1;
+  filter: none;
+}
+.gem-rescues > span[data-free='true']::after {
+  content: '✓';
+  font-weight: 900;
+  color: white;
+  position: absolute;
+  right: -0.16em;
+  bottom: -0.18em;
+  background: teal;
+  border-radius: 50%;
+  width: 1.3em;
+  line-height: 1.3;
+  text-align: center;
+}
+.gem-track + span {
+  font-size: var(--small);
+  white-space: nowrap;
+}
+@keyframes gem-free {
+  0% {
+    transform: scale(0.7);
+  }
+  45% {
+    transform: translateY(-40%) rotate(-12deg) scale(1.45);
+  }
+}
+@media (max-height: 350px) {
+  .crystal-info:has(.gem-rescues) {
+    gap: 0.38em;
+    padding: 0.44em 0.4em;
+  }
+  .gem-track + span {
+    font-size: 10px;
+  }
+}

@@ -34,6 +34,7 @@ export interface UseUnoGameReturn {
 export function useUnoGame(
   settings: AppSettings,
   onMatchFinished: (state: UnoState) => void,
+  paused = false,
 ): UseUnoGameReturn {
   const [state, dispatch] = useReducer(
     unoReducer,
@@ -114,15 +115,33 @@ export function useUnoGame(
     }
   }, [state, onMatchFinished]);
 
+  // Trigger effects for the resolved play, including AI attacks and wild colors.
+  const resolvedCard = useRef<string | null>(null);
+  const top = state.discardPile.at(-1);
+  useEffect(() => {
+    if (!top || state.phase !== 'playing' || resolvedCard.current === top.id) return;
+    const opening = resolvedCard.current === null;
+    resolvedCard.current = top.id;
+    if (opening) return;
+    const labels: Record<string,string> = { wild4: '+4 王牌', draw2: '+2 进攻', skip: '跳过', reverse: '反转', wild: '变色' };
+    const label = labels[top.value];
+    if (label) {
+      if (top.value === 'wild4') soundEngine.playBomb();
+      else soundEngine.playCombo();
+      triggerHapticPattern(top.value === 'wild4' ? 'bomb' : 'combo', settings.hapticsEnabled, settings.powerMode);
+      emitVfx('uno_attack', label, state.pendingDraw ? '累计罚摸 ' + state.pendingDraw + ' 张' : undefined, state.pendingDraw ? '#fa635a' : '#7295ff', 780);
+    } else emitVfx('card_slap', undefined, undefined, '#fef08a', 370);
+  }, [top, state.phase, state.pendingDraw, settings.hapticsEnabled, settings.powerMode, emitVfx]);
+
   // AI & Auto-play scheduler
   useEffect(() => {
-    if (isBackgrounded || state.phase !== 'playing') return;
+    if (isBackgrounded || paused || state.phase !== 'playing') return;
     const seat = state.currentSeat;
     if (seat === 0 && !autoPlay) return;
 
     const delayMs =
       settings.powerMode === 'standard'
-        ? 520
+        ? (state.pendingDraw || ['skip','reverse','wild'].includes(state.discardPile.at(-1)?.value ?? '') ? 820 : 600)
         : settings.powerMode === 'eco'
           ? 300
           : 220;
@@ -152,6 +171,7 @@ export function useUnoGame(
     state,
     autoPlay,
     isBackgrounded,
+    paused,
     settings.powerMode,
     settings.cheats.unoFreezeAi,
   ]);
@@ -167,6 +187,8 @@ export function useUnoGame(
     setAutoPlay(false);
     setBanner(null);
     lastBannerRef.current = null;
+    resolvedCard.current = null;
+    setVfxEvent(null);
     soundEngine.playCardSnap(4);
     dispatch({
       type: 'START_MATCH',
@@ -187,31 +209,15 @@ export function useUnoGame(
     (cardId: string) => {
       if (state.phase !== 'playing' || state.currentSeat !== 0 || autoPlay) return;
       if (!playableIds.has(cardId)) return;
-      const card = state.hands[0].find((c) => c.id === cardId);
-      if (card && card.value === 'wild4') {
-        soundEngine.playBomb();
-        triggerHapticPattern('bomb', settings.hapticsEnabled, settings.powerMode);
-        emitVfx('uno_attack', '+4 王牌!', '罚摸四张并改色', '#ef4444', 950);
-      } else if (card && card.value === 'draw2') {
-        soundEngine.playCombo();
-        triggerHapticPattern('combo', settings.hapticsEnabled, settings.powerMode);
-        emitVfx('uno_attack', '+2 叠加!', '攻击牌', '#f59e0b', 800);
-      } else if (card && (card.value === 'skip' || card.value === 'reverse' || card.value === 'wild')) {
-        soundEngine.playCombo();
-        triggerHapticPattern('combo', settings.hapticsEnabled, settings.powerMode);
-        emitVfx('uno_attack', card.value === 'skip' ? '跳过!' : card.value === 'reverse' ? '反转!' : '万能变色!', undefined, '#38bdf8', 750);
-      } else {
-        soundEngine.playCardSnap(1);
-        triggerHapticPattern('card_play', settings.hapticsEnabled, settings.powerMode);
-        emitVfx('card_slap', undefined, undefined, '#fef08a', 380);
-      }
+      soundEngine.playCardSnap(1);
+      triggerHapticPattern('card_play', settings.hapticsEnabled, settings.powerMode);
       dispatch({ type: 'PLAY_CARD', seat: 0, cardId });
     },
     [state, autoPlay, playableIds, settings.hapticsEnabled, settings.powerMode, emitVfx],
   );
 
   const chooseWildColor = useCallback((color: UnoColor) => {
-    soundEngine.playCombo();
+    soundEngine.playSelectTick();
     dispatch({ type: 'CHOOSE_WILD_COLOR', seat: 0, color });
   }, []);
 

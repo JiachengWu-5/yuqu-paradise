@@ -1,3 +1,5 @@
+import { GameStreak } from '../../../ui/GameStreak';
+import { Celebration } from '../../../ui/VfxOverlay';
 import { UNO_SEAT_NAMES, type UnoSettlement } from '../engine/types';
 
 export interface UnoSettlementModalProps {
@@ -16,10 +18,11 @@ export function UnoSettlementModal({
   const playerWon = settlement.winnerSeat === 0;
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="UNO结算">
+      <Celebration won={playerWon}/>
       <div className="modal-card">
         <div className="modal-header">
           <h2 className="modal-title">
-            {playerWon ? '🎉 恭喜 UNO 获胜！' : `${UNO_SEAT_NAMES[settlement.winnerSeat]} 获胜`}
+            {playerWon ? '恭喜 UNO 获胜！' : `${UNO_SEAT_NAMES[settlement.winnerSeat]} 获胜`}
           </h2>
           <span className="hud-pill">
             当前积分 <strong>{balance}</strong>
@@ -27,6 +30,7 @@ export function UnoSettlementModal({
         </div>
 
         <div className="modal-body">
+          <GameStreak />
           <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
             计分公式：负方支付 <code>剩余牌面总分 × {settlement.scale}</code>
             {settlement.cheatMultiplier > 1 ? ` × 修改器${settlement.cheatMultiplier}` : ''}，赢家独得三家总和（严格零和）。

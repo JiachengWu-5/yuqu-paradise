@@ -1,12 +1,12 @@
 {
   "name": "doudizhu-android",
   "private": true,
-  "version": "1.0.0",
+  "version": "3.5.0",
   "type": "module",
-  "description": "Battery-efficient offline Android Dou Dizhu card game (TypeScript + React + Capacitor)",
+  "description": "羽趣乐园 · 离线棋牌、益智、休闲和街机小游戏",
   "scripts": {
     "dev": "vite --host",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/build-offline.mjs",
     "preview": "vite preview --host",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -19,6 +19,7 @@
     "@capacitor/haptics": "^7.0.0",
     "@capacitor/screen-orientation": "^7.0.0",
     "@capacitor/status-bar": "^7.0.0",
+    "lucide-react": "^1.96.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

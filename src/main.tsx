@@ -1,12 +1,15 @@
-import { StrictMode } from 'react';
+import { StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
-import { App } from './App';
 import './index.css';
+import { Opening } from './games/birds/Conservation';
+import './ui/theme.css';
+import { App } from './App';
 
 // Register offline PWA Service Worker on Web / iOS Safari / Mac Safari (skip inside native Capacitor WebView)
 if (
   typeof window !== 'undefined' &&
+  import.meta.env.PROD &&
   'serviceWorker' in navigator &&
   !Capacitor.isNativePlatform() &&
   (window.location.protocol === 'http:' || window.location.protocol === 'https:')
@@ -20,6 +23,8 @@ if (
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <Suspense fallback={<Opening />}>
+      <App />
+    </Suspense>
   </StrictMode>,
 );

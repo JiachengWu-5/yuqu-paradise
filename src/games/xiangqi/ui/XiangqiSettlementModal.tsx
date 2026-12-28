@@ -1,3 +1,5 @@
+import { GameStreak } from '../../../ui/GameStreak';
+import { Celebration } from '../../../ui/VfxOverlay';
 import type { XqSettlement } from '../engine/types';
 
 export interface XiangqiSettlementModalProps {
@@ -22,13 +24,14 @@ export function XiangqiSettlementModal({
 }: XiangqiSettlementModalProps) {
   const title =
     settlement.winner === 'red'
-      ? `🎉 红方胜 · ${REASON_LABEL[settlement.reason]}`
+      ? `红方胜 · ${REASON_LABEL[settlement.reason]}`
       : settlement.winner === 'draw'
         ? `和棋 · ${REASON_LABEL[settlement.reason]}`
         : `黑方胜 · ${REASON_LABEL[settlement.reason]}`;
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="象棋结算">
+      <Celebration won={settlement.winner === 'red'}/>
       <div className="modal-card" style={{ width: 'min(480px, 94vw)' }}>
         <div className="modal-header">
           <h2 className="modal-title">{title}</h2>
@@ -38,6 +41,7 @@ export function XiangqiSettlementModal({
         </div>
 
         <div className="modal-body">
+          <GameStreak />
           <table className="data-table">
             <tbody>
               <tr>

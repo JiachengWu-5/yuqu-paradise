@@ -55,6 +55,7 @@ export function useMahjongGame(
   settings: AppSettings,
   onMatchFinished: (state: MahjongState) => void,
   initialTutorialMode = false,
+  paused = false,
 ): UseMahjongGameReturn {
   const [state, dispatch] = useReducer(
     mahjongReducer,
@@ -192,7 +193,7 @@ export function useMahjongGame(
 
   // AI & auto-play scheduler (pauses automatically when backgrounded)
   useEffect(() => {
-    if (isBackgrounded) return;
+    if (isBackgrounded || paused) return;
     if (state.phase === 'idle' || state.phase === 'finished') return;
 
     const delayMs =
@@ -274,6 +275,7 @@ export function useMahjongGame(
     playerClaims,
     autoPlay,
     isBackgrounded,
+    paused,
     settings.powerMode,
     settings.cheats.mjFreezeAi,
     settings.cheats.mjForceFeedWin,
@@ -391,10 +393,11 @@ export function useMahjongGame(
         discardTileById(tileId);
       } else {
         soundEngine.playSelectTick();
+        triggerHapticPattern('tap', settings.hapticsEnabled, settings.powerMode);
         setSelectedTileId(tileId);
       }
     },
-    [state.phase, state.currentSeat, autoPlay, selectedTileId, discardTileById],
+    [state.phase, state.currentSeat, autoPlay, selectedTileId, discardTileById, settings.hapticsEnabled, settings.powerMode],
   );
 
   const discardSelected = useCallback(() => {
@@ -407,15 +410,11 @@ export function useMahjongGame(
   }, []);
 
   const declareConcealedKong = useCallback((kind: TileKind) => {
-    soundEngine.playKong();
-    triggerHapticPattern('kong', settings.hapticsEnabled, settings.powerMode);
     dispatch({ type: 'DECLARE_CONCEALED_KONG', seat: 0, tileKind: kind });
   }, [settings.hapticsEnabled, settings.powerMode]);
 
   const declareAddedKong = useCallback(
     (kind: TileKind) => {
-      soundEngine.playKong();
-      triggerHapticPattern('kong', settings.hapticsEnabled, settings.powerMode);
       dispatch({
         type: 'DECLARE_ADDED_KONG',
         seat: 0,
@@ -430,20 +429,9 @@ export function useMahjongGame(
     (choice: ClaimOption | 'pass') => {
       if (state.phase !== 'claim_window') return;
       const aiDecisions = computeAiClaimDecisions(state);
-      if (choice !== 'pass') {
-        if (choice.type === 'hu') {
-          soundEngine.playHuFanfare();
-          triggerHapticPattern('hu_win', settings.hapticsEnabled, settings.powerMode);
-        } else if (choice.type === 'kong') {
-          soundEngine.playKong();
-          triggerHapticPattern('kong', settings.hapticsEnabled, settings.powerMode);
-        } else {
-          soundEngine.playChiPong();
-          triggerHapticPattern('chi_pong', settings.hapticsEnabled, settings.powerMode);
-        }
-      } else {
-        soundEngine.playPass();
-      }
+      // The resolved claim triggers its own sound and haptics, including when another seat has priority.
+      if (choice === 'pass') soundEngine.playPass();
+      else soundEngine.playSelectTick();
       dispatch({
         type: 'RESOLVE_CLAIM',
         seat: 0,

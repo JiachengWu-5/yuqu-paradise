@@ -26,6 +26,9 @@ export interface M3MatchGroup {
 }
 
 export interface M3CascadeStep {
+  /** Board just before the burst and after gravity. Rows never alias the working grid. */
+  before: M3Cell[][];
+  after: M3Cell[][];
   cleared: M3Pos[];
   spawnedSpecials: Array<{ pos: M3Pos; special: M3Special; kind: number }>;
   points: number;
@@ -225,7 +228,7 @@ function posKey(r: number, c: number): string {
   return `${r},${c}`;
 }
 
-function expandSpecials(board: (M3Cell | null)[][], initial: Set<string>): { all: Set<string>; triggered: number } {
+function expandSpecials(board: (M3Cell | null)[][], initial: Set<string>, direct=false): { all: Set<string>; triggered: number } {
   const all = new Set(initial);
   const queue = Array.from(initial);
   const triggeredSet = new Set<string>();
@@ -255,7 +258,7 @@ function expandSpecials(board: (M3Cell | null)[][], initial: Set<string>): { all
       for (let dr = -1; dr <= 1; dr++) {
         for (let dc = -1; dc <= 1; dc++) add(r + dr, c + dc);
       }
-    } else if (cell.special === 'rainbow') {
+    } else if (cell.special === 'rainbow' && !direct) {
       const targetKind = Math.floor(Math.random() * M3_KINDS);
       for (let rr = 0; rr < M3_ROWS; rr++) {
         for (let cc = 0; cc < M3_COLS; cc++) {
@@ -291,7 +294,7 @@ export function resolveMatch3Swap(
   b: M3Pos,
 ): M3SwapResult {
   const dist = Math.abs(a.r - b.r) + Math.abs(a.c - b.c);
-  if (dist !== 1) {
+  if (dist !== 1 || !inputBoard[a.r]?.[a.c] || !inputBoard[b.r]?.[b.c]) {
     return { valid: false, board: inputBoard, steps: [], totalPoints: 0, maxCombo: 0, specialsTriggered: 0 };
   }
 
@@ -310,7 +313,6 @@ export function resolveMatch3Swap(
   const directClear = new Set<string>();
   if (cellA.special === 'rainbow' && cellB.special === 'rainbow') {
     for (let r = 0; r < M3_ROWS; r++) for (let c = 0; c < M3_COLS; c++) directClear.add(posKey(r, c));
-    specialsTriggered += 2;
   } else if (cellA.special === 'rainbow' || cellB.special === 'rainbow') {
     const targetKind = cellA.special === 'rainbow' ? cellB.kind : cellA.kind;
     directClear.add(posKey(a.r, a.c));
@@ -320,7 +322,6 @@ export function resolveMatch3Swap(
         if (board[r][c]?.kind === targetKind) directClear.add(posKey(r, c));
       }
     }
-    specialsTriggered += 1;
   } else if (cellA.special !== 'none' && cellB.special !== 'none') {
     // Cross blast + 3x3
     for (let cc = 0; cc < M3_COLS; cc++) directClear.add(posKey(b.r, cc));
@@ -330,7 +331,6 @@ export function resolveMatch3Swap(
       const nc = b.c + dc;
       if (nr >= 0 && nr < M3_ROWS && nc >= 0 && nc < M3_COLS) directClear.add(posKey(nr, nc));
     }
-    specialsTriggered += 2;
   }
 
   let firstSwap = true;
@@ -362,9 +362,10 @@ export function resolveMatch3Swap(
       }
     }
 
+    const before = cloneBoard(board as M3Cell[][]);
+    const expanded = expandSpecials(board, initialClear, firstSwap && directClear.size>0);
     firstSwap = false;
     combo++;
-    const expanded = expandSpecials(board, initialClear);
     specialsTriggered += expanded.triggered;
 
     const clearedList: M3Pos[] = [];
@@ -380,9 +381,8 @@ export function resolveMatch3Swap(
     const mult = 1 + (combo - 1) * 0.5;
     const pts = Math.round(clearedList.length * 30 * mult);
     totalPoints += pts;
-    steps.push({ cleared: clearedList, spawnedSpecials, points: pts, comboIndex: combo });
-
     board = applyGravityAndRefill(board);
+    steps.push({ before, after:cloneBoard(board as M3Cell[][]), cleared:clearedList, spawnedSpecials, points:pts, comboIndex:combo });
     if (combo >= 12) break;
   }
 
@@ -391,7 +391,7 @@ export function resolveMatch3Swap(
   }
 
   let finalBoard = board as M3Cell[][];
-  if (findValidMoves(finalBoard).length === 0) {
+  if (findMatches(finalBoard).length || findValidMoves(finalBoard).length === 0) {
     finalBoard = shuffleMatch3Board(finalBoard);
   }
 

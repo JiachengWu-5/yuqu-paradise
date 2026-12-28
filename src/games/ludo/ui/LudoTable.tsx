@@ -1,223 +1,307 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { observe } from '../../birds/journal';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Dices, Bird, Radio, RotateCcw } from 'lucide-react';
 import {
   chooseLudoAiPlane,
   createLudoState,
+  flightPath,
   LUDO_COLORS,
   moveLudoPlane,
   rollLudoDice,
-  type LudoColor,
-  type LudoState,
 } from '../engine/ludoEngine';
 import { LudoBoard } from './LudoBoard';
-import { DiceSvg } from '../../../ui/DiceSvg';
 import { triggerHapticPattern } from '../../../platform/nativeBridge';
-import { powerManager } from '../../../platform/powerManager';
 import { soundEngine } from '../../../platform/soundEngine';
-import { isAnyCheatActive, type AppSettings } from '../../../platform/types';
-import { VfxOverlay, vfxShakeClass, type VfxEvent } from '../../../ui/VfxOverlay';
+import { Avatar, Back, Coins, GameTools, Tool } from '../../../ui/Tools';
+import { DiceTray, RestartDialog, SpeedButton, useTurnQueue, type TimedStep } from '../../../ui/DiceTable';
+import type { MiniGameProps } from '../../../ui/MiniGame';
+import { MiniResult } from '../../../ui/MiniResult';
+import { VfxOverlay, vfxShakeClass } from '../../../ui/VfxOverlay';
+import './ludo.css';
 
-export interface LudoTableProps {
-  settings: AppSettings;
-  balance: number;
-  onExitToLobby: () => void;
-  onOpenSettings: () => void;
-  onOpenTrainer: () => void;
-  onGameReward: (won: boolean, score: number, deltaCoins: number) => void;
-}
+export function LudoTable(props: MiniGameProps & { paused: boolean }) {
+  const { settings, balance, onExitToLobby, onGameReward } = props;
+  const [state, setState] = useState(() => createLudoState());
+  const [variant, setVariant] = useState<boolean | null>(null);
+  const [fast, setFast] = useState(false);
+  const [toss, setToss] = useState(false);
+  const [flight, setFlight] = useState<{ id: number; progress: number; long: boolean }>();
+  const [landed, setLanded] = useState('');
+  const { stopped, busy, setSteps, cancel, effect, show } = useTurnQueue(props.paused || variant != null);
+  const rewarded = useRef(-1);
+  const seat = state.currentSeat,
+    me = seat === 0;
+  const won = state.winner === 0;
+  const coins = (won ? 350 : -100) * settings.cheats.multiplierBoost;
+  const arrived = state.planes[0].filter((p) => p.progress === 56).length;
+  const score = won ? 1000 : 200 + arrived * 200;
+  const speed = (!me && fast ? 3 : 1) * (settings.powerMode === 'standard' ? 1 : 1.6);
+  const counter = settings.cheats.diceControl;
+  const rollAllowed = me && !busy && !stopped && state.phase === 'roll';
 
-export function LudoTable({
-  settings,
-  balance,
-  onExitToLobby,
-  onOpenSettings,
-  onOpenTrainer,
-  onGameReward,
-}: LudoTableProps) {
-  const [state, setState] = useState<LudoState>(() => createLudoState(true, 1));
-  const [isBg, setIsBg] = useState(() => powerManager.isBackgrounded());
-  const [vfx, setVfx] = useState<VfxEvent | null>(null);
-  const vfxId = useRef(0);
-  const vfxTimer = useRef<number | null>(null);
-  const rewardedMatch = useRef(-1);
-
-  const emitVfx = useCallback((kind: VfxEvent['kind'], title?: string, subtitle?: string, accent?: string) => {
-    if (vfxTimer.current !== null) window.clearTimeout(vfxTimer.current);
-    vfxId.current++;
-    setVfx({ id: vfxId.current, kind, title, subtitle, accent });
-    vfxTimer.current = window.setTimeout(() => setVfx(null), 1000);
-  }, []);
-
-  useEffect(() => powerManager.subscribe(setIsBg), []);
   useEffect(() => {
-    return () => {
-      if (vfxTimer.current !== null) window.clearTimeout(vfxTimer.current);
-    };
-  }, []);
+    if (state.phase !== 'finished' || rewarded.current === state.matchId) return;
+    rewarded.current = state.matchId;
+    if (won) {
+      soundEngine.playHuFanfare();
+      triggerHapticPattern('hu_win', settings.hapticsEnabled, settings.powerMode);
+    } else soundEngine.playLose();
+    onGameReward(won, score, coins);
+  }, [state, won, coins, score, settings, onGameReward]);
 
-  // Win settlement
-  useEffect(() => {
-    if (state.phase === 'finished' && state.winner !== null && rewardedMatch.current !== state.matchId) {
-      rewardedMatch.current = state.matchId;
-      const won = state.winner === 0;
-      const delta = (won ? 350 : -100) * settings.cheats.multiplierBoost;
-      if (won) {
-        soundEngine.playHuFanfare();
-        triggerHapticPattern('hu_win', settings.hapticsEnabled, settings.powerMode);
-        emitVfx('mj_hu', '冠军凯旋!', `+${delta} 积分`, '#fde047');
-      } else {
-        soundEngine.playLose();
-      }
-      onGameReward(won, won ? 1000 : 200, delta);
-    }
-  }, [state, settings.cheats.multiplierBoost, settings.hapticsEnabled, settings.powerMode, emitVfx, onGameReward]);
-
-  // AI turn driver
-  useEffect(() => {
-    if (isBg || state.phase === 'finished' || state.currentSeat === 0) return;
-    const timer = window.setTimeout(() => {
-      if (state.phase === 'roll') {
-        soundEngine.playDiceRoll();
-        setState((prev) => rollLudoDice(prev));
-      } else if (state.phase === 'choose_plane') {
-        const pick = chooseLudoAiPlane(state);
-        if (pick !== null) {
-          const res = moveLudoPlane(state, pick);
-          if (res.outcome.capturedCount > 0) {
-            soundEngine.playBomb();
-            triggerHapticPattern('capture', settings.hapticsEnabled, settings.powerMode);
-            emitVfx('capture', '击落战机!', res.outcome.events.join(' '), '#ef4444');
-          } else if (res.outcome.superFlight) {
-            soundEngine.playAirplane();
-            emitVfx('airplane', '超级飞越!', '+12格直达', '#fbbf24');
-          } else {
-            soundEngine.playStepTick();
-          }
-          setState(res.state);
-        }
-      }
-    }, settings.powerMode === 'standard' ? 460 : 260);
-    return () => window.clearTimeout(timer);
-  }, [state, isBg, settings.powerMode, settings.hapticsEnabled, emitVfx]);
-
-  const handleRoll = () => {
-    if (state.phase !== 'roll' || state.currentSeat !== 0) return;
+  const roll = () => {
+    if (state.phase !== 'roll' || stopped || busy) return;
     soundEngine.playDiceRoll();
-    triggerHapticPattern('dice_roll', settings.hapticsEnabled, settings.powerMode);
-    setState((prev) => rollLudoDice(prev, settings.cheats.diceControl));
+    if (me) triggerHapticPattern('dice_roll', settings.hapticsEnabled, settings.powerMode);
+    setLanded('');
+    setToss(true);
+    const next = rollLudoDice(state, me ? counter : 0);
+    setSteps([
+      {
+        delay: (me ? 315 : 240) / speed,
+        run: () => {
+          setToss(false);
+          setState(next);
+          if (next.phase === 'roll') setLanded(LUDO_COLORS[seat].name + '等待起飞');
+        },
+      },
+    ]);
   };
 
-  const handlePlaneClick = (planeId: number) => {
-    if (state.phase !== 'choose_plane' || state.currentSeat !== 0) return;
-    const res = moveLudoPlane(state, planeId);
-    if (res.outcome.capturedCount > 0) {
-      soundEngine.playBomb();
-      triggerHapticPattern('capture', settings.hapticsEnabled, settings.powerMode);
-      emitVfx('capture', '击落敌机!', `返航 ×${res.outcome.capturedCount}`, '#ef4444');
-    } else if (res.outcome.superFlight) {
-      soundEngine.playAirplane();
-      triggerHapticPattern('airplane', settings.hapticsEnabled, settings.powerMode);
-      emitVfx('airplane', '超级飞越!', '直跃12格', '#fbbf24');
-    } else if (res.outcome.finishedNow) {
-      soundEngine.playCoin();
-      triggerHapticPattern('combo', settings.hapticsEnabled, settings.powerMode);
-      emitVfx('burst', '战机抵达!', '再接再厉', '#34d399');
-    } else {
-      soundEngine.playStepTick();
-      triggerHapticPattern('tap', settings.hapticsEnabled, settings.powerMode);
-    }
-    setState(res.state);
+  const fly = (id: number) => {
+    if (busy || stopped || !state.movablePlaneIds.includes(id)) return;
+    const { state: next, outcome: o } = moveLudoPlane(state, id);
+    const steps = flightPath(state, id, next);
+    const queue: TimedStep[] = [];
+    const pilot = LUDO_COLORS[seat].name;
+    steps.forEach((progress, i) => {
+      const launch = o.tookOff,
+        shortcut = i === steps.length - 1 && (o.jumped || o.superFlight);
+      queue.push({
+        delay: (i === 0 ? 0 : shortcut ? 120 : me ? 88 : 65) / speed,
+        run: () => {
+          setFlight({ id, progress, long: launch || shortcut });
+          if (shortcut || launch) {
+            soundEngine.playArcadeEffect('flap', seat);
+            setLanded(launch ? pilot + '起飞' : o.superFlight ? '星标飞越 +12' : '同色连跳 +4');
+          } else if (speed < 2 || i === 0) soundEngine.playStepTick();
+        },
+      });
+    });
+    queue.push({
+      delay: (o.tookOff || o.jumped || o.superFlight ? 285 : 110) / speed,
+      run: () => {
+        setFlight(undefined);
+        setState(next);
+        if (o.capturedCount) {
+          soundEngine.playArcadeEffect('bird', seat);
+          show('capture', pilot + '占位 ×' + o.capturedCount, '对手返回鸟巢', '#ff8b72');
+        } else if (o.finishedNow) {
+          observe('ludo', seat);
+          soundEngine.playCoin();
+          show(
+            'burst',
+            pilot + '抵达',
+            next.planes[seat].filter((p) => p.progress === 56).length + ' / 4 只',
+            '#94ffdb',
+          );
+        } else if (o.superFlight) show('airplane', '超级飞越', pilot + '跨越 12 格', '#ffda68');
+        if (me)
+          triggerHapticPattern(
+            o.capturedCount
+              ? 'capture'
+              : o.finishedNow
+                ? 'combo'
+                : o.tookOff || o.jumped || o.superFlight
+                  ? 'airplane'
+                  : 'tap',
+            settings.hapticsEnabled,
+            settings.powerMode,
+          );
+      },
+    });
+    setSteps(queue);
   };
 
-  const restart = (quick = state.quickTakeoff) => {
-    soundEngine.playCardSnap(2);
-    setState((prev) => createLudoState(quick, prev.matchId + 1));
+  useEffect(() => {
+    if (stopped || busy || state.phase === 'finished' || me) return;
+    const timer = window.setTimeout(
+      () => {
+        if (state.phase === 'roll') roll();
+        else {
+          const id = chooseLudoAiPlane(state);
+          if (id != null) fly(id);
+        }
+      },
+      (state.phase === 'roll' ? 355 : 265) / speed,
+    );
+    return () => window.clearTimeout(timer);
+  }, [state, stopped, busy, speed, me, settings]);
+
+  const restart = () => {
+    cancel();
+    setToss(false);
+    setLanded('');
+    setFlight(undefined);
+    setState(createLudoState(variant ?? state.quickTakeoff, state.matchId + 1));
+    setVariant(null);
   };
-
-  const cheatActive = isAnyCheatActive(settings.cheats);
-
+  const shown = flight
+    ? {
+        ...state,
+        planes: state.planes.map((team, i) =>
+          i !== seat
+            ? team
+            : team.map((p) => (p.id === flight.id ? { ...p, progress: flight.progress } : p)),
+        ),
+      }
+    : state;
+  const mode = state.quickTakeoff ? '5 / 6 点起飞' : '6 点起飞';
   return (
-    <div className={`arc-layout safe-area ludo-bg ${vfxShakeClass(vfx)}`}>
-      <VfxOverlay event={vfx} />
-      <div className="ludo-layout">
-        <aside className="ludo-side">
-          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-            <button type="button" className="btn-chip" onClick={onExitToLobby}>← 大厅</button>
-            <button type="button" className={`btn-chip ${cheatActive ? 'cheat-on' : ''}`} onClick={onOpenTrainer}>⚡</button>
-            <button type="button" className="btn-chip" onClick={onOpenSettings}>设置</button>
+    <div className={'dice-table safe-area airfield ' + vfxShakeClass(effect)}>
+      <VfxOverlay event={effect} />
+      <aside>
+        <div className="dice-nav">
+          <Back onClick={onExitToLobby} />
+          <Coins value={balance} />
+        </div>
+        <section className="dice-panel air-title">
+          <div className="dice-heading">
+            <span>
+              <Bird />
+              候鸟飞行棋
+            </span>
+            <Tool icon={RotateCcw} label="重新开局" onClick={() => setVariant(state.quickTakeoff)} />
           </div>
-          <div className="panel-card" style={{ padding: '8px 10px', gap: 4 }}>
-            <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--gold-bright)' }}>经典飞行棋</div>
-            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>共享积分：{balance}</div>
-            <button
-              type="button"
-              className={`btn-chip ${state.quickTakeoff ? 'active' : ''}`}
-              onClick={() => restart(!state.quickTakeoff)}
+          <button type="button" className="btn-chip" onClick={() => setVariant(!state.quickTakeoff)}>
+            {mode}
+            <span>切换</span>
+          </button>
+        </section>
+        {state.planes.map((team, i) => {
+          const n = team.filter((p) => p.progress >= 56).length;
+          return (
+            <div
+              key={i}
+              className="dice-player"
+              style={{ '--tone': LUDO_COLORS[i].light } as CSSProperties}
+              data-active={seat === i}
             >
-              起飞：{state.quickTakeoff ? '5/6点快开' : '仅6点经典'}
-            </button>
-          </div>
-          <div className="ludo-players-list">
-            {([0, 1, 2, 3] as LudoColor[]).map((c) => {
-              const done = state.planes[c].filter((p) => p.progress >= 56).length;
-              return (
-                <div key={c} className={`ludo-p-card ${state.currentSeat === c ? 'active' : ''}`} style={{ borderColor: LUDO_COLORS[c].hex }}>
-                  <span style={{ color: LUDO_COLORS[c].hex, fontWeight: 800 }}>● {LUDO_COLORS[c].name}</span>
-                  <strong>{done}/4 抵达</strong>
+              <Avatar seat={i} />
+              <div>
+                <b>
+                  {i === 0 ? '我 · 夜鹭' : LUDO_COLORS[i].name}
+                  <span>{n} / 4</span>
+                </b>
+                <div className="air-team">
+                  {team.map((p) => (
+                    <i key={p.id} data-done={p.progress === 56}>
+                      <span style={{ width: ((p.progress + 1) / 57) * 100 + '%' }} />
+                    </i>
+                  ))}
                 </div>
-              );
-            })}
-          </div>
-        </aside>
-
-        <main className="ludo-board-wrap">
-          <LudoBoard state={state} onClickPlane={handlePlaneClick} />
-        </main>
-
-        <aside className="ludo-side">
-          <div className="panel-card" style={{ padding: '10px', alignItems: 'center', gap: 8 }}>
-            <DiceSvg value={state.lastDice} size={56} />
-            <div style={{ fontSize: 12, fontWeight: 700, textAlign: 'center', color: 'var(--gold-bright)' }}>
-              {state.lastEvent}
+              </div>
             </div>
-            {state.currentSeat === 0 && state.phase === 'roll' && (
-              <button type="button" className="btn btn-gold btn-play-ready" style={{ width: '100%' }} onClick={handleRoll}>
-                {settings.cheats.diceControl > 0 ? `🎲 遥控掷 ${settings.cheats.diceControl}` : '🎲 掷骰子'}
-              </button>
-            )}
-            {state.currentSeat === 0 && state.phase === 'choose_plane' && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, justifyContent: 'center' }}>
+          );
+        })}
+      </aside>
+      <main
+        className="dice-board"
+        style={{ '--flight-time': (flight?.long ? 255 : me ? 82 : 60) / speed + 'ms' } as CSSProperties}
+      >
+        <LudoBoard key={state.matchId} state={shown} moving={flight?.id} onClickPlane={fly} />
+        {landed && (
+          <span key={landed} className="air-label">
+            {landed}
+          </span>
+        )}
+      </main>
+      <aside>
+        <div className="dice-nav">
+          <SpeedButton fast={fast} toggle={() => setFast((v) => !v)} />
+          <GameTools {...props} />
+        </div>
+        <section className="dice-panel dice-action air-controls">
+          <strong>
+            {me ? (state.bonusCount > 0 ? '奖励回合' : '轮到你了') : LUDO_COLORS[seat].name + '行动中'}
+          </strong>
+          <DiceTray dice={[state.lastDice]} toss={toss} />
+          {me && !busy && state.phase === 'choose_plane' ? (
+            <>
+              <span className="dice-info">点小鸟或编号出发</span>
+              <div className="air-choose">
                 {state.movablePlaneIds.map((id) => (
-                  <button key={id} type="button" className="btn btn-green" style={{ padding: '6px 10px', fontSize: 12 }} onClick={() => handlePlaneClick(id)}>
-                    选机 #{id + 1}
+                  <button
+                    key={id}
+                    type="button"
+                    className="btn btn-gold"
+                    aria-label={'选择 ' + (id + 1) + ' 号'}
+                    onClick={() => fly(id)}
+                  >
+                    {id + 1}
                   </button>
                 ))}
               </div>
-            )}
-            {state.currentSeat !== 0 && state.phase !== 'finished' && (
-              <span className="center-status-pill">{LUDO_COLORS[state.currentSeat].name} 行动中…</span>
-            )}
-          </div>
-
-          <div className="xq-log-box">
-            <div style={{ fontSize: 10, color: 'var(--gold-bright)', fontWeight: 700, marginBottom: 3 }}>战况播报</div>
+            </>
+          ) : (
+            <>
+              <span className="dice-info">
+                {flight
+                  ? '迁徙中'
+                  : toss
+                    ? '掷骰中…'
+                    : me
+                      ? state.bonusCount
+                        ? '掷出 6 点，再走一次'
+                        : mode
+                      : '同色跳 4 格 · 星标飞 12 格'}
+              </span>
+              <button type="button" className="btn btn-gold" disabled={!rollAllowed} onClick={roll}>
+                <Dices />
+                {me ? (counter ? '遥控掷 ' + counter : '掷骰子') : '等待对手'}
+              </button>
+            </>
+          )}
+        </section>
+        <section className="dice-panel dice-log">
+          <b>
+            <Radio />
+            迁徙记录
+          </b>
+          <div key={state.log[0]}>
             {state.log.map((l, i) => (
-              <div key={i} className="xq-log-line">{l}</div>
+              <p key={i}>{l}</p>
             ))}
           </div>
-          <button type="button" className="btn btn-ghost" style={{ padding: '5px' }} onClick={() => restart()}>重新开局</button>
-        </aside>
-      </div>
-
-      {state.phase === 'finished' && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true">
-          <div className="modal-card" style={{ width: 'min(340px, 90vw)', textAlign: 'center' }}>
-            <div className="modal-header"><h2 className="modal-title">🏆 {LUDO_COLORS[state.winner ?? 0].name} 获胜!</h2></div>
-            <div className="modal-footer" style={{ justifyContent: 'center' }}>
-              <button type="button" className="btn btn-ghost" onClick={onExitToLobby}>返回大厅</button>
-              <button type="button" className="btn btn-gold" onClick={() => restart()}>再来一局</button>
-            </div>
+        </section>
+      </aside>
+      {variant != null && (
+        <RestartDialog onCancel={() => setVariant(null)} onRestart={restart}>
+          <p>新局将重置迁徙进度，请选择起飞规则。</p>
+          <div className="dice-variants">
+            {[true, false].map((q) => (
+              <button
+                type="button"
+                key={String(q)}
+                className={'btn-chip' + (variant === q ? ' active' : '')}
+                onClick={() => setVariant(q)}
+              >
+                {q ? '快速 · 5 或 6 点' : '经典 · 仅 6 点'}
+              </button>
+            ))}
           </div>
-        </div>
+        </RestartDialog>
+      )}
+      {state.winner != null && (
+        <MiniResult
+          title={won ? '迁徙成功' : LUDO_COLORS[state.winner].name + '夺冠'}
+          won={won}
+          summary={'夜鹭抵达 ' + arrived + ' 只 · ' + mode}
+          score={score}
+          coins={coins}
+          onExit={onExitToLobby}
+          onReplay={restart}
+        />
       )}
     </div>
   );

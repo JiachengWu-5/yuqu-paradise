@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { Coins, Dices, Eye, RotateCcw, SlidersHorizontal, Sparkles, Zap } from 'lucide-react';
 import { DEFAULT_CHEATS } from '../platform/storage';
 import { isAnyCheatActive, type CheatSettings, type GameId } from '../platform/types';
+import { soundEngine } from '../platform/soundEngine';
 
 export interface TrainerModalProps {
   context: 'lobby' | GameId;
@@ -15,8 +17,26 @@ export interface TrainerModalProps {
   onClose: () => void;
 }
 
-const MULT_OPTIONS: Array<1 | 2 | 10 | 100> = [1, 2, 10, 100];
-const DICE_OPTIONS: Array<0 | 1 | 2 | 3 | 4 | 5 | 6> = [0, 1, 2, 3, 4, 5, 6];
+const perGame = [
+  ['doudizhu', 'ddzFreezeAi', '智斗鸟贼 · 对手停手', '对手不叫分，也不出牌'],
+  ['mahjong', 'mjFreezeAi', '麻将 · 对手不抢牌', '对手不吃、碰、杠或胡你出的牌'],
+  ['mahjong', 'mjForceFeedWin', '麻将 · 助攻', '听牌后，对手优先打出你需要的牌'],
+  ['uno', 'unoFreezeAi', 'UNO · 免受攻击', '对手不出加牌、跳过或反转牌'],
+  ['xiangqi', 'xqFreezeAi', '象棋 · 让子', '对手不吃车马炮，也不主动将军'],
+  ['match3', 'match3InfiniteMoves', '翠鸟寻宝 · 无限步数', '交换宝石不扣步数'],
+  ['monopoly', 'monopolyGodMode', '湿地大亨 · 资金保障', '掷骰时至少有五万元，免付协作费'],
+] as const;
+const xray: Partial<Record<TrainerModalProps['context'], string>> = {
+  lobby: '显示对手手牌、隐藏牌或可配对图案',
+  doudizhu: '显示对手手牌和底牌',
+  mahjong: '显示对手手牌和牌墙末尾六张牌',
+  uno: '显示对手手牌和牌堆',
+  spider: '显示背面朝上的牌',
+  lianliankan: '持续标出可连的一对图案',
+};
+function limit(value: number) {
+  return Math.max(-99999999, Math.min(999999999, Math.round(value)));
+}
 
 export function TrainerModal({
   context,
@@ -30,199 +50,210 @@ export function TrainerModal({
   specialActionLabel,
   onClose,
 }: TrainerModalProps) {
-  const [customBalance, setCustomBalance] = useState(String(balance));
-  const anyActive = isAnyCheatActive(cheats);
-
-  const applyCustomBalance = () => {
-    const num = Number(customBalance.trim());
-    if (!Number.isFinite(num)) return;
-    const rounded = Math.round(num);
-    onSetBalance(rounded);
-    setCustomBalance(String(rounded));
-  };
-
-  const quickAdd = (delta: number) => {
-    const next = balance + delta;
+  const [custom, setCustom] = useState(String(balance));
+  const [money, setMoney] = useState(false);
+  const isLobby = context === 'lobby';
+  const dice = isLobby || context === 'ludo' || context === 'monopoly';
+  const change = (v: number) => {
+    const next = limit(v);
     onSetBalance(next);
-    setCustomBalance(String(next));
+    setCustom(String(next));
+    soundEngine.playCoin();
   };
-
+  const toggle = (key: keyof Omit<CheatSettings, 'diceControl' | 'multiplierBoost'>) => (
+    <button
+      type="button"
+      className={'btn-chip' + (cheats[key] ? ' active' : '')}
+      aria-pressed={cheats[key]}
+      onClick={() => {
+        soundEngine.playSelectTick();
+        onUpdateCheats({ [key]: !cheats[key] });
+      }}
+    >
+      {cheats[key] ? '已开启' : '已关闭'}
+    </button>
+  );
+  const numeric = Number(custom);
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="作弊修改器">
-      <div className="modal-card">
+    <div className="modal-backdrop" role="dialog" aria-modal aria-label="单机修改器">
+      <div className="modal-card prefs trainer">
         <div className="modal-header">
-          <h2 className="modal-title">⚡ 单机作弊修改器 {anyActive ? '（已启用）' : ''}</h2>
-          <button type="button" className="btn-chip" onClick={onClose}>完成</button>
+          <h2 className="modal-title">
+            <Zap />
+            单机修改器
+          </h2>
+          <div className="pref-switch">
+            <button type="button" aria-pressed={!money} onClick={() => setMoney(false)}>
+              <SlidersHorizontal />
+              玩法
+            </button>
+            <button type="button" aria-pressed={money} onClick={() => setMoney(true)}>
+              <Coins />
+              积分
+            </button>
+          </div>
+          <button type="button" data-dismiss className="btn-chip" onClick={onClose}>
+            完成
+          </button>
         </div>
-
-        <div className="modal-body">
-          {/* 1. 透视眼 */}
-          <section className="trainer-section">
-            <div className="trainer-section-title">1. 透视眼（X-Ray）</div>
-            <div className="config-row">
-              <span>透视 AI 手牌 / 牌墙后6张 / UNO牌堆 / 蜘蛛暗牌 / 连连看高亮一对</span>
-              <button
-                type="button"
-                className={`btn-chip ${cheats.xrayVision ? 'cheat-on' : ''}`}
-                onClick={() => onUpdateCheats({ xrayVision: !cheats.xrayVision })}
-              >
-                {cheats.xrayVision ? '已开启透视' : '已关闭'}
-              </button>
-            </div>
-          </section>
-
-          {/* 2. 游戏专属定身/特技 */}
-          <section className="trainer-section">
-            <div className="trainer-section-title">2. 游戏专属外挂与控局</div>
-
-            {onSpecialAction && specialActionLabel && (
-              <div className="config-row">
-                <span>当前游戏即时特技</span>
+        <div className="modal-body" key={String(money)}>
+          {!money ? (
+            <div className="prefs-list">
+              {onSpecialAction && specialActionLabel && (
                 <button
                   type="button"
-                  className="btn btn-amber"
-                  style={{ padding: '4px 12px', fontSize: 11 }}
-                  onClick={() => { onSpecialAction(); onClose(); }}
+                  className="btn btn-gold"
+                  onClick={() => {
+                    onSpecialAction();
+                    onClose();
+                  }}
                 >
-                  {specialActionLabel}
+                  <Sparkles />
+                  {specialActionLabel.replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').trim()}
                 </button>
-              </div>
-            )}
-
-            {(context === 'lobby' || context === 'doudizhu') && (
-              <>
+              )}
+              {xray[context] && (
                 <div className="config-row">
-                  <span>斗地主定身术（AI不出且不抢地主）</span>
-                  <button type="button" className={`btn-chip ${cheats.ddzFreezeAi ? 'cheat-on' : ''}`} onClick={() => onUpdateCheats({ ddzFreezeAi: !cheats.ddzFreezeAi })}>
-                    {cheats.ddzFreezeAi ? '定身中' : '已关闭'}
-                  </button>
+                  <span>
+                    <b>
+                      <Eye />
+                      透视提示
+                    </b>
+                    <small>{xray[context]}</small>
+                  </span>
+                  {toggle('xrayVision')}
                 </div>
-                {context === 'doudizhu' && onForceDdzLead && (
-                  <div className="config-row">
-                    <span>斗地主即时控权（清空牌墩立刻归我出）</span>
-                    <button type="button" className="btn btn-amber" style={{ padding: '4px 12px', fontSize: 11 }} disabled={!canForceDdzLead} onClick={() => { onForceDdzLead(); onClose(); }}>
-                      立即接管
-                    </button>
+              )}
+              {dice && (
+                <div className="config-row prefs-dice">
+                  <span>
+                    <b>
+                      <Dices />
+                      遥控骰子
+                    </b>
+                    <small>飞行棋和湿地大亨通用</small>
+                  </span>
+                  <div className="chip-group">
+                    {([0, 1, 2, 3, 4, 5, 6] as const).map((n) => (
+                      <button
+                        type="button"
+                        key={n}
+                        aria-pressed={cheats.diceControl === n}
+                        className={'btn-chip' + (cheats.diceControl === n ? ' active' : '')}
+                        onClick={() => onUpdateCheats({ diceControl: n })}
+                      >
+                        {n === 0 ? '随机' : n + '点'}
+                      </button>
+                    ))}
                   </div>
-                )}
-              </>
-            )}
-
-            {(context === 'lobby' || context === 'mahjong') && (
-              <>
+                </div>
+              )}
+              {perGame.map(
+                ([game, key, title, description]) =>
+                  (isLobby || game === context) && (
+                    <div className="config-row" key={key}>
+                      <span>
+                        <b>{title}</b>
+                        <small>{description}</small>
+                      </span>
+                      {toggle(key)}
+                    </div>
+                  ),
+              )}
+              {context === 'doudizhu' && onForceDdzLead && (
                 <div className="config-row">
-                  <span>麻将定身术（禁 AI 吃/碰/杠/胡玩家牌）</span>
-                  <button type="button" className={`btn-chip ${cheats.mjFreezeAi ? 'cheat-on' : ''}`} onClick={() => onUpdateCheats({ mjFreezeAi: !cheats.mjFreezeAi })}>
-                    {cheats.mjFreezeAi ? '定身中' : '已关闭'}
+                  <span>
+                    <b>接管出牌权</b>
+                    <small>清空牌墩，立即轮到你出牌</small>
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-chip active"
+                    disabled={!canForceDdzLead}
+                    onClick={() => {
+                      onForceDdzLead();
+                      onClose();
+                    }}
+                  >
+                    立即接管
                   </button>
                 </div>
-                <div className="config-row">
-                  <span>麻将强制点炮（听牌时AI优先喂胡）</span>
-                  <button type="button" className={`btn-chip ${cheats.mjForceFeedWin ? 'cheat-on' : ''}`} onClick={() => onUpdateCheats({ mjForceFeedWin: !cheats.mjForceFeedWin })}>
-                    {cheats.mjForceFeedWin ? '喂胡中' : '已关闭'}
-                  </button>
-                </div>
-              </>
-            )}
-
-            {(context === 'lobby' || context === 'uno') && (
+              )}
+            </div>
+          ) : (
+            <div className="prefs-list">
               <div className="config-row">
-                <span>UNO 定身术（禁 AI 打 +2/+4/跳过/反转）</span>
-                <button type="button" className={`btn-chip ${cheats.unoFreezeAi ? 'cheat-on' : ''}`} onClick={() => onUpdateCheats({ unoFreezeAi: !cheats.unoFreezeAi })}>
-                  {cheats.unoFreezeAi ? '定身中' : '已关闭'}
-                </button>
-              </div>
-            )}
-
-            {(context === 'lobby' || context === 'xiangqi') && (
-              <div className="config-row">
-                <span>象棋定身术（AI 被动防守不吃车马炮）</span>
-                <button type="button" className={`btn-chip ${cheats.xqFreezeAi ? 'cheat-on' : ''}`} onClick={() => onUpdateCheats({ xqFreezeAi: !cheats.xqFreezeAi })}>
-                  {cheats.xqFreezeAi ? '定身中' : '已关闭'}
-                </button>
-              </div>
-            )}
-
-            {(context === 'lobby' || context === 'ludo' || context === 'monopoly') && (
-              <div className="config-row">
-                <span>🎯 遥控骰子（飞行棋 &amp; 大富翁通用）</span>
+                <span>
+                  <b>大厅积分 {balance.toLocaleString('en-US')}</b>
+                </span>
                 <div className="chip-group">
-                  {DICE_OPTIONS.map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      className={`btn-chip ${cheats.diceControl === n ? (n > 0 ? 'cheat-on' : 'active') : ''}`}
-                      onClick={() => onUpdateCheats({ diceControl: n })}
-                    >
-                      {n === 0 ? '随机' : `${n}点`}
+                  {[1000, 10000, 100000].map((n) => (
+                    <button type="button" className="btn-chip" key={n} onClick={() => change(balance + n)}>
+                      +{n.toLocaleString('en-US')}
                     </button>
                   ))}
                 </div>
               </div>
-            )}
-
-            {(context === 'lobby' || context === 'monopoly') && (
               <div className="config-row">
-                <span>💰 大富翁神豪模式（资金保底¥5万 + 全局免租）</span>
-                <button type="button" className={`btn-chip ${cheats.monopolyGodMode ? 'cheat-on' : ''}`} onClick={() => onUpdateCheats({ monopolyGodMode: !cheats.monopolyGodMode })}>
-                  {cheats.monopolyGodMode ? '神豪开启' : '已关闭'}
-                </button>
-              </div>
-            )}
-
-            {(context === 'lobby' || context === 'match3') && (
-              <div className="config-row">
-                <span>♾️ 对对碰无限步数</span>
-                <button type="button" className={`btn-chip ${cheats.match3InfiniteMoves ? 'cheat-on' : ''}`} onClick={() => onUpdateCheats({ match3InfiniteMoves: !cheats.match3InfiniteMoves })}>
-                  {cheats.match3InfiniteMoves ? '已开启' : '已关闭'}
-                </button>
-              </div>
-            )}
-
-            {(context === 'lobby' || context === 'dressup') && (
-              <div className="config-row">
-                <span>👑 换装评分必得 SSS 满星</span>
-                <button type="button" className={`btn-chip ${cheats.dressupPerfectScore ? 'cheat-on' : ''}`} onClick={() => onUpdateCheats({ dressupPerfectScore: !cheats.dressupPerfectScore })}>
-                  {cheats.dressupPerfectScore ? '必得SSS' : '已关闭'}
-                </button>
-              </div>
-            )}
-          </section>
-
-          {/* 3. 积分与倍率修改 */}
-          <section className="trainer-section">
-            <div className="trainer-section-title">3. 共享积分与倍率修改</div>
-            <div className="config-row">
-              <span>当前积分：<strong style={{ color: 'var(--gold-bright)' }}>{balance}</strong></span>
-              <div className="chip-group">
-                <button type="button" className="btn-chip" onClick={() => quickAdd(1000)}>+1,000</button>
-                <button type="button" className="btn-chip" onClick={() => quickAdd(10000)}>+10,000</button>
-                <button type="button" className="btn-chip" onClick={() => quickAdd(100000)}>+100,000</button>
-              </div>
-            </div>
-            <div className="config-row">
-              <span>自定义积分</span>
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <input type="number" className="trainer-input" value={customBalance} onChange={(e) => setCustomBalance(e.target.value)} />
-                <button type="button" className="btn btn-gold" style={{ padding: '4px 12px', fontSize: 11 }} onClick={applyCustomBalance}>修改</button>
-              </div>
-            </div>
-            <div className="config-row">
-              <span>结算倍率加成（十合一通用）</span>
-              <div className="chip-group">
-                {MULT_OPTIONS.map((m) => (
-                  <button key={m} type="button" className={`btn-chip ${cheats.multiplierBoost === m ? (m > 1 ? 'cheat-on' : 'active') : ''}`} onClick={() => onUpdateCheats({ multiplierBoost: m })}>
-                    ×{m}{m === 1 ? '正常' : ''}
+                <span>
+                  <b>自定义积分</b>
+                </span>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (custom && Number.isFinite(numeric)) change(numeric);
+                  }}
+                >
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    className="trainer-input"
+                    aria-label="自定义积分"
+                    value={custom}
+                    onChange={(e) => setCustom(e.target.value)}
+                  />
+                  <button
+                    type="submit"
+                    className="btn-chip active"
+                    disabled={!custom || !Number.isFinite(numeric) || numeric === balance}
+                  >
+                    修改
                   </button>
-                ))}
+                </form>
+              </div>
+              <div className="config-row">
+                <span>
+                  <b>结算倍率</b>
+                  <small>提高积分奖励和扣分数额</small>
+                </span>
+                <div className="chip-group">
+                  {([1, 2, 10, 100] as const).map((n) => (
+                    <button
+                      type="button"
+                      key={n}
+                      aria-pressed={cheats.multiplierBoost === n}
+                      className={'btn-chip' + (cheats.multiplierBoost === n ? ' active' : '')}
+                      onClick={() => onUpdateCheats({ multiplierBoost: n })}
+                    >
+                      ×{n}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
-          </section>
+          )}
         </div>
-
-        <div className="modal-footer">
-          <button type="button" className="btn btn-ghost" onClick={() => onUpdateCheats({ ...DEFAULT_CHEATS })} disabled={!anyActive}>全部恢复正常</button>
-          <button type="button" className="btn btn-gold" onClick={onClose}>保存并返回</button>
+        <div className="modal-footer prefs-footer">
+          <span>{isAnyCheatActive(cheats) ? '修改已生效' : '使用原始规则'}</span>
+          <button
+            type="button"
+            className="btn-chip"
+            onClick={() => onUpdateCheats({ ...DEFAULT_CHEATS })}
+            disabled={!isAnyCheatActive(cheats)}
+          >
+            <RotateCcw />
+            恢复全部规则
+          </button>
         </div>
       </div>
     </div>

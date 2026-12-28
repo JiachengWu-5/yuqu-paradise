@@ -19,10 +19,10 @@ export const LUDO_COLORS: ReadonlyArray<{
   startTrack: number;
   homeEntryTrack: number;
 }> = [
-  { name: '红方(我)', hex: '#ef4444', dark: '#991b1b', light: '#fecaca', startTrack: 0, homeEntryTrack: 50 },
-  { name: '黄方AI', hex: '#eab308', dark: '#a16207', light: '#fef08a', startTrack: 13, homeEntryTrack: 11 },
-  { name: '蓝方AI', hex: '#3b82f6', dark: '#1d4ed8', light: '#bfdbfe', startTrack: 26, homeEntryTrack: 24 },
-  { name: '绿方AI', hex: '#22c55e', dark: '#15803d', light: '#bbf7d0', startTrack: 39, homeEntryTrack: 37 },
+  { name: '夜鹭队', hex: '#ef4444', dark: '#991b1b', light: '#fecaca', startTrack: 0, homeEntryTrack: 50 },
+  { name: '红耳鹎队', hex: '#eab308', dark: '#a16207', light: '#fef08a', startTrack: 13, homeEntryTrack: 11 },
+  { name: '八哥队', hex: '#3b82f6', dark: '#1d4ed8', light: '#bfdbfe', startTrack: 26, homeEntryTrack: 24 },
+  { name: '翠鸟队', hex: '#22c55e', dark: '#15803d', light: '#bbf7d0', startTrack: 39, homeEntryTrack: 37 },
 ];
 
 export interface LudoPlane {
@@ -78,8 +78,8 @@ export function createLudoState(quickTakeoff = true, matchId = 1): LudoState {
     planes,
     movablePlaneIds: [],
     winner: null,
-    lastEvent: '请红方掷骰子开始！',
-    log: ['飞行棋准备就绪，红方先手。'],
+    lastEvent: '掷骰子，准备起飞',
+    log: ['夜鹭先飞，四只鸟先到越冬地获胜。'],
     matchId,
   };
 }
@@ -112,7 +112,7 @@ export function rollLudoDice(state: LudoState, forcedDice = 0): LudoState {
 
   if (movable.length === 0) {
     const nextSeat = ((state.currentSeat + 1) % 4) as LudoColor;
-    const msg = `${name}掷出 ${dice} 点，无可起飞/移动战机，轮到${LUDO_COLORS[nextSeat].name}`;
+    const msg = `${name} ${dice} 点，等待起飞`;
     return {
       ...state,
       lastDice: dice,
@@ -125,7 +125,7 @@ export function rollLudoDice(state: LudoState, forcedDice = 0): LudoState {
     };
   }
 
-  const msg = `${name}掷出 ${dice} 点，请选择战机移动`;
+  const msg = `${name}掷出 ${dice} 点`;
   return {
     ...state,
     lastDice: dice,
@@ -199,7 +199,7 @@ export function moveLudoPlane(
   if (plane.progress === -1) {
     nextProgress = 0;
     tookOff = true;
-    events.push(`${LUDO_COLORS[seat].name} #${planeId + 1} 起飞!`);
+    events.push(`${LUDO_COLORS[seat].name} ${planeId + 1} 号起飞`);
   } else {
     let raw = plane.progress + dice;
     if (raw > FINISH_PROGRESS) {
@@ -210,7 +210,7 @@ export function moveLudoPlane(
 
     if (nextProgress === FINISH_PROGRESS) {
       finishedNow = true;
-      events.push(`${LUDO_COLORS[seat].name} #${planeId + 1} 凯旋抵达终点!`);
+      events.push(`${LUDO_COLORS[seat].name} ${planeId + 1} 号抵达越冬地`);
     } else if (nextProgress <= MAX_OUTER_PROGRESS) {
       // Capture at landing
       const landIdx = planeTrackIndex(seat, nextProgress)!;
@@ -226,13 +226,13 @@ export function moveLudoPlane(
           nextProgress += 12;
           const destIdx = planeTrackIndex(seat, nextProgress)!;
           capturedCount += captureAtTrack(planes, seat, destIdx);
-          events.push(`✈️ 超级飞越! 直跃12格`);
+          events.push(`${LUDO_COLORS[seat].name}飞越 12 格`);
         } else if (nextProgress + 4 <= MAX_OUTER_PROGRESS) {
           jumped = true;
           nextProgress += 4;
           const destIdx = planeTrackIndex(seat, nextProgress)!;
           capturedCount += captureAtTrack(planes, seat, destIdx);
-          events.push(`↗ 同色跳跃 +4格`);
+          events.push(`${LUDO_COLORS[seat].name}同色跳 4 格`);
         }
       }
     }
@@ -244,14 +244,14 @@ export function moveLudoPlane(
     capturedCount += captureAtTrack(planes, seat, startIdx);
   }
   if (capturedCount > 0) {
-    events.push(`💥 击落敌机 ×${capturedCount}!`);
+    events.push(`抢先占位 ×${capturedCount}`);
   }
 
   planes[seat][planeId] = { ...plane, progress: nextProgress };
 
   const allDone = planes[seat].every((p) => p.progress >= FINISH_PROGRESS);
   if (allDone) {
-    const msg = `🏆 ${LUDO_COLORS[seat].name} 四机全部凯旋，夺得冠军!`;
+    const msg = `${LUDO_COLORS[seat].name}完成迁徙，夺得冠军`;
     return {
       state: {
         ...state,
@@ -272,8 +272,8 @@ export function moveLudoPlane(
   const summary =
     events.length > 0
       ? events.join(' · ')
-      : `${LUDO_COLORS[seat].name} #${planeId + 1} 前进 ${dice} 格`;
-  const turnNote = earnedExtraRoll ? ' (掷6再投一次!)' : '';
+      : `${LUDO_COLORS[seat].name} ${planeId + 1} 号前进 ${dice} 格`;
+  const turnNote = earnedExtraRoll ? ' · 再掷一次' : '';
 
   return {
     state: {
@@ -288,6 +288,17 @@ export function moveLudoPlane(
     },
     outcome: { planeId, events, tookOff, jumped, superFlight, capturedCount, finishedNow },
   };
+}
+
+/** Progress values visited in order, including overshoot and shortcut endpoints. */
+export function flightPath(state:LudoState, planeId:number, next:LudoState):number[] {
+  if (state.phase!=='choose_plane'||!state.lastDice||!state.movablePlaneIds.includes(planeId)) return [];
+  const start=state.planes[state.currentSeat][planeId].progress;
+  const end=next.planes[state.currentSeat][planeId].progress;
+  if (start<0) return [end];
+  const steps=Array.from({length:state.lastDice},(_,i)=>FINISH_PROGRESS-Math.abs(FINISH_PROGRESS-start-i-1));
+  if(steps.at(-1)!==end) steps.push(end);
+  return steps;
 }
 
 /** Smart heuristic AI selector for Ludo */

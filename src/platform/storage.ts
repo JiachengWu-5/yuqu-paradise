@@ -1,9 +1,6 @@
-import type {
-  AppSettings,
-  CheatSettings,
-  MatchHistoryItem,
-  PlayerStats,
-} from './types';
+import type { AppSettings, CheatSettings, MatchHistoryItem, PlayerStats } from './types';
+
+import { gameIds } from './types';
 
 const SETTINGS_KEY = 'qingyi.settings.v1';
 const STATS_KEY = 'qingyi.stats.v1';
@@ -18,7 +15,6 @@ export const DEFAULT_CHEATS: CheatSettings = {
   diceControl: 0,
   monopolyGodMode: false,
   match3InfiniteMoves: false,
-  dressupPerfectScore: false,
   multiplierBoost: 1,
 };
 
@@ -61,8 +57,7 @@ export function loadSettings(): AppSettings {
     if (!raw) return { ...DEFAULT_SETTINGS, cheats: { ...DEFAULT_CHEATS } };
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
     const lv = Number(parsed.xiangqiLevel);
-    const xiangqiLevel =
-      lv >= 1 && lv <= 6 ? (Math.round(lv) as AppSettings['xiangqiLevel']) : 3;
+    const xiangqiLevel = lv >= 1 && lv <= 6 ? (Math.round(lv) as AppSettings['xiangqiLevel']) : 3;
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
@@ -85,19 +80,63 @@ export function saveSettings(settings: AppSettings): void {
   }
 }
 
+// Older saves include 24 recent results and all-time totals. Rebuild only
+// known runs, without replaying any rewards. New counters are independent
+// of the size of this log and survive the later eviction of old matches.
+function restoreGameStats(saved: PlayerStats['arcadeStats'], history: MatchHistoryItem[]) {
+  const stats = { ...saved };
+  for (const id of gameIds) {
+    const prior = stats[id];
+    if (
+      prior &&
+      Number.isSafeInteger(prior.currentStreak) &&
+      prior.currentStreak >= 0 &&
+      Number.isSafeInteger(prior.maxStreak) &&
+      prior.maxStreak >= prior.currentStreak
+    )
+      continue;
+    const entries = history.filter((h) => h.game === id);
+    if (!prior && !entries.length) continue;
+    const played = prior?.played ?? entries.length;
+    const won = prior?.won ?? entries.filter((h) => h.won).length;
+    let current = 0,
+      peak = 0;
+    if (played === won) {
+      current = peak = won;
+    } else {
+      for (const h of entries.reverse()) {
+        current = nextStreak(current, h);
+        peak = Math.max(peak, current);
+      }
+    }
+    stats[id] = {
+      played,
+      won,
+      bestScore: prior?.bestScore ?? Math.max(0, ...entries.map((h) => h.score ?? h.netDelta)),
+      currentStreak: current,
+      maxStreak: peak,
+    };
+  }
+  return stats;
+}
+
+function nextStreak(current: number, result: MatchHistoryItem) {
+  return result.draw ? current : result.won ? current + 1 : 0;
+}
+
 export function loadStats(): PlayerStats {
   try {
     const raw = localStorage.getItem(STATS_KEY);
     if (!raw) return { ...DEFAULT_STATS, history: [], arcadeStats: {} };
     const parsed = JSON.parse(raw) as Partial<PlayerStats>;
+    const history = Array.isArray(parsed.history)
+      ? parsed.history.filter((h) => h && typeof h.won === 'boolean').slice(0, 24)
+      : [];
     return {
       ...DEFAULT_STATS,
       ...parsed,
-      history: Array.isArray(parsed.history) ? parsed.history : [],
-      arcadeStats:
-        parsed.arcadeStats && typeof parsed.arcadeStats === 'object'
-          ? parsed.arcadeStats
-          : {},
+      history,
+      arcadeStats: restoreGameStats(parsed.arcadeStats, history),
     };
   } catch {
     return { ...DEFAULT_STATS, history: [], arcadeStats: {} };
@@ -112,10 +151,7 @@ export function saveStats(stats: PlayerStats): void {
   }
 }
 
-export function setPlayerBalance(
-  prev: PlayerStats,
-  newBalance: number,
-): PlayerStats {
+export function setPlayerBalance(prev: PlayerStats, newBalance: number): PlayerStats {
   const safe = Number.isFinite(newBalance)
     ? Math.max(-99999999, Math.min(999999999, Math.round(newBalance)))
     : prev.balance;
@@ -124,47 +160,42 @@ export function setPlayerBalance(
   return next;
 }
 
-export function recordMatchStats(
-  prev: PlayerStats,
-  entry: MatchHistoryItem,
-): PlayerStats {
+export function recordMatchStats(prev: PlayerStats, entry: MatchHistoryItem): PlayerStats {
   const gamesPlayed = prev.gamesPlayed + 1;
   const gamesWon = prev.gamesWon + (entry.won ? 1 : 0);
   const isDdz = entry.game === 'doudizhu';
   const isMj = entry.game === 'mahjong';
   const isUno = entry.game === 'uno';
   const isXq = entry.game === 'xiangqi';
-  const landlordWins =
-    prev.landlordWins +
-    (isDdz && entry.won && entry.role === 'landlord' ? 1 : 0);
-  const peasantWins =
-    prev.peasantWins +
-    (isDdz && entry.won && entry.role === 'peasant' ? 1 : 0);
+  const landlordWins = prev.landlordWins + (isDdz && entry.won && entry.role === 'landlord' ? 1 : 0);
+  const peasantWins = prev.peasantWins + (isDdz && entry.won && entry.role === 'peasant' ? 1 : 0);
   const mahjongPlayed = prev.mahjongPlayed + (isMj ? 1 : 0);
   const mahjongWins = prev.mahjongWins + (isMj && entry.won ? 1 : 0);
   const unoPlayed = prev.unoPlayed + (isUno ? 1 : 0);
   const unoWins = prev.unoWins + (isUno && entry.won ? 1 : 0);
   const xiangqiPlayed = prev.xiangqiPlayed + (isXq ? 1 : 0);
   const xiangqiWins = prev.xiangqiWins + (isXq && entry.won ? 1 : 0);
-  const currentStreak = entry.won ? prev.currentStreak + 1 : 0;
+  const currentStreak = nextStreak(prev.currentStreak, entry);
   const maxStreak = Math.max(prev.maxStreak, currentStreak);
-  const highestSingleWin = Math.max(
-    prev.highestSingleWin,
-    entry.netDelta > 0 ? entry.netDelta : 0,
-  );
+  const highestSingleWin = Math.max(prev.highestSingleWin, entry.netDelta > 0 ? entry.netDelta : 0);
   const balance = prev.balance + entry.netDelta;
   const history = [entry, ...prev.history].slice(0, 24);
   const prevArc = prev.arcadeStats?.[entry.game] ?? {
     played: 0,
     won: 0,
     bestScore: 0,
+    currentStreak: 0,
+    maxStreak: 0,
   };
+  const gameStreak = nextStreak(prevArc.currentStreak, entry);
   const arcadeStats = {
     ...(prev.arcadeStats ?? {}),
     [entry.game]: {
       played: prevArc.played + 1,
+      currentStreak: gameStreak,
+      maxStreak: Math.max(prevArc.maxStreak, gameStreak),
       won: prevArc.won + (entry.won ? 1 : 0),
-      bestScore: Math.max(prevArc.bestScore, Math.max(0, entry.netDelta)),
+      bestScore: Math.max(prevArc.bestScore, entry.score ?? entry.netDelta, 0),
     },
   };
   const next: PlayerStats = {

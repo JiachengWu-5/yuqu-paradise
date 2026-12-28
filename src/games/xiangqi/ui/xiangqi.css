@@ -1,0 +1,435 @@
+.xq-layout {
+  --ink: #182a29df;
+  --xq-line: #70411f;
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  isolation: isolate;
+  align-items: stretch;
+  grid-template-columns: minmax(0, 1fr) min(87dvh, 54vw) minmax(0, 1fr);
+  gap: clamp(7px, 2.35vw, 46px);
+  padding: max(1.4dvh, env(safe-area-inset-top)) max(2vw, env(safe-area-inset-right))
+    max(1.4dvh, env(safe-area-inset-bottom)) max(2vw, env(safe-area-inset-left));
+  background:
+    linear-gradient(0deg, #38251023, #142b2d12),
+    url('/art/ink.webp') center/cover;
+  color: #fff7df;
+  font-size: var(--normal);
+}
+.xq-board-col,
+.xq-board-wrap {
+  display: grid;
+  position: relative;
+  place-items: center;
+  min-height: 0;
+  min-width: 0;
+}
+.xq-board-wrap {
+  width: 100%;
+  aspect-ratio: 524/580;
+  border-radius: 3.5%;
+  background: #5d3018;
+  box-shadow:
+    0 2px 0 #3d2013,
+    0 6px 14px #2721147d,
+    inset 0 1px 2px #ffd07b;
+}
+.xq-board-svg {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  touch-action: manipulation;
+  overflow: visible;
+}
+.xq-board-bg {
+  fill: url(#xqWoodGrad);
+  stroke: #b77639;
+  stroke-width: 3;
+}
+.xq-river-text {
+  font:
+    800 31px 'KaiTi',
+    'STKaiti',
+    'SimSun',
+    serif;
+  letter-spacing: 6px;
+  fill: #66330c;
+}
+.xq-aside {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 1.9dvh, 20px);
+  width: min(100%, 55dvh, 365px);
+  justify-self: center;
+  padding-block: 2.3dvh;
+}
+.xq-nav,
+.xq-player,
+.xq-levels button,
+.xq-log > strong,
+.xq-log > div,
+.xq-taken {
+  display: flex;
+  align-items: center;
+}
+.xq-nav {
+  justify-content: space-between;
+}
+.xq-nav > span,
+.xq-aside .game-tool {
+  color: #fff5d9;
+  background: var(--ink);
+  border: 1px solid #eed8aa75;
+  box-shadow: 0 3px 8px #1928272b;
+}
+.xq-nav > span {
+  padding: 0.55em 0.84em;
+  border-radius: 2em;
+  font-weight: 700;
+  font-size: var(--small);
+}
+.xq-aside .game-tools {
+  gap: min(1.4vw, 14px);
+}
+.xq-player,
+.xq-status,
+.xq-log,
+.xq-levels {
+  background: var(--ink);
+  border: 1px solid #ecd198a3;
+  box-shadow: 0 5px 14px #19191f23;
+  border-radius: var(--curve);
+}
+.xq-player {
+  flex: none;
+  padding: 0.71em 0.8em;
+  gap: 0.75em;
+}
+.xq-player.turn {
+  box-shadow:
+    0 0 0 1.5px #ffdb81,
+    0 4px 18px #6e451b41;
+  border-color: #fff5b9;
+}
+.xq-player > i,
+.xq-taken span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  font-weight: 900;
+  font-family: 'KaiTi', 'STKaiti', 'SimSun', serif;
+  color: #242921;
+  background: radial-gradient(ellipse at 35% 25%, #fff8e4, #f1cb89);
+  border-radius: 50%;
+  outline: 0.07em solid currentColor;
+  outline-offset: -0.19em;
+  box-shadow: 0 2px #9c5b2a;
+}
+.xq-player > i {
+  font-size: 1.65em;
+  width: 1.92em;
+  height: 1.92em;
+  font-style: normal;
+}
+.xq-red i:not(.coins i),
+.xq-taken span.red {
+  color: #b53420;
+}
+.xq-player > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.32em;
+}
+.xq-player small,
+.xq-log small,
+.xq-log em {
+  font-size: var(--small);
+  font-style: normal;
+  color: #f2e2bd;
+}
+.xq-player .coins {
+  font-size: 0.92em;
+}
+.xq-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 0.34em;
+  gap: 0.3em;
+}
+.xq-levels button {
+  min-height: var(--control);
+  border-radius: 0.65em;
+  font-size: var(--small);
+  gap: 0.32em;
+  background: #fff2d615;
+  justify-content: center;
+  white-space: nowrap;
+}
+.xq-levels b {
+  color: #fad37c;
+}
+.xq-levels button[aria-pressed='true'] {
+  background: linear-gradient(#ffe9a4, #e8ab4d);
+  color: #43230f;
+}
+.xq-levels [aria-pressed='true'] b {
+  color: #a84013;
+}
+.xq-taken {
+  flex-wrap: wrap;
+  gap: 0.38em;
+}
+.xq-taken span {
+  position: relative;
+  width: 1.9em;
+  height: 1.9em;
+  font-size: var(--normal);
+}
+.xq-taken sup {
+  position: absolute;
+  top: -0.15em;
+  right: -0.17em;
+  background: #272b21;
+  font: 700 0.7em system-ui;
+  border-radius: 50%;
+  padding: 0 0.28em;
+  color: white;
+}
+.xq-log {
+  flex: 1;
+  padding: 0.7em 0.95em;
+  overflow: auto;
+  font-size: var(--small);
+  line-height: 1.6;
+}
+.xq-log > strong {
+  color: #ffe4a0;
+  font-size: 1.12em;
+  justify-content: space-between;
+  margin-bottom: 0.32em;
+  border-bottom: 1px solid #fff2d72a;
+  padding-bottom: 0.25em;
+}
+.xq-log > div {
+  gap: 0.65em;
+  line-height: 1.75;
+}
+.xq-log > div[data-side='red'] b {
+  color: #ff9284;
+}
+.xq-log > div small {
+  width: 2em;
+  color: #c2ccbd;
+}
+.xq-log em {
+  margin-left: auto;
+}
+.xq-status {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  text-align: center;
+}
+.xq-status b {
+  font-size: 1.16em;
+  color: #ffe39a;
+}
+.xq-status span {
+  font-size: var(--small);
+  color: #ffefc5;
+}
+.xq-status.danger {
+  background: #932918e8;
+}
+.xq-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.66em;
+}
+.xq-actions .btn {
+  min-width: 0;
+  min-height: calc(var(--control) * 1.25);
+  padding-inline: 0.2em;
+}
+.xq-actions button:first-child {
+  grid-column: 1/-1;
+}
+.xq-actions button:not(:first-child) {
+  background: #1c2826ee;
+  border: 1px solid #ffedce82;
+}
+.xq-actions button:last-child {
+  color: #ffe3c4;
+  background: #793224;
+}
+.xq-actions button:disabled {
+  opacity: 1;
+  color: #efe5cf96;
+  background: #353c34bd;
+  box-shadow: none;
+  border-color: #eee0c26b;
+}
+.xq-moving {
+  animation: xq-move 0.26s cubic-bezier(0.21, 0.7, 0.19, 1) both;
+}
+.xq-target,
+.xq-capture-target {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: xq-target 0.34s ease both;
+}
+.xq-capture-target {
+  animation:
+    xq-target 0.25s ease both,
+    xq-spin 4s linear infinite;
+}
+.xq-crack {
+  opacity: 0;
+  animation: xq-hit 0.43s ease-out 0.16s;
+}
+.xq-hint {
+  animation: xq-line 0.72s linear infinite;
+}
+@keyframes xq-move {
+  0% {
+    transform: translate(var(--move-x), var(--move-y));
+  }
+  78% {
+    transform: scale(1.08);
+  }
+  91% {
+    transform: scale(0.94);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes xq-target {
+  from {
+    transform: scale(0.65);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(1.18);
+  }
+}
+@keyframes xq-spin {
+  to {
+    stroke-dashoffset: -170;
+  }
+}
+@keyframes xq-line {
+  to {
+    stroke-dashoffset: -30;
+  }
+}
+@keyframes xq-hit {
+  0% {
+    transform: scale(0.65);
+    opacity: 0;
+  }
+  24% {
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+@media (max-aspect-ratio: 1.62) {
+  .xq-layout {
+    gap: 0.88vw;
+    padding-inline: 1.2vw;
+    grid-template-columns: minmax(0, 1fr) min(87dvh, 53vw) minmax(0, 1fr);
+  }
+  .xq-aside {
+    font-size: clamp(12px, 1.54vw, 18px);
+    --small: clamp(10px, 1.3vw, 16px);
+    --normal: clamp(12px, 1.52vw, 18px);
+  }
+  .xq-player {
+    padding: 0.56em 0.4em;
+    gap: 0.5em;
+  }
+  .xq-levels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .xq-aside .game-tools {
+    gap: 0.55em;
+  }
+  .xq-status {
+    max-height: 20dvh;
+    margin-top: auto;
+  }
+  .xq-actions {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 710px) {
+  .xq-layout {
+    gap: 1.1vw;
+    padding-inline: 1.3vw;
+    grid-template-columns: minmax(0, 1fr) min(87dvh, 51vw) minmax(0, 1fr);
+  }
+  .xq-aside {
+    gap: 4px;
+    --small: 10px;
+    padding-block: 1.2dvh;
+  }
+  .xq-action,
+  .xq-player {
+    padding: 0.5em;
+    gap: 0.38em;
+  }
+  .xq-levels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 3px;
+    gap: 3px;
+  }
+  .xq-levels button {
+    min-height: 25px;
+  }
+  .xq-nav > span {
+    padding: 0.48em 0.56em;
+  }
+  .xq-status b {
+    font-size: 0.98em;
+  }
+  .xq-actions {
+    gap: 0.4em;
+  }
+  .xq-actions button.btn {
+    min-height: calc(var(--control) * 1.1);
+  }
+  .xq-taken span {
+    font-size: 10px;
+  }
+  .xq-log {
+    padding: 0.4em 0.55em;
+  }
+  .xq-aside .game-tools {
+    gap: 5px;
+  }
+}
+html[data-power='oled-eco'] .xq-aside {
+  --ink: #111;
+}
+html[data-power='oled-eco'] .xq-board-bg {
+  fill: #38291e;
+}
+html[data-power='oled-eco'] .xq-board-svg {
+  --xq-line: #c59960;
+}
+html[data-power='oled-eco'] .xq-river-text {
+  fill: #e0bf89;
+}
+.xq-player > i > .bird-icon {
+  width: 1.59em;
+  filter: drop-shadow(0 1px 1px #28150d33);
+}

@@ -1,7 +1,11 @@
+import { useState } from 'react';
+import { castFor, portraitDeck } from '../../birds/seatPortraits';
 import { getRole, SEAT_NAMES } from '../engine/types';
 import type { UseDouDizhuGameReturn } from '../hooks/useDouDizhuGame';
-import { isAnyCheatActive, type AppSettings, type PowerMode } from '../../../platform/types';
-import { soundEngine } from '../../../platform/soundEngine';
+import type { AppSettings } from '../../../platform/types';
+import { Avatar, GameBar } from '../../../ui/Tools';
+import { Bot, ChartNoAxesColumn, ArrowDownWideNarrow } from 'lucide-react';
+import './poker.css';
 import { ActionBar } from './ActionBar';
 import { CardCounterBar } from './CardCounterBar';
 import { OpponentSeat } from './OpponentSeat';
@@ -20,18 +24,6 @@ export interface DouDizhuTableProps {
   onOpenTrainer: () => void;
 }
 
-const POWER_NEXT: Record<PowerMode, PowerMode> = {
-  standard: 'eco',
-  eco: 'oled-eco',
-  'oled-eco': 'standard',
-};
-
-const POWER_SHORT: Record<PowerMode, string> = {
-  standard: '标准',
-  eco: '省电',
-  'oled-eco': 'OLED',
-};
-
 export function DouDizhuTable({
   game,
   settings,
@@ -42,9 +34,11 @@ export function DouDizhuTable({
   onOpenTrainer,
 }: DouDizhuTableProps) {
   const { state } = game;
+  const [portraits] = useState(() => portraitDeck());
+  const cast = castFor(portraits, state.matchId, 3);
   const landlordDecided = state.landlordSeat !== null;
   const xray = settings.cheats.xrayVision;
-  const cheatActive = isAnyCheatActive(settings.cheats);
+
   const playerRole = landlordDecided ? getRole(0, state.landlordSeat) : null;
   const rightRole = landlordDecided ? getRole(1, state.landlordSeat) : null;
   const leftRole = landlordDecided ? getRole(2, state.landlordSeat) : null;
@@ -53,119 +47,69 @@ export function DouDizhuTable({
     state.lastPlay && state.lastPlaySeat !== null
       ? `${SEAT_NAMES[state.lastPlaySeat]} · ${state.lastPlay.label}`
       : state.phase === 'bidding'
-        ? `叫分阶段 (最高 ${state.highestBid} 分)`
+        ? (state.currentSeat === 0 ? '轮到你叫分' : SEAT_NAMES[state.currentSeat] + '叫分中') +
+          (state.highestBid ? ' · 最高 ' + state.highestBid + ' 分' : '')
         : state.phase === 'doubling'
-          ? `${SEAT_NAMES[state.landlordSeat ?? 0]}成为地主 · 加倍中`
+          ? `${SEAT_NAMES[state.landlordSeat ?? 0]}担任领队 · 加倍中`
           : state.currentSeat === 0
             ? '轮到你自由出牌'
             : `${SEAT_NAMES[state.currentSeat]}思考中…`;
 
   return (
-    <div className="table-layout safe-area">
-      {/* Row 1: Top HUD */}
-      <header className="hud-bar">
-        <div className="hud-left">
-          <button
-            type="button"
-            className="btn-chip"
-            onClick={game.resetToLobby}
-          >
-            ← 大厅
-          </button>
-          <div className="bottom-cards-strip" aria-label="底牌">
-            {state.bottomCards.map((c, idx) => (
-              <PlayingCard
-                key={c.id ?? idx}
-                card={c}
-                faceDown={!landlordDecided && !xray}
-                size="tiny"
-              />
-            ))}
-          </div>
-          <span className="hud-pill">
-            底分 <strong>{settings.baseScore}</strong> · 倍率{' '}
-            <strong>×{state.highestBid > 0 ? game.tableMultiplier.tableMultiplier : settings.cheats.multiplierBoost}</strong>
-          </span>
+    <div className="table-layout safe-area poker">
+      <GameBar
+        settings={settings}
+        onExitToLobby={game.resetToLobby}
+        onOpenRules={onOpenRules}
+        onOpenSettings={onOpenSettings}
+        onOpenTrainer={onOpenTrainer}
+      >
+        <span className="poker-bets">
+          底分 <b>{settings.baseScore}</b> 倍率{' '}
+          <b key={game.tableMultiplier.tableMultiplier}>
+            ×{state.highestBid > 0 ? game.tableMultiplier.tableMultiplier : settings.cheats.multiplierBoost}
+          </b>
           {settings.scoringMode === 'dual' && (
-            <span className="hud-pill">
-              牌型奖 <strong>+{game.playerAccumulatedBonus}</strong>
+            <span>
+              牌型奖 <b>+{game.playerAccumulatedBonus}</b>
             </span>
           )}
-        </div>
-
-        <div className="hud-right">
-          <button
-            type="button"
-            className={`btn-chip ${settings.showCardCounter ? 'active' : ''}`}
-            onClick={() =>
-              onUpdateSettings({ showCardCounter: !settings.showCardCounter })
-            }
-          >
-            记牌器
-          </button>
-          <button
-            type="button"
-            className="btn-chip"
-            onClick={() =>
-              onUpdateSettings({
-                sortMode: settings.sortMode === 'rank' ? 'group' : 'rank',
-              })
-            }
-          >
-            {settings.sortMode === 'rank' ? '理牌:点数' : '理牌:牌型'}
-          </button>
-          <button
-            type="button"
-            className={`btn-chip ${game.autoPlay ? 'active' : ''}`}
-            onClick={game.toggleAutoPlay}
-          >
-            托管
-          </button>
-          <button
-            type="button"
-            className={`btn-chip ${cheatActive ? 'cheat-on' : ''}`}
-            onClick={onOpenTrainer}
-          >
-            ⚡修改器
-          </button>
-          <button
-            type="button"
-            className={`btn-chip ${settings.bgmEnabled ? 'active' : ''}`}
-            onClick={() => {
-              const next = !settings.bgmEnabled;
-              onUpdateSettings({ bgmEnabled: next });
-              if (next) soundEngine.resumeIfNeeded();
-            }}
-            title="开关背景音乐"
-          >
-            {settings.bgmEnabled ? '🎵' : '🔇'}
-          </button>
-          <button
-            type="button"
-            className={`btn-chip ${settings.powerMode !== 'standard' ? 'active' : ''}`}
-            onClick={() =>
-              onUpdateSettings({ powerMode: POWER_NEXT[settings.powerMode] })
-            }
-            title="一键切换功耗模式"
-          >
-            🔋{POWER_SHORT[settings.powerMode]}
-          </button>
-          <button type="button" className="btn-chip" onClick={onOpenRules}>
-            规则
-          </button>
-          <button type="button" className="btn-chip" onClick={onOpenSettings}>
-            设置
-          </button>
-        </div>
-      </header>
+        </span>
+        {state.phase !== 'playing' && state.phase !== 'finished' ? (
+          <strong className="poker-name">智斗鸟贼</strong>
+        ) : (
+          <div className="bottom-cards-strip" aria-label="底牌">
+            {state.bottomCards.map((c) => (
+              <PlayingCard key={c.id} card={c} faceDown={!landlordDecided && !xray} size="tiny" />
+            ))}
+          </div>
+        )}
+        <button
+          className={'btn-chip' + (settings.showCardCounter ? ' active' : '')}
+          aria-pressed={settings.showCardCounter}
+          onClick={() => onUpdateSettings({ showCardCounter: !settings.showCardCounter })}
+        >
+          <ChartNoAxesColumn />
+          记牌器
+        </button>
+        <button
+          className="btn-chip"
+          aria-label={'理牌 · 当前按' + (settings.sortMode === 'rank' ? '点数' : '牌型')}
+          onClick={() => onUpdateSettings({ sortMode: settings.sortMode === 'rank' ? 'group' : 'rank' })}
+        >
+          <ArrowDownWideNarrow />
+          {settings.sortMode === 'rank' ? '按点数' : '按牌型'}
+        </button>
+        <button className={'btn-chip' + (game.autoPlay ? ' active' : '')} onClick={game.toggleAutoPlay}>
+          <Bot />
+          {game.autoPlay ? '取消托管' : '托管'}
+        </button>
+      </GameBar>
 
       {/* Row 2: Card Counter Strip */}
       <div>
         {settings.showCardCounter && (
-          <CardCounterBar
-            myHand={state.hands[0]}
-            playedCards={state.playedCards}
-          />
+          <CardCounterBar myHand={state.hands[0]} playedCards={state.playedCards} />
         )}
       </div>
 
@@ -180,7 +124,8 @@ export function DouDizhuTable({
 
         <OpponentSeat
           side="left"
-          name="左家AI"
+          name="左家"
+          bird={cast[2]}
           role={leftRole}
           difficulty={state.difficulty}
           cardCount={state.hands[2].length}
@@ -192,31 +137,54 @@ export function DouDizhuTable({
         />
 
         <div className="center-stage">
-          <span className="center-status-pill">{displayStatusText}</span>
+          <span
+            className={'center-status-pill' + (game.isPlayerTurn ? ' your-turn' : '')}
+            key={displayStatusText}
+          >
+            {displayStatusText}
+          </span>
           <div
             key={state.lastPlay ? `trick-${state.turnNumber}` : 'trick-empty'}
-            className={`trick-cards-row ${state.lastPlay ? 'card-slam' : ''}`}
+            className={`trick-cards-row from-${state.lastPlaySeat} ${state.lastPlay ? 'card-slam' : ''}`}
           >
             {state.lastPlay ? (
               state.lastPlay.cards.map((c, idx) => (
                 <div
                   key={c.id}
-                  style={{ marginLeft: idx === 0 ? 0 : -20, zIndex: idx + 1 }}
+                  style={{
+                    zIndex: idx + 1,
+                    width:
+                      idx === state.lastPlay!.cards.length - 1
+                        ? undefined
+                        : `min(3.3vw, ${52 / state.lastPlay!.cards.length}vw)`,
+                  }}
                 >
                   <PlayingCard card={c} size="compact" />
                 </div>
               ))
+            ) : state.phase === 'playing' ? (
+              <span className="lead-note">新一轮 · 可出任意牌型</span>
             ) : (
-              <span style={{ fontSize: 12, opacity: 0.55 }}>
-                {state.phase === 'playing' ? '当前牌墩为空，可出任意合法牌型' : ''}
-              </span>
+              <div className="bid-fan">
+                {state.bottomCards.map((c, i) => (
+                  <div
+                    key={c.id}
+                    style={{
+                      transform: 'rotate(' + (i - 1) * 11 + 'deg) translateY(' + (i === 1 ? -5 : 0) + 'px)',
+                    }}
+                  >
+                    <PlayingCard card={c} size="compact" faceDown={!landlordDecided && !xray} />
+                  </div>
+                ))}
+              </div>
             )}
           </div>
         </div>
 
         <OpponentSeat
           side="right"
-          name="右家AI"
+          name="右家"
+          bird={cast[1]}
           role={rightRole}
           difficulty={state.difficulty}
           cardCount={state.hands[1].length}
@@ -230,16 +198,14 @@ export function DouDizhuTable({
 
       {/* Row 4: Player Info + Context Action Bar */}
       <section className="player-bar">
-        <div className={`seat-badge ${game.isPlayerTurn && state.phase !== 'finished' ? 'active' : ''}`} style={{ padding: '4px 9px' }}>
-          <div
-            className={`seat-avatar ${playerRole === 'landlord' ? 'landlord' : playerRole === 'peasant' ? 'peasant' : ''}`}
-            style={{ width: 26, height: 26, fontSize: 12 }}
-          >
-            {playerRole === 'landlord' ? '地' : playerRole === 'peasant' ? '农' : '我'}
-          </div>
+        <div
+          className={`seat-badge ${game.isPlayerTurn && state.phase !== 'finished' ? 'active' : ''}`}
+          style={{ padding: '4px 9px' }}
+        >
+          <Avatar seat={0} bird={cast[0]} lead={playerRole === 'landlord'} />
           <div className="seat-meta">
             <div className="seat-name-row" style={{ fontSize: 11 }}>
-              <span>我</span>
+              <span>{playerRole === 'landlord' ? '我 · 领队' : playerRole ? '我 · 搭档' : '我'}</span>
               {state.doubleChoices[0] && state.doubleChoices[0] > 1 && (
                 <span className="mult-tag">×{state.doubleChoices[0]}</span>
               )}
@@ -271,8 +237,12 @@ export function DouDizhuTable({
           onPlay={game.playSelected}
         />
 
-        <div style={{ fontSize: 10, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-          可滑动连选
+        <div className="poker-instruction">
+          {game.selectedIds.size
+            ? '已选 ' + game.selectedIds.size + ' 张'
+            : state.phase === 'playing'
+              ? '滑动连选'
+              : '共 ' + state.hands[0].length + ' 张'}
         </div>
       </section>
 
@@ -287,6 +257,7 @@ export function DouDizhuTable({
       {state.phase === 'finished' && state.settlement && (
         <SettlementModal
           settlement={state.settlement}
+          cast={cast}
           balance={balance}
           onPlayAgain={game.startMatch}
           onBackToLobby={game.resetToLobby}

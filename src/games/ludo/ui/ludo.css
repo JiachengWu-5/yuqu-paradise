@@ -1,0 +1,161 @@
+.airfield {
+  background:
+    linear-gradient(100deg, #0c373570,#0a494420 50%,#123e3970),
+    url('/art/dusk.webp') center/cover;
+}
+.airfield .coins {
+  background: #0f3834dc;
+  border-radius: 2em;
+  font-size: var(--small);
+  padding: 0.5em 0.78em;
+}
+.air-title {
+  display: grid;
+  gap: var(--pad);
+  padding: var(--pad) calc(var(--pad) * 1.5);
+}
+.air-title .dice-heading > span {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  font-size: 1.11em;
+  white-space: nowrap;
+}
+.air-title svg {
+  width: 1.2em;
+  height: 1.2em;
+  color: #ffe084;
+}
+.air-title .btn-chip {
+  display: flex;
+  justify-content: space-between;
+  gap: 3px;
+  background-color: #bcddff13;
+}
+.air-title .btn-chip span {
+  color: #ffe089;
+  font-size: var(--small);
+}
+.air-team {
+  display: flex;
+  gap: 4px;
+  margin-top: 0.42em;
+}
+.air-team i {
+  background: #030e2bc9;
+  flex: 1;
+  height: clamp(4px, 1.5dvh, 8px);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.air-team i span {
+  height: 100%;
+  display: block;
+  min-width: 0;
+  background: var(--tone);
+  transition: width 0.3s ease-out;
+  border-radius: 6px;
+}
+.air-team i[data-done='true'] span {
+  background: #ffc550;
+  box-shadow: inset 0 1px #fff8ac;
+}
+.air-controls {
+  flex: none;
+  gap: calc(var(--pad) * 1.22);
+  padding-block: clamp(9px, 3dvh, 22px);
+}
+.air-controls strong {
+  font-size: 1.14em;
+}
+.air-choose {
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+}
+.air-choose .btn {
+  padding-inline: 0;
+  flex: 1;
+  min-width: 0;
+  font-weight: 900;
+}
+.ludo-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 5px 10px #03215288);
+  touch-action: manipulation;
+}
+.ludo-pawn {
+  transition: transform 0.32s ease-in-out;
+  pointer-events: none;
+}
+.ludo-pawn[data-clickable='true'] {
+  cursor: pointer;
+  pointer-events: auto;
+}
+.ludo-pawn[data-moving='true'] {
+  transition: transform var(--flight-time) linear;
+}
+.ludo-pawn[data-moving='true'] .air-piece {
+  transform: scale(1.23);
+}
+.air-pulse {
+  animation: air-ready 0.95s linear infinite;
+}
+@keyframes air-ready {
+  to {
+    stroke-dashoffset: -36;
+  }
+}
+.air-label {
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  padding: 0.46em 1em;
+  font-size: 1.28em;
+  font-weight: 900;
+  border-radius: 3em;
+  color: #ffed9c;
+  background: #102443e6;
+  pointer-events: none;
+  animation: air-rise 1s ease-out forwards;
+  opacity: 0;
+}
+@keyframes air-rise {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.8);
+  }
+  20%,
+  68% {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -120%);
+  }
+}
+@media (max-width: 650px) {
+  .air-title {
+    padding: 4px;
+  }
+  .air-title .dice-heading > span {
+    font-size: 1em;
+    gap: 0.15em;
+  }
+  .airfield .coins {
+    padding-inline: 0.43em;
+  }
+  .airfield .dice-player {
+    gap: 4px;
+    padding: 5px 4px;
+  }
+  .airfield .dice-player b {
+    font-size: 11px;
+  }
+}

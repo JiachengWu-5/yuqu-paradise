@@ -35,9 +35,14 @@ try {
 
     $SourceApk = "$ProjectRoot\android\app\build\outputs\apk\debug\app-debug.apk"
     $OutDir = "$ProjectRoot\dist-apk"
-    $TargetApk = "$OutDir\doudizhu-debug.apk"
+    $VersionLine = Select-String -Path "$ProjectRoot\android\app\build.gradle" -Pattern 'versionName\s+"([^"]+)"' | Select-Object -First 1
+    if (-not $VersionLine) { throw "Missing Android versionName" }
+    $Version = $VersionLine.Matches[0].Groups[1].Value
+    $TargetApk = "$OutDir\羽趣乐园-$Version.apk"
     New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
     Copy-Item -Force -Path $SourceApk -Destination $TargetApk
+    Copy-Item -LiteralPath $TargetApk -Destination "$OutDir\qingyi-$Version-debug.apk" -Force
+    Copy-Item -LiteralPath $TargetApk -Destination "$OutDir\doudizhu-debug.apk" -Force
 
     $SizeMB = [math]::Round((Get-Item $TargetApk).Length / 1MB, 2)
     Write-Host "==> APK ready: $TargetApk ($SizeMB MB)"

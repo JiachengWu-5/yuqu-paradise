@@ -1,0 +1,396 @@
+.rg-gem,
+.rg-gearbar,
+.rg-start-relic,
+.rg-signal,
+.rg-stones,
+.rg-bag section,
+.rg-pair,
+.rg-comboline,
+.rg-deltas h3 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.rg-gem {
+  flex: none;
+  position: relative;
+  width: 2em;
+  height: 2em;
+  border-radius: 50%;
+  background: radial-gradient(circle at 45% 28%, #327e89, #183559 67%);
+  border: 1.4px solid #e9bb68;
+  box-shadow:
+    0 1px 2px #030d2d77,
+    inset 0 0 0 2px #081c3f6b;
+  color: #ffe2a0;
+}
+.rg-gem.bird {
+  background: radial-gradient(circle at 45% 28%, #fffdd1, #f7ae55 70%);
+}
+.rg-gem .bird-icon {
+  height: 90%;
+  filter: drop-shadow(0 1px 1px #11173080);
+}
+.rg .rg-gem > svg {
+  width: 60%;
+  height: 60%;
+  color: inherit;
+}
+.rg .rg-gearbar {
+  border-radius: 2em;
+  background: linear-gradient(110deg, #553424aa, #543e31af);
+  padding: 0.18em 0.36em 0.18em 0.75em;
+  border: 1px solid #f2bc6899;
+  color: #ffe4a4;
+  gap: 0.54em;
+  font-size: 0.96em;
+  font-weight: 900;
+  margin-left: auto;
+  min-height: 2.55em;
+}
+.rg-bar .rg-gearbar + .rg-book {
+  margin-left: 0;
+}
+.rg-stones > span + span {
+  margin-left: -0.31em;
+}
+.rg-stones .lit {
+  position: relative;
+  z-index: 1;
+}
+.rg-stones .lit .rg-gem,
+.rg-signal .rg-gem {
+  border-color: white;
+  box-shadow: 0 0 0.7em #ffda56;
+  animation: rg-bond 0.56s ease-out;
+}
+@keyframes rg-bond {
+  30% {
+    transform: translateY(-0.18em) scale(1.2);
+    filter: brightness(1.45);
+  }
+}
+.rg-start-relic {
+  color: #ffdf99;
+  gap: 0.45em;
+  font-weight: 850;
+  font-size: 0.93em;
+  margin-top: 0.35em;
+}
+.rg-start-relic .rg-gem {
+  width: 1.68em;
+  height: 1.68em;
+}
+.rg-signal {
+  min-height: 2.65em;
+  gap: 0.48em;
+  border-radius: 2em;
+  background: linear-gradient(110deg, #493120f5, #261c2de6);
+  border: 1px solid #ebc278b0;
+  color: #fff0b0;
+  font-size: 0.94em;
+  padding: 0.16em 0.83em 0.16em 0.33em;
+  white-space: nowrap;
+  animation: rg-pop 0.24s ease-out;
+}
+.rg-choices button {
+  width: min(29%, 49dvh);
+  gap: 0.58em;
+  background:
+    radial-gradient(ellipse at 50% 0%, #53473499, transparent 70%), linear-gradient(150deg, #3a5071, #122243);
+  border: 1px solid #f8cc7e94;
+}
+.rg-choices button .rg-gem {
+  font-size: clamp(21px, 7.4dvh, 47px);
+  margin-bottom: 0.05em;
+  box-shadow:
+    0 0.1em 0.4em #1608196b,
+    0 0 0.55em #fbb7425c,
+    0 0 0 0.08em #ffdc987a;
+}
+.rg-choices button b {
+  font-size: 1.24em;
+}
+.rg-choices button span {
+  min-height: 2.75em;
+  text-wrap: balance;
+}
+.rg-choices button small {
+  padding: 0.3em 0.51em;
+  border-radius: 0.52em;
+  color: #92f2d5;
+  background: #0c263dba;
+  font-size: 0.89em;
+  line-height: 1.3;
+}
+.rg-bag {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(285px, 100%), 1fr));
+  gap: 0.75em;
+}
+.rg-bag section,
+.rg-comboline {
+  padding: 0.7em 0.84em;
+  gap: 0.8em;
+  justify-content: flex-start;
+  background: #0b17308c;
+  border: 1px solid #bfd3ff2e;
+  border-radius: 1em;
+}
+.rg-bag section.lit {
+  border-color: #f8cf83;
+}
+.rg-bag section .rg-gem {
+  font-size: 1.87em;
+}
+.rg-bag section em {
+  color: #f7d9bc;
+  font-size: 0.81em;
+  font-style: normal;
+  padding: 0.12em 0.32em;
+  background: #71473455;
+  border-radius: 0.35em;
+}
+.rg-bag small {
+  color: #8cf7cf;
+  font-size: 0.92em;
+}
+.rg-vital .rg-projected {
+  background: repeating-linear-gradient(-50deg, #f9854d 0 4px, #f34a43 5px 8px);
+  transition:
+    width 0.18s,
+    left 0.18s;
+}
+.rg .btn.rg-risk {
+  background: linear-gradient(145deg, #dc3939, #992444);
+  border-color: #ff9a77;
+  color: white;
+}
+.rg .rg-bonded {
+  position: absolute;
+  right: 3%;
+  top: 30%;
+  background: #442667;
+  border: 1px solid #ffce4f;
+  width: 1.54em;
+  height: 1.54em;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #ffe778;
+  box-shadow: 0 0 0.32em #ffe992b0;
+}
+.rg .rg-card.up strong {
+  color: #055e45;
+}
+.rg-card[data-long] strong {
+  font-size: 0.85em;
+}
+.rg-card[data-dense] small {
+  font-size: 0.804em;
+}
+.rg.scene-reward .rg-pane {
+  gap: 1.95dvh;
+}
+.rg-rewardnote {
+  color: #fffdf0;
+  text-shadow: 0 1px 4px #060711;
+}
+.rg-treasure .rg-picks {
+  height: 53dvh;
+  max-height: 36vw;
+}
+.rg-reward-card {
+  height: 100%;
+  width: min(28vw, 44dvh);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8em;
+}
+.rg-reward-card .rg-card {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+.rg-reward-card > span {
+  display: block;
+  color: #b0fcdc;
+  background: #0e1a33dc;
+  border-radius: 0.45em;
+  padding: 0.3em 0.46em;
+  line-height: 1.22;
+  font-size: 0.92em;
+  text-align: center;
+}
+.rg .rg-compare {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 1.4em;
+}
+.rg-workshop {
+  width: min(92vw, 190dvh);
+}
+.rg-pair {
+  gap: 1em;
+  height: min(51dvh, 28vw);
+  min-height: 120px;
+}
+.rg-pair > section {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 0.42em;
+  height: 100%;
+  width: 44%;
+}
+.rg-pair > section .rg-card {
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  touch-action: pan-y;
+}
+.rg-pair .rg-card:active {
+  transform: none;
+}
+.rg .rg-pair > section:last-child b {
+  color: #91f6c5;
+}
+.rg-pair > section b {
+  font-size: 0.98em;
+}
+.rg .rg-pair > svg {
+  color: #f9c969;
+  font-size: 1.3em;
+}
+.rg-deltas {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.66em;
+}
+.rg-deltas h3 {
+  margin: 0;
+  color: #ffe1a1;
+  gap: 0.3em;
+  font-size: 1.18em;
+}
+.rg-deltas strong {
+  border-radius: 0.61em;
+  color: #9affe2;
+  padding: 0.32em 0.76em;
+  font-size: 1.1em;
+  background: #17715d5e;
+}
+.rg-deltas p,
+.rg-comboline {
+  font-size: 0.94em;
+  line-height: 1.46;
+}
+.rg-comboline .rg-gem {
+  font-size: 1.3em;
+}
+@media (orientation: landscape) and (max-width: 850px) {
+  .rg-bar {
+    gap: 0.94vw;
+  }
+  .rg-bar:has(.rg-stones > span:nth-child(6)) > strong {
+    display: none;
+  }
+  .rg-bar:has(.rg-stones > span:nth-child(6)) .rg-stones > span + span {
+    margin-left: -0.46em;
+  }
+  .rg-choices button {
+    gap: 0.36em;
+    padding: 0.6em;
+  }
+}
+@media (orientation: landscape) and (max-width: 700px) {
+  .rg-bar:has(.rg-gearbar) > strong {
+    display: none;
+  }
+  .rg-bar .rg-stones > span + span {
+    margin-left: -0.61em;
+  }
+  .rg-field .rg-center {
+    width: 35vw;
+  }
+  .rg-intent strong {
+    font-size: 1.08em;
+  }
+  .rg-intent .rg-danger {
+    font-size: 0.92em;
+  }
+  .rg-choices button .rg-gem {
+    font-size: 6.55dvh;
+  }
+  .rg-hand:has(.rg-card:nth-child(7)) .rg-card strong {
+    font-size: 9px;
+  }
+  .rg-hand:has(.rg-card:nth-child(7)) .rg-card[data-long] strong {
+    font-size: 8px;
+  }
+  .rg-card[data-dense] small {
+    font-size: 9.2px;
+  }
+}
+@media (orientation: portrait) {
+  .rg-bar:has(.rg-gearbar) {
+    gap: 0.75vw;
+  }
+  .rg-shell .rg-bar .rg-gearbar {
+    padding: 0 0.32em;
+    gap: 0.32em;
+  }
+  .rg-stones > span {
+    display: none;
+  }
+  .rg-stones > span:first-child {
+    display: flex;
+  }
+  .rg-field .rg-center {
+    top: 20%;
+    width: 85%;
+    font-size: 12px;
+  }
+  .rg-intent {
+    max-width: 31em;
+  }
+  .rg-choices button .rg-gem {
+    font-size: 5.6vw;
+  }
+  .rg-picks.rg-choices {
+    height: 59vw;
+  }
+  .rg-choices button {
+    padding: 0.44em;
+    gap: 0.4em;
+  }
+  .rg-choices button b {
+    font-size: 1em;
+  }
+  .rg .rg-compare {
+    grid-template-columns: 1fr;
+    gap: 1.35em;
+  }
+  .rg-pair {
+    height: 52vw;
+  }
+  .rg-deltas {
+    align-items: center;
+  }
+  .rg-treasure .rg-picks {
+    height: 69vw;
+    max-height: none;
+  }
+  .rg-treasure .rg-card {
+    font-size: 0.88em;
+  }
+  .rg .rg-compare .bird-icon {
+    height: min(90%, 26vw);
+  }
+  .rg-reward-card > span {
+    font-size: 0.77em;
+  }
+}

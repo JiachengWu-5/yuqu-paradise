@@ -1,3 +1,5 @@
+import { GameStreak } from '../../../ui/GameStreak';
+import { Celebration } from '../../../ui/VfxOverlay';
 import {
   MJ_SEAT_NAMES,
   type MahjongSettlement,
@@ -36,13 +38,14 @@ export function MahjongSettlementModal({
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="麻将结算">
+      <Celebration won={playerWon}/>
       <div className="modal-card">
         <div className="modal-header">
           <h2 className="modal-title">
             {isDraw
               ? '流局（荒庄）'
               : playerWon
-                ? `🎉 恭喜胡牌 · ${winTypeLabel}`
+                ? `恭喜胡牌 · ${winTypeLabel}`
                 : `${MJ_SEAT_NAMES[settlement.winnerSeat!]} ${winTypeLabel}`}
           </h2>
           <span className="hud-pill">
@@ -51,6 +54,7 @@ export function MahjongSettlementModal({
         </div>
 
         <div className="modal-body">
+          <GameStreak />
           {!isDraw && settlement.huResult && (
             <>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>

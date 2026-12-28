@@ -1,6 +1,6 @@
 import type { OutfitItem } from './catalog';
 
-export type StageBackdropId = 'studio' | 'sakura' | 'paris' | 'redcarpet' | 'beach' | 'starlight';
+export type StageBackdropId = 'studio' | 'sakura' | 'paris' | 'redcarpet' | 'beach' | 'starlight' | 'wetlands' | 'birdtrail';
 export type HairBackId = 'long_straight' | 'wavy' | 'twin_tails' | 'bun' | 'bob' | 'high_pony';
 export type HairFrontId = 'air' | 'side' | 'hime' | 'curtain';
 export type EyeStyleId = 'gentle' | 'starry' | 'cat' | 'smiling';
@@ -205,6 +205,8 @@ export const STAGE_BACKDROPS: ReadonlyArray<{ id: StageBackdropId; name: string;
   { id: 'redcarpet', name: '星光红毯', cssBg: 'linear-gradient(180deg, #2e1065 0%, #7f1d1d 65%, #dc2626 100%)' },
   { id: 'beach', name: '海风度假', cssBg: 'linear-gradient(180deg, #38bdf8 0%, #7dd3fc 52%, #fde68a 100%)' },
   { id: 'starlight', name: '次元舞台', cssBg: 'linear-gradient(160deg, #1e1b4b 0%, #4c1d95 52%, #be185d 100%)' },
+  { id:'wetlands', name:'观鸟栈道', cssBg:'linear-gradient(#8adfea,#abbf71)' },
+  { id:'birdtrail', name:'林间鸟径', cssBg:'linear-gradient(#b7ece2,#5e8940)' },
 ];
 
 export interface StylingChallenge {
@@ -262,6 +264,15 @@ export const STYLING_CHALLENGES: ReadonlyArray<StylingChallenge> = [
     preferredBackdrops: ['beach', 'paris'],
     preferredAccessories: ['sunglasses', 'flower_crown'],
     rewardCoins: 190,
+  },
+  {
+    id:'wetland_watch',
+    name:'湿地观鸟日',
+    desc:'秋日长裤与外套，配贝雷帽或墨镜，去观鸟栈道或林间鸟径。',
+    targetSeasons:['autumn'],
+    preferredBackdrops:['wetlands','birdtrail'],
+    preferredAccessories:['beret','sunglasses'],
+    rewardCoins:235,
   },
 ];
 

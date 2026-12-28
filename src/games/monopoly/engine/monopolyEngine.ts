@@ -1,5 +1,5 @@
 /**
- * High-Craft Chinese Landmark Monopoly (大富翁) pure state machine.
+ * Wetland stewardship (湿地大亨) pure state machine.
  */
 import {
   CHANCE_CARDS,
@@ -32,7 +32,7 @@ export interface MonopolyPlayer {
 
 export interface PropertyState {
   owner: number | null;
-  level: 0 | 1 | 2 | 3; // 0: 空地, 1: 商铺, 2: 广场, 3: 摩天大厦
+  level: 0 | 1 | 2 | 3; // 认护点、巡护站、救护站、保护区
   mortgaged: boolean;
 }
 
@@ -78,8 +78,8 @@ export function createMonopolyState(maxTurns = 40, matchId = 1): MonopolyState {
   const players: MonopolyPlayer[] = [
     {
       id: 0,
-      name: '金狮(我)',
-      title: '掌门人',
+      name: '夜鹭(我)',
+      title: '护鸟员',
       color: '#f59e0b',
       avatar: '🦁',
       personality: 'human',
@@ -94,7 +94,7 @@ export function createMonopolyState(maxTurns = 40, matchId = 1): MonopolyState {
     },
     {
       id: 1,
-      name: '沈万三',
+      name: '红耳鹎',
       title: '激进扩张',
       color: '#ef4444',
       avatar: '🐯',
@@ -110,7 +110,7 @@ export function createMonopolyState(maxTurns = 40, matchId = 1): MonopolyState {
     },
     {
       id: 2,
-      name: '林徽因',
+      name: '八哥',
       title: '稳健布局',
       color: '#3b82f6',
       avatar: '🦉',
@@ -126,7 +126,7 @@ export function createMonopolyState(maxTurns = 40, matchId = 1): MonopolyState {
     },
     {
       id: 3,
-      name: '唐伯虎',
+      name: '翠鸟',
       title: '道具搅局',
       color: '#22c55e',
       avatar: '🦊',
@@ -160,9 +160,9 @@ export function createMonopolyState(maxTurns = 40, matchId = 1): MonopolyState {
     properties,
     roadblocks: [],
     activeCard: null,
-    lastEvent: '大富翁开局！每人起始资金 ¥15,000',
+    lastEvent: '保护站开张，每队经费 ¥15,000',
     lastVfx: null,
-    log: ['第1回合开始，请金狮(我)掷骰子！'],
+    log: ['第1回合开始，请夜鹭(我)掷骰子！'],
     winnerId: null,
     matchId,
   };
@@ -220,7 +220,7 @@ function checkGameEnd(s: MonopolyState): boolean {
   if (alive.length <= 1) {
     s.turnPhase = 'finished';
     s.winnerId = alive[0]?.id ?? 0;
-    addLog(s, `🏆 ${s.players[s.winnerId].name} 称霸全国，夺得大富翁冠军！`);
+    addLog(s, `🏆 ${s.players[s.winnerId].name} 成为最佳护鸟队！`);
     return true;
   }
   if (s.turnNumber > s.maxTurns) {
@@ -254,6 +254,7 @@ function chargeCash(s: MonopolyState, playerId: number, amount: number, godMode:
       addLog(s, `⚠️ ${p.name} 抵押【${tile.shortName}】回笼 ¥${refund}`);
     }
   }
+  const paid = Math.max(0, amount + Math.min(0,p.cash));
   if (p.cash < 0) {
     // Bankruptcy: return all properties to market
     p.bankrupt = true;
@@ -265,14 +266,20 @@ function chargeCash(s: MonopolyState, playerId: number, amount: number, godMode:
         prop.mortgaged = false;
       }
     }
-    addLog(s, `💸 ${p.name} 资金链断裂，宣布破产！`);
-    s.lastVfx = { kind: 'bomb', title: '破产!', sub: `${p.name} 出局` };
+    addLog(s, `💸 ${p.name} 经费不足，退出巡护`);
+    s.lastVfx = { kind: 'bomb', title: '经费用尽', sub: `${p.name} 出局` };
   }
-  return amount;
+  return paid;
 }
 
 export function advanceTurn(input: MonopolyState): MonopolyState {
   const s = cloneState(input);
+  if(input.turnPhase==='await_card_ack'&&input.activeCard?.card.targetTile===24&&!input.players[0].bankrupt){
+    s.activeCard=null;
+    s.turnPhase='await_airport';
+    addLog(s,'请选择下一个巡护点');
+    return s;
+  }
   s.activeCard = null;
   if (checkGameEnd(s)) return s;
 
@@ -302,9 +309,9 @@ function resolveLandingTile(s: MonopolyState, godMode: boolean): MonopolyState {
 
   if (tile.kind === 'tax') {
     const amt = tile.taxAmount ?? 800;
-    chargeCash(s, p.id, amt, godMode);
-    s.jackpot += amt;
-    addLog(s, `${p.name} 缴纳${tile.name} ¥${amt}（已注入股神彩池）`);
+    const paid=chargeCash(s,p.id,amt,godMode);
+    s.jackpot += paid;
+    addLog(s, `${p.name} 缴纳${tile.name} ¥${paid}（转入湿地基金）`);
     return advanceTurn(s);
   }
 
@@ -312,20 +319,20 @@ function resolveLandingTile(s: MonopolyState, godMode: boolean): MonopolyState {
     const prize = s.jackpot;
     p.cash += prize;
     s.jackpot = 1000;
-    s.lastVfx = { kind: 'jackpot', title: '彩池大奖!', sub: `${p.name} +¥${prize}` };
-    addLog(s, `🎰 ${p.name} 独揽股神彩池大奖 +¥${prize}！`);
+    s.lastVfx = { kind: 'jackpot', title: '湿地基金', sub: `${p.name} +¥${prize}` };
+    addLog(s, `🌿 ${p.name} 获得湿地基金 +¥${prize}！`);
     return advanceTurn(s);
   }
 
   if (tile.kind === 'jail') {
-    addLog(s, `${p.name} 路过温泉休养所，放松片刻。`);
+    addLog(s, `${p.name} 路过休息站，放松片刻。`);
     return advanceTurn(s);
   }
 
   if (tile.kind === 'airport') {
     if (p.id === 0) {
       s.turnPhase = 'await_airport';
-      addLog(s, `${p.name} 抵达国际机场！点击棋盘任意格子飞跃。`);
+      addLog(s, `${p.name} 抵达巡护码头，点选下一站。`);
       return s;
     }
     // AI picks an unowned affordable property or jackpot
@@ -334,7 +341,7 @@ function resolveLandingTile(s: MonopolyState, godMode: boolean): MonopolyState {
     );
     const dest = targets.length > 0 ? targets[targets.length - 1].index : 16;
     p.position = dest;
-    addLog(s, `✈️ ${p.name} 乘专机飞抵【${MONOPOLY_TILES[dest].shortName}】`);
+    addLog(s, `🚤 ${p.name} 乘快艇抵达【${MONOPOLY_TILES[dest].shortName}】`);
     return resolveLandingTile(s, godMode);
   }
 
@@ -371,7 +378,7 @@ function resolveLandingTile(s: MonopolyState, godMode: boolean): MonopolyState {
       if (p.cash >= (tile.price ?? 0)) {
         if (p.id === 0) {
           s.turnPhase = 'await_buy';
-          addLog(s, `发现空地【${tile.name}】¥${tile.price}，是否收购？`);
+          addLog(s, `发现栖息地【${tile.name}】¥${tile.price}，是否认护？`);
           return s;
         }
         // AI decision to buy
@@ -379,9 +386,9 @@ function resolveLandingTile(s: MonopolyState, godMode: boolean): MonopolyState {
         if (p.cash - (tile.price ?? 0) >= reserve) {
           prop.owner = p.id;
           p.cash -= tile.price ?? 0;
-          addLog(s, `🏠 ${p.name} 购入【${tile.name}】(-¥${tile.price})`);
+          addLog(s, `🐦 ${p.name} 认护【${tile.name}】(-¥${tile.price})`);
           if (ownsFullDistrict(s, p.id, tile.district)) {
-            s.lastVfx = { kind: 'burst', title: '街区垄断!', sub: `${p.name} 租金翻倍` };
+            s.lastVfx = { kind: 'burst', title: '栖息地连片', sub: `${p.name} 协作费翻倍` };
           }
         }
       }
@@ -394,10 +401,10 @@ function resolveLandingTile(s: MonopolyState, godMode: boolean): MonopolyState {
         p.cash -= Math.round((tile.price ?? 0) * 0.6);
         addLog(s, `🔓 ${p.name} 赎回【${tile.shortName}】`);
       }
-      if (prop.level < 3 && p.cash >= (tile.upgradeCost ?? 0)) {
+      if (!prop.mortgaged && prop.level < 3 && p.cash >= (tile.upgradeCost ?? 0)) {
         if (p.id === 0) {
           s.turnPhase = 'await_upgrade';
-          addLog(s, `回到自有地标【${tile.name}】，可升级建筑 (¥${tile.upgradeCost})`);
+          addLog(s, `回到认护点【${tile.name}】，可升级站点 (¥${tile.upgradeCost})`);
           return s;
         }
         if (p.cash - (tile.upgradeCost ?? 0) >= (p.personality === 'builder' ? 600 : 1400)) {
@@ -411,22 +418,22 @@ function resolveLandingTile(s: MonopolyState, godMode: boolean): MonopolyState {
 
     // Pay rent to rival!
     if (prop.mortgaged) {
-      addLog(s, `${tile.shortName} 已抵押，${p.name} 免付租金`);
+      addLog(s, `${tile.shortName} 已抵押，${p.name} 免付协作费`);
       return advanceTurn(s);
     }
     const rent = computeTileRent(s, tile.index);
     const owner = s.players[prop.owner];
     if ((p.rentFreeShield) || (godMode && p.id === 0)) {
       if (p.rentFreeShield) p.rentFreeShield = false;
-      addLog(s, `🛡️ ${p.name} 触发免租护盾，豁免 ¥${rent} 租金！`);
-      s.lastVfx = { kind: 'card_slap', title: '免租护盾!', sub: `豁免 ¥${rent}` };
+      addLog(s, `🛡️ ${p.name} 触发援助卡，豁免 ¥${rent} 协作费！`);
+      s.lastVfx = { kind: 'card_slap', title: '援助卡!', sub: `豁免 ¥${rent}` };
       return advanceTurn(s);
     }
-    chargeCash(s, p.id, rent, godMode);
-    owner.cash += rent;
-    addLog(s, `💰 ${p.name} 向 ${owner.name} 支付【${tile.shortName}】租金 ¥${rent}`);
-    if (rent >= 1800) {
-      s.lastVfx = { kind: 'capture', title: `高额租金!`, sub: `-¥${rent}` };
+    const paid=chargeCash(s, p.id, rent, godMode);
+    owner.cash += paid;
+    addLog(s, `💰 ${p.name} 向 ${owner.name} 支付【${tile.shortName}】协作费 ¥${paid}`);
+    if (!p.bankrupt && rent >= 1800) {
+      s.lastVfx = { kind: 'capture', title: `跨站协作`, sub: `-¥${rent}` };
     }
     return advanceTurn(s);
   }
@@ -441,8 +448,7 @@ function applyEventCard(s: MonopolyState, p: MonopolyPlayer, card: EventCard, go
       p.cash += card.amount ?? 0;
       break;
     case 'jackpot_tax':
-      chargeCash(s, p.id, card.amount ?? 0, godMode);
-      s.jackpot += card.amount ?? 0;
+      s.jackpot += chargeCash(s, p.id, card.amount ?? 0, godMode);
       break;
     case 'jail':
       p.position = 8;
@@ -455,8 +461,7 @@ function applyEventCard(s: MonopolyState, p: MonopolyPlayer, card: EventCard, go
       const per = card.amount ?? 500;
       for (const other of s.players) {
         if (other.id !== p.id && !other.bankrupt) {
-          chargeCash(s, other.id, per, godMode);
-          p.cash += per;
+          p.cash += chargeCash(s, other.id, per, godMode);
         }
       }
       break;
@@ -471,11 +476,22 @@ function applyEventCard(s: MonopolyState, p: MonopolyPlayer, card: EventCard, go
         const prize = s.jackpot;
         p.cash += prize;
         s.jackpot = 1000;
-        s.lastVfx = { kind: 'jackpot', title: '彩池大奖!', sub: `+¥${prize}` };
+        s.lastVfx = { kind: 'jackpot', title: '湿地基金', sub: `+¥${prize}` };
       }
       break;
     }
   }
+}
+
+export function monopolyPath(start:number,dice:readonly number[],blocks:readonly number[]):number[] {
+  const path:number[]=[];
+  const steps=dice.reduce((a,b)=>a+b,0);
+  for(let i=1;i<=steps;i++) {
+    const tile=(start+i)%MONOPOLY_TILES.length;
+    path.push(tile);
+    if(blocks.includes(tile))break;
+  }
+  return path;
 }
 
 export function rollMonopolyTurn(
@@ -492,8 +508,9 @@ export function rollMonopolyTurn(
   }
 
   if (p.jailTurns > 0) {
+    s.lastDice=[];
     p.jailTurns -= 1;
-    addLog(s, `🛁 ${p.name} 在温泉休养所静养休息 1 回合`);
+    addLog(s, `🛁 ${p.name} 在休息站静养休息 1 回合`);
     return advanceTurn(s);
   }
 
@@ -501,7 +518,7 @@ export function rollMonopolyTurn(
   p.doubleDiceReady = false;
   const dice: number[] = [];
   if (p.pendingRemoteDice >= 1 && p.pendingRemoteDice <= 6) {
-    dice.push(p.pendingRemoteDice);
+    for(let i=0;i<diceCount;i++) dice.push(p.pendingRemoteDice);
     p.pendingRemoteDice = 0;
   } else if (options.forcedDice && options.forcedDice >= 1 && options.forcedDice <= 6 && p.id === 0) {
     for (let i = 0; i < diceCount; i++) dice.push(options.forcedDice);
@@ -511,24 +528,17 @@ export function rollMonopolyTurn(
   s.lastDice = dice;
   const steps = dice.reduce((a, b) => a + b, 0);
 
-  let cur = p.position;
-  let passedStart = false;
-  let hitBlock = false;
-  for (let i = 1; i <= steps; i++) {
-    cur = (cur + 1) % 32;
-    if (cur === 0) passedStart = true;
-    const blockIdx = s.roadblocks.indexOf(cur);
-    if (blockIdx >= 0) {
-      s.roadblocks.splice(blockIdx, 1);
-      hitBlock = true;
-      break;
-    }
-  }
-  p.position = cur;
+  const path=monopolyPath(p.position,dice,s.roadblocks);
+  const cur=path.at(-1)!;
+  const passedStart=path.includes(0);
+  const block=s.roadblocks.indexOf(cur);
+  const hitBlock=block>=0;
+  if(hitBlock)s.roadblocks.splice(block,1);
+  p.position=cur;
 
   if (passedStart) {
     p.cash += 2000;
-    addLog(s, `💰 ${p.name} 经过起点，领取薪资 +¥2,000！`);
+    addLog(s, `💰 ${p.name} 经过起点，领取经费 +¥2,000！`);
   }
   if (hitBlock) {
     s.lastVfx = { kind: 'capture', title: '路障截停!', sub: `停在【${MONOPOLY_TILES[cur].shortName}】` };
@@ -549,9 +559,9 @@ export function buyCurrentProperty(input: MonopolyState): MonopolyState {
   if (p.cash >= price && s.properties[tile.index].owner === null) {
     p.cash -= price;
     s.properties[tile.index].owner = p.id;
-    addLog(s, `🏠 ${p.name} 购入【${tile.name}】(-¥${price})`);
+    addLog(s, `🐦 ${p.name} 认护【${tile.name}】(-¥${price})`);
     if (ownsFullDistrict(s, p.id, tile.district)) {
-      s.lastVfx = { kind: 'burst', title: '街区垄断!', sub: '该色块租金×2!' };
+      s.lastVfx = { kind: 'burst', title: '栖息地连片', sub: '该色块协作费×2!' };
     }
   }
   return advanceTurn(s);
@@ -567,19 +577,19 @@ export function upgradeCurrentProperty(input: MonopolyState): MonopolyState {
   if (prop.owner === p.id && prop.level < 3 && p.cash >= cost) {
     p.cash -= cost;
     prop.level = (prop.level + 1) as 0 | 1 | 2 | 3;
-    const label = prop.level === 1 ? '精品店' : prop.level === 2 ? '商业广场' : '摩天大厦';
+    const label = prop.level === 1 ? '巡护站' : prop.level === 2 ? '救护站' : '保护区';
     addLog(s, `🏗️ ${p.name} 将【${tile.shortName}】升级为 ${label}!`);
-    s.lastVfx = { kind: 'burst', title: label, sub: `租金升至 ¥${computeTileRent(s, tile.index)}` };
+    s.lastVfx = { kind: 'burst', title: label, sub: `协作费升至 ¥${computeTileRent(s, tile.index)}` };
   }
   return advanceTurn(s);
 }
 
 export function airportFlyTo(input: MonopolyState, tileIndex: number, godMode = false): MonopolyState {
-  if (input.turnPhase !== 'await_airport' || tileIndex < 0 || tileIndex >= 32) return input;
+  if (input.turnPhase !== 'await_airport' || !Number.isInteger(tileIndex) || !MONOPOLY_TILES[tileIndex] || MONOPOLY_TILES[tileIndex].kind==='airport') return input;
   const s = cloneState(input);
   const p = s.players[s.currentPlayer];
   p.position = tileIndex;
-  addLog(s, `✈️ ${p.name} 飞抵【${MONOPOLY_TILES[tileIndex].name}】!`);
+  addLog(s, `🚤 ${p.name} 抵达【${MONOPOLY_TILES[tileIndex].name}】!`);
   return resolveLandingTile(s, godMode);
 }
 
@@ -603,7 +613,13 @@ export function useMonopolyItem(
 ): MonopolyState {
   const s = cloneState(input);
   const p = s.players[s.currentPlayer];
-  if (p.items[item] <= 0 || s.turnPhase !== 'pre_roll') return input;
+  const placing = (item==='roadblock' && s.turnPhase==='await_roadblock_target')
+    || (item==='demolish' && s.turnPhase==='await_demolish_target');
+  if (p.items[item] <= 0 || (s.turnPhase !== 'pre_roll' && !placing)) return input;
+  if (param!==undefined && (!Number.isInteger(param)||param<0||param>=MONOPOLY_TILES.length)) return input;
+  if ((item==='remote_dice'&&p.pendingRemoteDice) || (item==='rent_free'&&p.rentFreeShield)
+    || (item==='double_dice'&&p.doubleDiceReady)) return input;
+  s.lastVfx=null;
 
   if (item === 'remote_dice') {
     if (param && param >= 1 && param <= 6) {
@@ -616,13 +632,13 @@ export function useMonopolyItem(
   if (item === 'rent_free') {
     p.items.rent_free -= 1;
     p.rentFreeShield = true;
-    addLog(s, `🛡️ ${p.name} 激活免租护盾！`);
+    addLog(s, `🛡️ ${p.name} 激活援助卡！`);
     return s;
   }
   if (item === 'double_dice') {
     p.items.double_dice -= 1;
     p.doubleDiceReady = true;
-    addLog(s, `⚡ ${p.name} 使用双倍骰子，下回合双骰冲刺！`);
+    addLog(s, `⚡ ${p.name} 使用双倍骰子，本回合双骰冲刺！`);
     return s;
   }
   if (item === 'equalize') {
@@ -632,14 +648,15 @@ export function useMonopolyItem(
     alive.forEach((x) => {
       x.cash = avg;
     });
-    s.lastVfx = { kind: 'burst', title: '均富卡!', sub: `全员现金平分为 ¥${avg}` };
-    addLog(s, `⚖️ ${p.name} 使用均富卡！全员现金平均为 ¥${avg}`);
+    s.lastVfx = { kind: 'burst', title: '互助卡!', sub: `全员现金平分为 ¥${avg}` };
+    addLog(s, `⚖️ ${p.name} 使用互助卡！全员现金平均为 ¥${avg}`);
     return s;
   }
   if (item === 'roadblock') {
     if (param !== undefined && param >= 0 && param < 32) {
+      if (s.roadblocks.includes(param)) return input;
       p.items.roadblock -= 1;
-      if (!s.roadblocks.includes(param)) s.roadblocks.push(param);
+      s.roadblocks.push(param);
       s.turnPhase = 'pre_roll';
       addLog(s, `🚧 ${p.name} 在【${MONOPOLY_TILES[param].shortName}】布下路障！`);
     } else {
@@ -649,21 +666,23 @@ export function useMonopolyItem(
     return s;
   }
   if (item === 'demolish') {
-    if (param !== undefined && s.properties[param]?.owner !== null && s.properties[param]?.owner !== p.id) {
+    if (param!==undefined && (s.properties[param]?.owner==null || s.properties[param].owner===p.id)) return input;
+    if (param!==undefined) {
       const prop = s.properties[param];
       p.items.demolish -= 1;
       if (prop.level > 0) {
         prop.level = (prop.level - 1) as 0 | 1 | 2 | 3;
-        addLog(s, `💣 ${p.name} 炸降了【${MONOPOLY_TILES[param].shortName}】1级建筑！`);
+        addLog(s, `📋 ${p.name} 复查后，【${MONOPOLY_TILES[param].shortName}】降了一级`);
       } else {
         prop.owner = null;
-        addLog(s, `💣 ${p.name} 拆除了【${MONOPOLY_TILES[param].shortName}】变回空地！`);
+        prop.mortgaged = false;
+        addLog(s, `📋 ${p.name} 复查后，【${MONOPOLY_TILES[param].shortName}】恢复待认护状态`);
       }
       s.turnPhase = 'pre_roll';
-      s.lastVfx = { kind: 'bomb', title: '拆迁成功!', sub: MONOPOLY_TILES[param].shortName };
+      s.lastVfx = { kind: 'card_slap', title: '复查完成', sub: MONOPOLY_TILES[param].shortName };
     } else {
       s.turnPhase = 'await_demolish_target';
-      addLog(s, `💣 请点击任意对手地产进行爆破拆迁`);
+      addLog(s, `📋 请选择要复查的对手站点`);
     }
     return s;
   }

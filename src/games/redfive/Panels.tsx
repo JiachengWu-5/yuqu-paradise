@@ -1,0 +1,399 @@
+import { SuitMark, SuitText } from '../../ui/SuitMark';
+import { GameStreak } from '../../ui/GameStreak';
+import { BookOpen, ChevronRight, History, Leaf, RotateCcw, Trophy, X } from 'lucide-react';
+import { speciesNames } from '../birds/species';
+import { BirdIcon } from '../birds/BirdIcon';
+import { guide } from '../../ui/gameGuide';
+import { face, highPlay, levelName, nameOf, order, seats, shape, suit, sum, terms } from './rules';
+import { bidName, dealt, holder, pulled, scores, side, sideName, team, values, type Table } from './game';
+import { Spread } from './Hand';
+
+export function Desk({ t }: { t: Table }) {
+  const bid = t.phase === 'deal' || t.phase === 'bid' || t.phase === 'redeal';
+  const play = t.phase === 'play' || t.phase === 'review';
+  const winning = bid ? t.bids.at(-1) : t.phase === 'review' ? { seat: t.turn } : highPlay(t.trick, t);
+  const own = scores(t).own;
+  return (
+    <div className="rf-desk">
+      {values.map((i) => {
+        const p = bid ? [...t.bids].reverse().find((x) => x.seat === i) : t.trick.find((x) => x.seat === i);
+        const now = i === t.turn && t.phase !== 'review' && !['redeal', 'end'].includes(t.phase);
+        const success = winning?.seat === i;
+        const id = t.crew[i];
+        return (
+          <div key={i} className={'rf-seat rf-p' + i + (now ? ' now' : '') + (success ? ' winning' : '')}>
+            <div className="rf-person" data-side={side(i)} data-dealer={i === t.dealer}>
+              <span className="rf-portrait">
+                <BirdIcon id={id} />
+              </span>
+              <div>
+                <strong>
+                  {i === 0 ? '我' : i === 2 ? '对家' : speciesNames[id]}
+                  <small>{levelName(t.levels[side(i)])} 级</small>
+                </strong>
+                <span>
+                  <em className={holder(t, i) ? 'rf-home' : ''}>{team(t, i)}</em>
+                  {t.hands[i].length}张{play && <span> · {own[i]}分</span>}
+                </span>
+              </div>
+            </div>
+            <div className="rf-place">
+              {p?.cards.length ? (
+                <>
+                  <Spread lead={success} cards={order(p.cards, t)} />
+                  {success && (
+                    <small>
+                      {bid ? (p.cards.length === 2 ? '定主' : '亮主') : t.phase === 'review' ? '收墩' : '大'}
+                    </small>
+                  )}
+                </>
+              ) : now && t.phase === 'bid' ? (
+                <i className="rf-moving">{i === 0 ? '可' + bidName(t) : '考虑中'}</i>
+              ) : bid ? (
+                <i className="rf-backcard" aria-hidden="true">
+                  <SuitMark symbol="♠" />
+                </i>
+              ) : now ? (
+                <i className="rf-moving">{i === 0 ? '轮到你' : '思考中'}</i>
+              ) : !play && i === t.dealer ? (
+                <i>庄家</i>
+              ) : null}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+export function Notice({ t }: { t: Table }) {
+  const dealing = t.phase === 'deal' || t.phase === 'bid';
+  const entry = t.phase === 'review' ? t.history.at(-1) : undefined;
+  const active = t.phase === 'bid' && t.turn === 0;
+  const total = t.trick.reduce((s, p) => s + sum(p.cards), 0);
+  const text = active
+    ? bidName(t) === '反主'
+      ? t.round === 1
+        ? '反主可改由你坐庄'
+        : '只换主色，庄家不变'
+      : bidName(t) === '加固'
+        ? '亮出同花一对，锁定主色'
+        : t.round === 1
+          ? '首局 · 先亮主的人坐庄'
+          : '亮主只定花色，庄家不变'
+    : t.notice;
+  return (
+    <div className={'rf-msg ' + (dealing ? 'dealing' : t.event)} aria-live={dealing ? 'off' : 'polite'}>
+      {dealing && <span className="rf-dealt">发牌 {dealt(t)} / 100</span>}
+      {entry ? (
+        <span key={t.history.length} className={'rf-collected' + (entry.value ? ' scored' : '')}>
+          {seats[entry.winner]}
+          {entry.value ? '捡分' : '赢墩'}
+          {entry.value > 0 && <b>+{entry.value}</b>}
+          <i>{pulled(t, entry) ? (t.level === 14 ? '抓红五 · 换庄 · A 保底' : '抓红五 · 换庄降一级') : holder(t, entry.winner) ? '庄方' : '闲家'}</i>
+        </span>
+      ) : (
+        <span>
+          <SuitText text={text} />
+        </span>
+      )}
+      {t.phase === 'play' && total > 0 && <b className="rf-pot">本墩 {total} 分</b>}
+    </div>
+  );
+}
+function WrittenCard({ id }: { id: number }) {
+  return (
+    <b className={suit(id) < 2 || face(id) === 53 ? 'scarlet' : ''}>
+      <SuitText text={nameOf(id)} />
+    </b>
+  );
+}
+function Ledger({ t }: { t: Table }) {
+  const { piles, away, adjustment } = scores(t);
+  const r = t.result;
+  return (
+    <>
+      <div className="rf-piles">
+        {piles.map((cards, i) => (
+          <section key={i} data-away={t.dealer >= 0 && i !== side(t.dealer)}>
+            <h4>
+              <span>
+                {sideName[i]} {t.dealer >= 0 && (side(t.dealer) === i ? '· 庄方' : '· 闲家')}
+              </span>
+              <b>{sum(cards)} 分</b>
+            </h4>
+            <div>
+              {cards.length ? (
+                order(cards, t).map((id) => <WrittenCard key={id} id={id} />)
+              ) : (
+                <small>还没捡到分牌</small>
+              )}
+            </div>
+          </section>
+        ))}
+      </div>
+      {r ? (
+        <p>
+          闲家共 {r.score} 分。牌面 {r.taken} 分{adjustment !== 0 && '，甩牌调整 ' + adjustment + ' 分'}
+          {r.factor ? '，底牌 ' + r.base + ' 分 × ' + r.factor + '。' : '，庄方守底。'}
+        </p>
+      ) : (
+        <p>
+          {t.dealer < 0
+            ? '首局先亮主的人坐庄。'
+            : t.history.some((e) => pulled(t, e))
+              ? '抓住庄方红五，下局换庄，庄方降一级（A 保底）。'
+              : away < 80
+                ? '闲家还差 ' + (80 - away) + ' 分上台。'
+                : '闲家已满 80 分，距再升一级还差 ' + (40 - (away % 40)) + ' 分。'}{' '}
+          {adjustment !== 0 && '甩牌调整 ' + (adjustment > 0 ? '+' : '') + adjustment + ' 分。'}5 算 5 分，10
+          和 K 各 10 分。
+        </p>
+      )}
+      <div className="rf-bid-history">
+        <h4>亮主记录</h4>
+        {t.bids.map((b, i) => (
+          <span key={i}>
+            第 {b.at} 张 · {seats[b.seat]}
+            {b.action}{' '}
+            {b.cards.map((c) => (
+              <WrittenCard key={c} id={c} />
+            ))}
+          </span>
+        ))}
+        {t.flipped !== null ? (
+          <span>
+            无人亮主，翻底 <WrittenCard id={t.flipped} />
+          </span>
+        ) : (
+          !t.bids.length && <span>未亮主</span>
+        )}
+      </div>
+      {!t.history.length && <p>每墩打完后，可在这里查看四家的出牌和捡分。</p>}
+      {t.history
+        .slice()
+        .reverse()
+        .map((entry, index) => (
+          <article className="rf-entry" key={index}>
+            <h4>
+              第 {t.history.length - index} 墩　{terms[shape(entry.plays[0].cards, t).form]}
+              <strong>
+                {seats[entry.winner]}捡 {entry.value} 分
+              </strong>
+            </h4>
+            <div>
+              {entry.plays.map((p, j) => (
+                <span key={p.seat} className={p.seat === entry.winner ? 'best' : ''}>
+                  <em>
+                    {seats[p.seat]}
+                    {j === 0 ? ' · 先出' : ''}
+                  </em>
+                  {order(p.cards, t).map((id) => (
+                    <WrittenCard key={id} id={id} />
+                  ))}
+                </span>
+              ))}
+            </div>
+          </article>
+        ))}
+    </>
+  );
+}
+export type Panel = 'ledger' | 'guide' | 'throw' | 'restart';
+export function Overlay({
+  panel,
+  t,
+  selection,
+  dismiss,
+  accept,
+}: {
+  panel: Panel;
+  t: Table;
+  selection: number[];
+  dismiss: () => void;
+  accept: () => void;
+}) {
+  const text = { ledger: '计分与回看', guide: '四人红五玩法', throw: '确认甩牌', restart: '重开整场？' }[
+    panel
+  ];
+  const long = panel === 'ledger' || panel === 'guide';
+  return (
+    <div className="rf-cover" onClick={dismiss}>
+      <section
+        className={'rf-sheet' + (long ? ' wide' : '')}
+        role="dialog"
+        aria-modal="true"
+        aria-label={text}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header>
+          {panel === 'guide' ? <BookOpen /> : panel === 'ledger' ? <History /> : <Leaf />}
+          <h3>{text}</h3>
+          <button data-dismiss onClick={dismiss} aria-label="关闭">
+            <X />
+          </button>
+        </header>
+        <div className="rf-scroll">
+          {panel === 'guide' && (
+            <>
+              <h4>{guide.redfive.goal}</h4>
+              {guide.redfive.rules.map((s, i) => (
+                <p key={s}>
+                  <b>
+                    {['分队', '亮主', '扣底', '大小', '跟牌', '毙牌', '捡分', '抠底', '换庄', '升级'][i]}　
+                  </b>
+                  {s}
+                </p>
+              ))}
+            </>
+          )}
+          {panel === 'ledger' && <Ledger t={t} />}
+          {panel === 'throw' && (
+            <p>
+              一次甩 {selection.length} 张。若有人能压住其中的单张、对子或连对，需重新出牌。庄方甩错给闲家加
+              10 分，闲家甩错减 10 分。
+            </p>
+          )}
+          {panel === 'restart' && <p>这会重新洗牌，两队都从 A 开始。若想保留当前进度，直接返回大厅即可。</p>}
+        </div>
+        {!long && (
+          <footer>
+            <button onClick={dismiss}>取消</button>
+            <button className="rf-main" onClick={accept}>
+              {panel === 'restart' ? '重新开始' : '确认甩牌'}
+            </button>
+          </footer>
+        )}
+      </section>
+    </div>
+  );
+}
+function ResultExplanation({ t }: { t: Table }) {
+  const r = t.result!;
+  const s = r.winnerSide;
+  const current = levelName(t.levels[s]);
+  const next = levelName(r.promoted[s]);
+  if (r.complete) return <span>{sideName[s]}坐庄打过 K，赢得整场</span>;
+  const reason =
+    r.forcedSwitch && r.score < 80
+      ? '抓住红五，闲家上台'
+      : r.award === 0
+        ? '满 80 分，换庄不升级'
+        : r.gained < r.award
+          ? '计分可升 ' + r.award + ' 级，' + next + ' 必打'
+          : r.score <= 0
+            ? '大光 · 升 3 级'
+            : r.score < 40
+              ? '小光 · 升 2 级'
+              : '升 ' + r.gained + ' 级';
+  return (
+    <span>
+      {r.forcedSwitch && (r.promoted[side(t.dealer)] !== t.level ? '庄方降一级 · ' : t.level === 14 ? '庄方 A 保底 · ' : '')}
+      {reason}
+      {r.award > r.gained && current === next ? '，本次停级' : ''}
+    </span>
+  );
+}
+export function Final({
+  t,
+  next,
+  back,
+  open,
+  multiplier,
+}: {
+  t: Table;
+  next: () => void;
+  back: () => void;
+  open: () => void;
+  multiplier: number;
+}) {
+  const r = t.result!;
+  const last = t.history.at(-1)!;
+  const { piles } = scores(t);
+  const { complete, nextDealer, winnerSide } = r;
+  const f = terms[shape(last.plays[0].cards, t).form];
+  return (
+    <div className="rf-cover done">
+      <section className="rf-sheet rf-result" role="dialog" aria-modal="true" aria-label="本局结算">
+        <header>
+          <Trophy />
+          <h3>
+            {complete
+              ? sideName[winnerSide] + '打过 K'
+              : r.forcedSwitch
+                ? '抓住红五 · 顺时针换庄'
+                : r.score >= 80
+                  ? '闲家上台 · 顺时针换庄'
+                  : '庄方守住 · 原庄继续'}
+          </h3>
+          <strong>
+            {t.notice} · +{r.coins * multiplier} 积分
+          </strong>
+        </header>
+        <div className="rf-scroll">
+          <div className="rf-total">
+            <div>
+              闲家 <strong>{r.score}</strong> 分<span> / 80</span>
+            </div>
+            <GameStreak />
+            <div>
+              {r.taken} 牌分
+              {r.adjustment !== 0 && '（甩牌 ' + (r.adjustment > 0 ? '+' : '') + r.adjustment + '）'} ＋{' '}
+              {r.factor ? r.base + ' 底分 × ' + r.factor + ' = ' + r.score + ' 分' : '0 底分'}
+            </div>
+          </div>
+          <div className="rf-results">
+            {piles.map((pile, i) => (
+              <div key={i} className={winnerSide === i ? 'up' : ''}>
+                <span className="rf-twins">
+                  <BirdIcon id={t.crew[i]} />
+                  <BirdIcon id={t.crew[i + 2]} />
+                </span>
+                <span>
+                  {sideName[i]} · {holder(t, i) ? '庄方' : '闲家'}
+                </span>
+                <span>捡 {sum(pile)} 分</span>
+                <b>
+                  {levelName(t.levels[i])} →{' '}
+                  {complete && winnerSide === i ? '过 K' : levelName(r.promoted[i])}
+                </b>
+              </div>
+            ))}
+          </div>
+          <div className="rf-next">
+            <ResultExplanation t={t} />
+            {!complete && (
+              <b>
+                下局{seats[nextDealer]}坐庄 · 打 {levelName(r.promoted[winnerSide])}
+              </b>
+            )}
+          </div>
+          <p className="rf-bottom">
+            {seats[last.winner]}
+            {r.factor ? ' · ' + f + '抠底 ×' + r.factor : '守底 · 底牌 ' + r.base + ' 分'}
+            {order(t.buried, t).map((c) => (
+              <WrittenCard key={c} id={c} />
+            ))}
+          </p>
+        </div>
+        <footer>
+          <button onClick={back}>返回大厅</button>
+          <button onClick={open}>
+            <History /> 回看
+          </button>
+          <button className="rf-main" onClick={next}>
+            {complete ? (
+              <>
+                <RotateCcw />
+                新一场
+              </>
+            ) : (
+              <>
+                下一局 <ChevronRight />
+              </>
+            )}
+          </button>
+        </footer>
+      </section>
+    </div>
+  );
+}

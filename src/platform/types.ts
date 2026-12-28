@@ -7,17 +7,30 @@ import type { Difficulty, ScoringMode } from '../games/doudizhu/engine/types';
  */
 export type PowerMode = 'standard' | 'eco' | 'oled-eco';
 
-export type GameId =
-  | 'doudizhu'
-  | 'mahjong'
-  | 'uno'
-  | 'xiangqi'
-  | 'spider'
-  | 'match3'
-  | 'lianliankan'
-  | 'ludo'
-  | 'monopoly'
-  | 'dressup';
+export const gameIds = [
+  'doudizhu',
+  'mahjong',
+  'uno',
+  'xiangqi',
+  'spider',
+  'match3',
+  'lianliankan',
+  'ludo',
+  'monopoly',
+  'watch',
+  'ranger',
+  'trio',
+  'squad',
+  'blaster',
+  'slice',
+  'redfive',
+  'tower',
+  'flap',
+  'meadow',
+  'plump',
+  'arkbirds',
+] as const;
+export type GameId = (typeof gameIds)[number];
 
 export type XiangqiLevel = 1 | 2 | 3 | 4 | 5 | 6;
 
@@ -40,8 +53,8 @@ export interface CheatSettings {
   monopolyGodMode: boolean;
   /** 对对碰无限步数 */
   match3InfiniteMoves: boolean;
-  /** 换装评分必得 SSS 满星 */
-  dressupPerfectScore: boolean;
+  /** Kept only for the archived studio source. */
+  dressupPerfectScore?: boolean;
   /** 结算倍率修改器 */
   multiplierBoost: 1 | 2 | 10 | 100;
 }
@@ -66,18 +79,27 @@ export interface MatchHistoryItem {
   game: GameId;
   role: 'landlord' | 'peasant' | GameId;
   won: boolean;
+  draw?: boolean;
   netDelta: number;
+  score?: number;
+  /** Final points captured by the non-dealing pair, including the bottom bonus. */
+  awayPoints?: number;
   multiplier: number;
   difficulty: Difficulty;
 }
 
-export interface ArcadeGameStat {
+export interface WinStreak {
+  currentStreak: number;
+  maxStreak: number;
+}
+
+export interface ArcadeGameStat extends WinStreak {
   played: number;
   won: number;
   bestScore: number;
 }
 
-export interface PlayerStats {
+export interface PlayerStats extends WinStreak {
   balance: number;
   gamesPlayed: number;
   gamesWon: number;
@@ -89,8 +111,6 @@ export interface PlayerStats {
   unoWins: number;
   xiangqiPlayed: number;
   xiangqiWins: number;
-  currentStreak: number;
-  maxStreak: number;
   highestSingleWin: number;
   history: MatchHistoryItem[];
   arcadeStats?: Partial<Record<GameId, ArcadeGameStat>>;
@@ -114,7 +134,6 @@ export function isAnyCheatActive(cheats: CheatSettings): boolean {
     cheats.diceControl > 0 ||
     cheats.monopolyGodMode ||
     cheats.match3InfiniteMoves ||
-    cheats.dressupPerfectScore ||
     cheats.multiplierBoost > 1
   );
 }

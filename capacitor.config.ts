@@ -2,15 +2,15 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.doudizhu.cardgame',
-  appName: '轻弈游乐厅',
+  appName: '羽趣乐园',
   webDir: 'dist',
   android: {
-    backgroundColor: '#0a291b',
+    backgroundColor: '#153f3c',
   },
   plugins: {
     StatusBar: {
       style: 'DARK',
-      backgroundColor: '#0a291b',
+      backgroundColor: '#153f3c',
       overlaysWebView: true,
     },
   },

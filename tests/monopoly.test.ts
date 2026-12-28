@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MONOPOLY_TILES, tileToGridPos } from '../src/games/monopoly/engine/boardData';
 import {
-  buyCurrentProperty,
+  buyCurrentProperty, monopolyPath, advanceTurn, airportFlyTo,
   computeNetWorth,
   computeTileRent,
   createMonopolyState,
@@ -68,6 +68,57 @@ describe('Monopoly (大富翁) engine', () => {
     s = rollMonopolyTurn(s, { forcedDice: 6 });
     expect(s.players[0].position).toBe(3);
     expect(s.roadblocks).not.toContain(3);
+  });
+
+  it('accepts a legal target after playing a card, without consuming cards on invalid targets',()=>{
+    let s=grantAllMonopolyItems(createMonopolyState());
+    s=useMonopolyItem(s,'roadblock');
+    expect(s.turnPhase).toBe('await_roadblock_target');
+    s=useMonopolyItem(s,'roadblock',4);
+    expect(s.roadblocks).toEqual([4]);
+    expect(s.players[0].items.roadblock).toBe(1);
+    expect(useMonopolyItem(s,'roadblock',4)).toBe(s);
+    s.properties[3].owner=2;
+    s.properties[3].mortgaged=true;
+    s=useMonopolyItem(s,'demolish');
+    expect(s.turnPhase).toBe('await_demolish_target');
+    for(const target of [0,2,5,-1,3.5])expect(useMonopolyItem(s,'demolish',target)).toBe(s);
+    s=useMonopolyItem(s,'demolish',3);
+    expect(s.properties[3]).toMatchObject({owner:null,mortgaged:false});
+    expect(s.turnPhase).toBe('pre_roll');
+  });
+
+  it('respects double dice, roadblocks at start and shield stacking limits',()=>{
+    expect(monopolyPath(30,[4,6],[0,2])).toEqual([31,0]);
+    let s=grantAllMonopolyItems(createMonopolyState());
+    s=useMonopolyItem(s,'rent_free');
+    expect(useMonopolyItem(s,'rent_free')).toBe(s);
+    s=useMonopolyItem(s,'remote_dice',3);
+    s=useMonopolyItem(s,'double_dice');
+    s=rollMonopolyTurn(s);
+    expect(s.lastDice).toEqual([3,3]);
+    expect(s.turnPhase).toBe('await_shop');
+  });
+
+  it('gives an airport card its destination choice exactly once',()=>{
+    const s=createMonopolyState();
+    s.turnPhase='await_card_ack';
+    s.players[0].position=24;
+    s.activeCard={kind:'chance',card:{effect:'move_to',targetTile:24,title:'机场',desc:''}};
+    const airport=advanceTurn(s);
+    expect(airport.turnPhase).toBe('await_airport');
+    expect(airportFlyTo(airport,24)).toBe(airport);
+    expect(airportFlyTo(airport,1).turnPhase).toBe('await_buy');
+  });
+
+  it('does not credit the owner more than the bankrupt visitor could pay',()=>{
+    const s=createMonopolyState();
+    s.properties[1].owner=2;
+    s.players[0].cash=35;
+    const next=rollMonopolyTurn(s,{forcedDice:1});
+    expect(next.players[0].bankrupt).toBe(true);
+    expect(next.players[2].cash).toBe(s.players[2].cash+35);
+    expect(s.players[0].cash).toBe(35);
   });
 
   it('simulates 25 full AI turns cleanly without getting stuck', () => {
