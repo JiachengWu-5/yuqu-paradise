@@ -420,6 +420,26 @@ html[data-power='oled-eco'] *::after {
   width: 96%;
   filter: drop-shadow(0 2px 1px #16213942);
 }
+.bird-icon {
+  position: relative;
+}
+.bird-icon[data-shot] {
+  position: relative;
+}
+.bird-icon[data-shot]::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 0.72em;
+  height: 0.72em;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 55%, #fff6d2 0 28%, transparent 30%),
+    #d4a017;
+  box-shadow: 0 0 0 1px #7a5410;
+  pointer-events: none;
+}
 .portrait-1 {
   background: #ffdfc7;
 }

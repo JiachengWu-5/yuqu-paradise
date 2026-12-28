@@ -1,6 +1,7 @@
 import type { AppSettings } from '../../platform/types';
 import { clamp } from '../arcade/core';
 import { habitats, findHabitat, speciesNames } from '../birds/species';
+import { invalidatePhotoCache } from '../birds/photos';
 
 type Difficulty = AppSettings['difficulty'];
 export const height = 600;
@@ -39,6 +40,12 @@ export interface Photo {
   points: number;
   moment: '鸣唱' | '展翅' | '停驻';
   date: number;
+  poseGrade?: 1 | 2 | 3;
+  shiny?: boolean;
+}
+
+export function poseGradeOf(moment: Photo['moment']): 1 | 2 | 3 {
+  return moment === '鸣唱' ? 3 : moment === '展翅' ? 2 : 1;
 }
 export type Collection = Photo[];
 export type Plan = {
@@ -151,11 +158,13 @@ export function aimAt(f: Frame, aim: Point) {
 }
 
 // The physical shutter uses the same projection and tolerance as the reticle.
-export function capture(f: Frame, aim: Point, focus: number, date = Date.now()): Photo | null {
+export function capture(f: Frame, aim: Point, focus: number, date = Date.now(), random = Math.random): Photo | null {
   const { subject, alignment } = aimAt(f, aim);
   if (!subject) return null;
   const sharp = clamp(focus, 0, 1);
   const moment = subject.flight ? '展翅' : subject.special ? '鸣唱' : '停驻';
+  const poseGrade = poseGradeOf(moment);
+  const shiny = random() < 0.01;
   const merit = alignment * 0.46 + sharp * 0.31 + (subject.flight ? 0.32 : subject.special ? 0.23 : 0);
   const stars = merit >= 0.83 ? 5 : merit >= 0.66 ? 4 : merit >= 0.43 ? 3 : merit >= 0.22 ? 2 : 1;
   return {
@@ -167,10 +176,17 @@ export function capture(f: Frame, aim: Point, focus: number, date = Date.now()):
     alignment,
     stars,
     points: Math.round(
-      75 + alignment * 240 + sharp * 200 + (subject.flight ? 275 : subject.special ? 190 : 0),
+      75 +
+        alignment * 240 +
+        sharp * 200 +
+        (subject.flight ? 275 : subject.special ? 190 : 0) +
+        (poseGrade - 1) * 40 +
+        (shiny ? 80 : 0),
     ),
     moment,
     date,
+    poseGrade,
+    shiny,
   };
 }
 export function commit(t: Tour, photo: Photo | null): Tour {
@@ -229,7 +245,9 @@ export function isPhoto(p: Photo) {
     valid(p.stars, 1, 5) &&
     valid(p.points, 0, 1000) &&
     ['展翅', '鸣唱', '停驻'].includes(p.moment) &&
-    valid(p.date, 0, 9e15)
+    valid(p.date, 0, 9e15) &&
+    (p.poseGrade === undefined || p.poseGrade === 1 || p.poseGrade === 2 || p.poseGrade === 3) &&
+    (p.shiny === undefined || typeof p.shiny === 'boolean')
   );
 }
 export function readPhotos(): Collection {
@@ -256,6 +274,7 @@ export function collect(photos: Collection, p: Photo): Collection {
 export function storePhotos(photos: Collection) {
   try {
     localStorage.setItem(key, JSON.stringify(photos));
+    invalidatePhotoCache();
     return true;
   } catch {
     return false;

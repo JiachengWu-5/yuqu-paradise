@@ -54,7 +54,17 @@ export interface LudoState {
   lastEvent: string;
   log: string[];
   matchId: number;
+  hangarMisses: number[];
+  skillCooldown: number[];
+  frozenSeat: LudoColor | null;
 }
+
+export const LUDO_SKILLS: ReadonlyArray<{ name: string; desc: string }> = [
+  { name: '夜栖定身', desc: '令下一位对手停飞一回合' },
+  { name: '颊羽微调', desc: '将本次点数 ±1（限 1–6）' },
+  { name: '拟声跃迁', desc: '让一只已起飞的鸟向前跃 3 格' },
+  { name: '翠羽顺风', desc: '本回合额外前进 1 格' },
+];
 
 export const OUTER_LEN = 52;
 export const MAX_OUTER_PROGRESS = 50;
@@ -81,7 +91,20 @@ export function createLudoState(quickTakeoff = true, matchId = 1): LudoState {
     lastEvent: '掷骰子，准备起飞',
     log: ['夜鹭先飞，四只鸟先到越冬地获胜。'],
     matchId,
+    hangarMisses: [0, 0, 0, 0],
+    skillCooldown: [0, 0, 0, 0],
+    frozenSeat: null,
   };
+}
+
+function missesOf(state: LudoState) {
+  return state.hangarMisses ?? [0, 0, 0, 0];
+}
+function skillsOf(state: LudoState) {
+  return state.skillCooldown ?? [0, 0, 0, 0];
+}
+function waitingInHangar(state: LudoState, seat: LudoColor) {
+  return state.planes[seat].every((p) => p.progress === -1 || p.progress >= FINISH_PROGRESS);
 }
 
 export function getMovablePlaneIds(
@@ -103,18 +126,44 @@ export function getMovablePlaneIds(
 
 export function rollLudoDice(state: LudoState, forcedDice = 0): LudoState {
   if (state.phase !== 'roll') return state;
-  const dice =
+  const seat = state.currentSeat;
+  if (state.frozenSeat === seat) {
+    const nextSeat = ((seat + 1) % 4) as LudoColor;
+    const msg = `${LUDO_COLORS[seat].name}被定身，本回合停飞`;
+    return {
+      ...state,
+      frozenSeat: null,
+      currentSeat: nextSeat,
+      bonusCount: 0,
+      lastEvent: msg,
+      log: [msg, ...state.log].slice(0, 12),
+    };
+  }
+  let dice =
     forcedDice >= 1 && forcedDice <= 6
       ? forcedDice
       : Math.floor(Math.random() * 6) + 1;
-  const movable = getMovablePlaneIds(state, state.currentSeat, dice);
-  const name = LUDO_COLORS[state.currentSeat].name;
+  const hangarMisses = [...missesOf(state)];
+  let pity = false;
+  if (waitingInHangar(state, seat) && getMovablePlaneIds(state, seat, dice).length === 0) {
+    hangarMisses[seat] += 1;
+    if (hangarMisses[seat] >= 3) {
+      dice = 6;
+      hangarMisses[seat] = 0;
+      pity = true;
+    }
+  } else {
+    hangarMisses[seat] = 0;
+  }
+  const movable = getMovablePlaneIds(state, seat, dice);
+  const name = LUDO_COLORS[seat].name;
 
   if (movable.length === 0) {
-    const nextSeat = ((state.currentSeat + 1) % 4) as LudoColor;
+    const nextSeat = ((seat + 1) % 4) as LudoColor;
     const msg = `${name} ${dice} 点，等待起飞`;
     return {
       ...state,
+      hangarMisses,
       lastDice: dice,
       currentSeat: nextSeat,
       bonusCount: 0,
@@ -125,15 +174,50 @@ export function rollLudoDice(state: LudoState, forcedDice = 0): LudoState {
     };
   }
 
-  const msg = `${name}掷出 ${dice} 点`;
+  const msg = pity ? `${name}连续未起飞，顺风补发 6 点` : `${name}掷出 ${dice} 点`;
   return {
     ...state,
+    hangarMisses,
     lastDice: dice,
     movablePlaneIds: movable,
     phase: 'choose_plane',
     lastEvent: msg,
     log: [msg, ...state.log].slice(0, 12),
   };
+}
+
+export function nudgeLudoDice(state: LudoState, delta: -1 | 1): LudoState {
+  if (state.phase !== 'choose_plane' || state.lastDice == null) return state;
+  if (state.currentSeat !== 1 || (skillsOf(state)[1] ?? 0) > 0) return state;
+  const dice = Math.max(1, Math.min(6, state.lastDice + delta));
+  const movable = getMovablePlaneIds(state, 1, dice);
+  if (!movable.length) return state;
+  const skillCooldown = [...skillsOf(state)];
+  skillCooldown[1] = 4;
+  const msg = `红耳鹎将点数调整为 ${dice}`;
+  return { ...state, lastDice: dice, movablePlaneIds: movable, skillCooldown, lastEvent: msg, log: [msg, ...state.log].slice(0, 12) };
+}
+
+export function castLudoSkill(state: LudoState): LudoState {
+  const seat = state.currentSeat;
+  if ((skillsOf(state)[seat] ?? 0) > 0 || state.phase === 'finished') return state;
+  const skillCooldown = [...skillsOf(state)];
+  skillCooldown[seat] = 4;
+  if (seat === 0) {
+    const target = ((seat + 1) % 4) as LudoColor;
+    const msg = '夜鹭施展夜栖定身，下一位对手停飞一回合';
+    return { ...state, frozenSeat: target, skillCooldown, lastEvent: msg, log: [msg, ...state.log].slice(0, 12) };
+  }
+  if (seat === 1) return nudgeLudoDice({ ...state, skillCooldown: skillsOf(state) }, 1);
+  if (seat === 2 || seat === 3) {
+    const planes = state.planes.map((arr) => arr.map((p) => ({ ...p })));
+    const flyer = planes[seat].find((p) => p.progress >= 0 && p.progress < FINISH_PROGRESS);
+    if (!flyer) return state;
+    flyer.progress = Math.min(FINISH_PROGRESS, flyer.progress + (seat === 2 ? 3 : 1));
+    const msg = seat === 2 ? '八哥拟声跃迁，前进 3 格' : '翠鸟唤来顺风，前进 1 格';
+    return { ...state, planes, skillCooldown, lastEvent: msg, log: [msg, ...state.log].slice(0, 12) };
+  }
+  return state;
 }
 
 function captureAtTrack(planes: LudoPlane[][], owner: LudoColor, trackIdx: number): number {
@@ -269,6 +353,7 @@ export function moveLudoPlane(
   const earnedExtraRoll = dice === 6 && state.bonusCount < 2;
   const nextSeat = earnedExtraRoll ? seat : (((seat + 1) % 4) as LudoColor);
   const nextBonus = earnedExtraRoll ? state.bonusCount + 1 : 0;
+  const skillCooldown = skillsOf(state).map((n, i) => (i === seat ? Math.max(0, n - 1) : n));
   const summary =
     events.length > 0
       ? events.join(' · ')
@@ -282,6 +367,7 @@ export function moveLudoPlane(
       planes,
       currentSeat: nextSeat,
       bonusCount: nextBonus,
+      skillCooldown,
       movablePlaneIds: [],
       lastEvent: `${summary}${turnNote}`,
       log: [`${summary}${turnNote}`, ...state.log].slice(0, 12),

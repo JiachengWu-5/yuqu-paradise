@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { photographedBirds } from './photos';
 
 export function birdStyle(id: number): CSSProperties {
   return {
@@ -9,11 +10,13 @@ export function birdStyle(id: number): CSSProperties {
   };
 }
 
-export function BirdIcon({ id }: { id: number }) {
+export function BirdIcon({ id, photoBadge = true }: { id: number; photoBadge?: boolean }) {
+  const shot = photoBadge && photographedBirds().has(id);
   return (
     <i
       aria-hidden
       className="bird-icon"
+      data-shot={shot || undefined}
       style={{ display: 'block', flex: 'none', aspectRatio: '1', ...birdStyle(id) }}
     />
   );

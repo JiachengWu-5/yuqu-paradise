@@ -63,6 +63,24 @@ export interface MonopolyState {
   log: string[];
   winnerId: number | null;
   matchId: number;
+  season: SeasonId;
+}
+
+export type SeasonId = '春' | '夏' | '秋' | '冬';
+export const SEASONS: readonly SeasonId[] = ['春', '夏', '秋', '冬'];
+const WATER_DISTRICTS = new Set(['jiangnan', 'lingnan', 'gudu', 'binhai']);
+
+export function seasonOf(turnNumber: number): SeasonId {
+  return SEASONS[Math.floor(Math.max(0, turnNumber - 1) / 4) % 4];
+}
+
+export function upgradeCostOf(s: MonopolyState, tileIndex: number): number {
+  const base = MONOPOLY_TILES[tileIndex]?.upgradeCost ?? 0;
+  return seasonOf(s.turnNumber) === '春' ? Math.round(base * 0.8) : base;
+}
+
+export function sanctuaryCount(s: MonopolyState, ownerId: number): number {
+  return Object.values(s.properties).filter((p) => p.owner === ownerId && p.level === 3 && !p.mortgaged).length;
 }
 
 const DEFAULT_ITEMS = (): Record<MonopolyItemType, number> => ({
@@ -160,6 +178,7 @@ export function createMonopolyState(maxTurns = 40, matchId = 1): MonopolyState {
     properties,
     roadblocks: [],
     activeCard: null,
+    season: '春',
     lastEvent: '保护站开张，每队经费 ¥15,000',
     lastVfx: null,
     log: ['第1回合开始，请夜鹭(我)掷骰子！'],
@@ -199,7 +218,9 @@ export function computeTileRent(s: MonopolyState, tileIndex: number): number {
   const prop = s.properties[tileIndex];
   if (!tile || tile.kind !== 'property' || !prop || prop.owner === null || prop.mortgaged) return 0;
   const base = tile.rents![prop.level];
-  return ownsFullDistrict(s, prop.owner, tile.district) ? base * 2 : base;
+  let rent = ownsFullDistrict(s, prop.owner, tile.district) ? base * 2 : base;
+  if (seasonOf(s.turnNumber) === '夏' && tile.district && WATER_DISTRICTS.has(tile.district)) rent *= 2;
+  return rent;
 }
 
 export function computeNetWorth(s: MonopolyState, playerId: number): number {
@@ -221,6 +242,13 @@ function checkGameEnd(s: MonopolyState): boolean {
     s.turnPhase = 'finished';
     s.winnerId = alive[0]?.id ?? 0;
     addLog(s, `🏆 ${s.players[s.winnerId].name} 成为最佳护鸟队！`);
+    return true;
+  }
+  const sanctuary = alive.find((p) => sanctuaryCount(s, p.id) >= 4);
+  if (sanctuary) {
+    s.turnPhase = 'finished';
+    s.winnerId = sanctuary.id;
+    addLog(s, `🏆 ${sanctuary.name} 建成 4 处保护区，湿地全面复苏！`);
     return true;
   }
   if (s.turnNumber > s.maxTurns) {
@@ -291,6 +319,7 @@ export function advanceTurn(input: MonopolyState): MonopolyState {
     if (next === 0) wrapped = true;
   }
   if (wrapped) s.turnNumber += 1;
+  s.season = seasonOf(s.turnNumber);
   s.currentPlayer = next;
   s.turnPhase = 'pre_roll';
   if (checkGameEnd(s)) return s;
@@ -401,14 +430,15 @@ function resolveLandingTile(s: MonopolyState, godMode: boolean): MonopolyState {
         p.cash -= Math.round((tile.price ?? 0) * 0.6);
         addLog(s, `🔓 ${p.name} 赎回【${tile.shortName}】`);
       }
-      if (!prop.mortgaged && prop.level < 3 && p.cash >= (tile.upgradeCost ?? 0)) {
+      const cost = upgradeCostOf(s, tile.index);
+      if (!prop.mortgaged && prop.level < 3 && p.cash >= cost) {
         if (p.id === 0) {
           s.turnPhase = 'await_upgrade';
-          addLog(s, `回到认护点【${tile.name}】，可升级站点 (¥${tile.upgradeCost})`);
+          addLog(s, `回到认护点【${tile.name}】，可升级站点 (¥${cost})`);
           return s;
         }
-        if (p.cash - (tile.upgradeCost ?? 0) >= (p.personality === 'builder' ? 600 : 1400)) {
-          p.cash -= tile.upgradeCost ?? 0;
+        if (p.cash - cost >= (p.personality === 'builder' ? 600 : 1400)) {
+          p.cash -= cost;
           prop.level = (prop.level + 1) as 0 | 1 | 2 | 3;
           addLog(s, `🏗️ ${p.name} 升级【${tile.shortName}】至 Lv.${prop.level}`);
         }
@@ -537,8 +567,16 @@ export function rollMonopolyTurn(
   p.position=cur;
 
   if (passedStart) {
-    p.cash += 2000;
-    addLog(s, `💰 ${p.name} 经过起点，领取经费 +¥2,000！`);
+    const stipend = seasonOf(s.turnNumber) === '秋' ? 4000 : 2000;
+    p.cash += stipend;
+    addLog(s, `💰 ${p.name} 经过起点，领取经费 +¥${stipend.toLocaleString('zh-CN')}！`);
+  }
+  if (seasonOf(s.turnNumber) === '冬' && !hitBlock) {
+    const slip = (p.position + 2) % MONOPOLY_TILES.length;
+    if (!s.roadblocks.includes(slip)) {
+      p.position = slip;
+      addLog(s, `❄️ 冬季结冰，${p.name} 滑行至【${MONOPOLY_TILES[slip].shortName}】`);
+    }
   }
   if (hitBlock) {
     s.lastVfx = { kind: 'capture', title: '路障截停!', sub: `停在【${MONOPOLY_TILES[cur].shortName}】` };
@@ -573,7 +611,7 @@ export function upgradeCurrentProperty(input: MonopolyState): MonopolyState {
   const p = s.players[s.currentPlayer];
   const tile = MONOPOLY_TILES[p.position];
   const prop = s.properties[tile.index];
-  const cost = tile.upgradeCost ?? 0;
+  const cost = upgradeCostOf(s, tile.index);
   if (prop.owner === p.id && prop.level < 3 && p.cash >= cost) {
     p.cash -= cost;
     prop.level = (prop.level + 1) as 0 | 1 | 2 | 3;
