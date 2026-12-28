@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Feather, RefreshCw, Sparkles, Wind } from 'lucide-react';
+import { ArrowRight, Feather, RefreshCw, Sparkles, Wind } from 'lucide-react';
 import type { MiniGameProps } from '../../ui/MiniGame';
 import { GameBar } from '../../ui/Tools';
 import { MiniResult } from '../../ui/MiniResult';
@@ -44,6 +44,34 @@ function saveBestMap(m: Partial<Record<PlumpMode, number>>) {
   }
 }
 
+const MODE_SHORT: Record<PlumpMode, string> = {
+  classic: '原木标准',
+  lotus: '荷塘浮水',
+  daily: '今日同种',
+  frenzy: '高阶狂欢',
+};
+
+const TIER_SHORT: Record<number, string> = {
+  1: '蜂鸟',
+  2: '绣眼',
+  3: '银喉',
+  4: '大山雀',
+  5: '红耳鹎',
+  6: '翠鸟',
+  7: '八哥',
+  8: '角鸮',
+  9: '夜鹭',
+  10: '丹顶鹤',
+  11: '企鹅王',
+};
+
+const MODE_BG: Record<PlumpMode, string> = {
+  classic: './art/garden.webp',
+  daily: './art/garden.webp',
+  lotus: './art/lotus.webp',
+  frenzy: './art/field-maple.webp',
+};
+
 export function PlumpTable({
   settings,
   best,
@@ -56,8 +84,10 @@ export function PlumpTable({
 }: MiniGameProps & { best: number; paused?: boolean }) {
   const [mode, setMode] = useState<PlumpMode>('classic');
   const [bests, setBests] = useState(loadBestMap);
+  const [initial] = useState(() => createPlumpState('classic'));
+  const stateRef = useRef<PlumpState>(initial);
   const [hud, setHud] = useState(() => {
-    const s = createPlumpState('classic');
+    const s = stateRef.current;
     return {
       score: 0,
       energy: s.energy,
@@ -75,7 +105,6 @@ export function PlumpTable({
     };
   });
 
-  const stateRef = useRef<PlumpState>(createPlumpState('classic'));
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sheetsRef = useRef<Map<number, HTMLImageElement>>(new Map());
   const draggingRef = useRef(false);
@@ -105,6 +134,7 @@ export function PlumpTable({
   const restart = useCallback(
     (nextMode: PlumpMode = mode) => {
       paidRef.current = false;
+      draggingRef.current = false;
       setMode(nextMode);
       stateRef.current = createPlumpState(nextMode);
       syncHud();
@@ -113,7 +143,6 @@ export function PlumpTable({
     [mode, syncHud],
   );
 
-  // Preload all bird sheets referenced by our 11 tiers
   useEffect(() => {
     for (const tier of PLUMP_TIERS) {
       const idx = Math.floor(tier.birdId / 6);
@@ -124,7 +153,6 @@ export function PlumpTable({
     }
   }, []);
 
-  // Trainer cheat hook
   useEffect(() => {
     if (!cheatSignalRef) return;
     cheatSignalRef.current = () => {
@@ -139,7 +167,6 @@ export function PlumpTable({
     };
   }, [cheatSignalRef, settings.hapticsEnabled, settings.powerMode, syncHud]);
 
-  // Physics + 60fps Canvas loop
   useEffect(() => {
     let raf = 0;
     let last = performance.now();
@@ -155,35 +182,45 @@ export function PlumpTable({
       squash: number,
       scale: number,
       shiny: boolean,
+      showBadge = true,
     ) => {
       const t = PLUMP_TIERS[level - 1];
       const r = t.radius;
       ctx.save();
       ctx.translate(x, y);
+
+      // Ambient contact shadow (unrotated)
+      ctx.fillStyle = 'rgba(72, 42, 14, 0.16)';
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.14, r * 0.96, r * 0.92, 0, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.rotate(angle);
       ctx.scale((1 + squash) * scale, (1 - squash) * scale);
 
       if (shiny) {
         ctx.save();
         ctx.strokeStyle = '#ffdf5e';
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 3.5;
+        ctx.shadowColor = '#ffd54f';
+        ctx.shadowBlur = 10;
         ctx.beginPath();
-        ctx.arc(0, 0, r + 3, 0, Math.PI * 2);
+        ctx.arc(0, 0, r + 3.5, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
 
-      // Soft plump belly shadow & fill
-      const g = ctx.createRadialGradient(-r * 0.28, -r * 0.28, r * 0.1, 0, 0, r);
-      g.addColorStop(0, '#ffffff');
-      g.addColorStop(0.55, shiny ? '#fff2b2' : t.fill);
+      // Soft warm cream dumpling base so dark birds stay bright & cheerful
+      const g = ctx.createRadialGradient(-r * 0.28, -r * 0.3, r * 0.08, 0, 0, r);
+      g.addColorStop(0, '#fffef8');
+      g.addColorStop(0.55, shiny ? '#fff3bd' : t.fill);
       g.addColorStop(1, shiny ? '#f5b841' : t.rim);
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
       ctx.fill();
 
-      // Clipped bird portrait inside the dumpling
+      // Clipped bird portrait inside warm cream core
       const sheet = sheetsRef.current.get(Math.floor(t.birdId / 6));
       if (sheet && sheet.complete && sheet.naturalWidth > 0) {
         const sw = sheet.naturalWidth / 3;
@@ -192,32 +229,48 @@ export function PlumpTable({
         const sy = (Math.floor(t.birdId / 3) % 2) * sh;
         ctx.save();
         ctx.beginPath();
-        ctx.arc(0, 0, r * 0.86, 0, Math.PI * 2);
+        ctx.arc(0, 0, r * 0.85, 0, Math.PI * 2);
         ctx.clip();
-        ctx.drawImage(sheet, sx, sy, sw, sh, -r * 0.92, -r * 0.92, r * 1.84, r * 1.84);
+        ctx.fillStyle = '#fffcf2';
+        ctx.fillRect(-r, -r, r * 2, r * 2);
+        ctx.drawImage(sheet, sx, sy, sw, sh, -r * 0.9, -r * 0.9, r * 1.8, r * 1.8);
         ctx.restore();
       }
 
-      // Rosy dumpling cheeks + crisp outer rim
+      // Rosy dumpling cheeks
       ctx.fillStyle = t.cheek;
-      ctx.globalAlpha = 0.35;
+      ctx.globalAlpha = 0.36;
       ctx.beginPath();
-      ctx.ellipse(-r * 0.44, r * 0.18, r * 0.16, r * 0.1, 0, 0, Math.PI * 2);
-      ctx.ellipse(r * 0.44, r * 0.18, r * 0.16, r * 0.1, 0, 0, Math.PI * 2);
+      ctx.ellipse(-r * 0.44, r * 0.16, r * 0.16, r * 0.095, 0, 0, Math.PI * 2);
+      ctx.ellipse(r * 0.44, r * 0.16, r * 0.16, r * 0.095, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = 1;
 
+      // Candy-gloss shell rim
       ctx.strokeStyle = shiny ? '#ffd94a' : t.rim;
-      ctx.lineWidth = Math.max(1.8, r * 0.065);
+      ctx.lineWidth = Math.max(2.4, r * 0.075);
       ctx.beginPath();
-      ctx.arc(0, 0, r - 1, 0, Math.PI * 2);
+      ctx.arc(0, 0, r - 1.2, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Gloss highlight
-      ctx.fillStyle = 'rgba(255,255,255,0.48)';
+      // Top-left specular highlight crescent
+      ctx.fillStyle = 'rgba(255,255,255,0.58)';
       ctx.beginPath();
-      ctx.ellipse(-r * 0.32, -r * 0.36, r * 0.24, r * 0.12, -0.5, 0, Math.PI * 2);
+      ctx.ellipse(-r * 0.32, -r * 0.38, r * 0.26, r * 0.11, -0.55, 0, Math.PI * 2);
       ctx.fill();
+
+      // Level pill at bottom rim for quick matching
+      if (showBadge && r >= 22) {
+        const bw = r >= 44 ? 22 : 16;
+        ctx.fillStyle = shiny ? '#ffd94a' : t.rim;
+        ctx.beginPath();
+        ctx.roundRect(-bw / 2, r - 12, bw, 12, 6);
+        ctx.fill();
+        ctx.fillStyle = shiny ? '#5b3007' : '#fffdf4';
+        ctx.font = '900 9px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(level), 0, r - 3);
+      }
 
       // Crown marker for Lv.11 king penguin
       if (level === 11) {
@@ -237,6 +290,27 @@ export function PlumpTable({
         ctx.stroke();
       }
       ctx.restore();
+    };
+
+    const drawStrawBed = (ctx: CanvasRenderingContext2D) => {
+      const top = PLUMP_H - 22;
+      const g = ctx.createLinearGradient(0, top, 0, PLUMP_H);
+      g.addColorStop(0, '#e3be7c');
+      g.addColorStop(1, '#ba8843');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, top, PLUMP_W, 22);
+      ctx.strokeStyle = 'rgba(128, 78, 28, 0.34)';
+      ctx.lineWidth = 1.6;
+      for (let x = -16; x < PLUMP_W + 16; x += 20) {
+        ctx.beginPath();
+        ctx.moveTo(x, top + 5);
+        ctx.quadraticCurveTo(x + 12, top + 16, x + 28, top + 7);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x + 6, top + 18);
+        ctx.quadraticCurveTo(x + 18, top + 9, x + 32, top + 19);
+        ctx.stroke();
+      }
     };
 
     const loop = (now: number) => {
@@ -300,28 +374,48 @@ export function PlumpTable({
         ctx.translate(dx, dy);
       }
 
-      // Cozy wooden nest backdrop
+      // Sunlit storybook parchment backdrop
       const bg = ctx.createLinearGradient(0, 0, 0, PLUMP_H);
       if (s.mode === 'lotus') {
-        bg.addColorStop(0, '#eef7f4');
-        bg.addColorStop(0.7, '#d4ebe6');
+        bg.addColorStop(0, '#f3faf8');
+        bg.addColorStop(0.66, '#d9efe9');
         bg.addColorStop(1, '#7fc2be');
       } else if (s.mode === 'frenzy') {
-        bg.addColorStop(0, '#fff4df');
-        bg.addColorStop(1, '#f8d8a2');
+        bg.addColorStop(0, '#fff7e6');
+        bg.addColorStop(1, '#f4d39d');
       } else {
-        bg.addColorStop(0, '#fdf6e6');
-        bg.addColorStop(1, '#ebd6ad');
+        bg.addColorStop(0, '#fffaf0');
+        bg.addColorStop(0.75, '#f5e7c9');
+        bg.addColorStop(1, '#ead09f');
       }
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, PLUMP_W, PLUMP_H);
 
-      // Lotus water surface overlay
-      if (s.mode === 'lotus') {
-        ctx.fillStyle = 'rgba(44, 152, 150, 0.22)';
+      // Gentle diagonal sunbeam highlight
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 255, 240, 0.34)';
+      ctx.beginPath();
+      ctx.moveTo(40, 0);
+      ctx.lineTo(190, 0);
+      ctx.lineTo(90, PLUMP_H);
+      ctx.lineTo(-20, PLUMP_H);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Inner wood-grain side trims
+      ctx.fillStyle = 'rgba(138, 86, 36, 0.08)';
+      ctx.fillRect(0, 0, 6, PLUMP_H);
+      ctx.fillRect(PLUMP_W - 6, 0, 6, PLUMP_H);
+
+      // Cozy straw nest cushion on floor
+      if (s.mode !== 'lotus') {
+        drawStrawBed(ctx);
+      } else {
+        ctx.fillStyle = 'rgba(42, 152, 150, 0.24)';
         ctx.fillRect(0, 365, PLUMP_W, PLUMP_H - 365);
-        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(255,255,255,0.72)';
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
         for (let wx = 0; wx <= PLUMP_W; wx += 18) {
           const wy = 365 + Math.sin(now * 0.003 + wx * 0.05) * 3;
@@ -335,8 +429,8 @@ export function PlumpTable({
       const danger = s.dangerTimer > 0;
       ctx.save();
       ctx.setLineDash([7, 6]);
-      ctx.strokeStyle = danger ? `rgba(220,56,48,${0.55 + Math.sin(now * 0.014) * 0.4})` : 'rgba(160,92,48,0.4)';
-      ctx.lineWidth = danger ? 3 : 1.6;
+      ctx.strokeStyle = danger ? `rgba(216,48,42,${0.55 + Math.sin(now * 0.014) * 0.4})` : 'rgba(154,96,48,0.42)';
+      ctx.lineWidth = danger ? 3 : 1.7;
       ctx.beginPath();
       ctx.moveTo(0, DANGER_Y);
       ctx.lineTo(PLUMP_W, DANGER_Y);
@@ -350,26 +444,51 @@ export function PlumpTable({
         ctx.fillText(`注意 ${(3 - s.dangerTimer).toFixed(1)}s`, PLUMP_W - 10, DANGER_Y - 6);
       }
 
-      // Aim guide + current poised bird
+      // Warm aim light beam + landing dot + poised bird
       if (!s.gameOver && s.dropCooldown <= 0 && !s.releaseMode) {
+        const curTier = PLUMP_TIERS[s.currentLevel - 1];
+        const beamGrad = ctx.createLinearGradient(0, DROP_Y, 0, PLUMP_H);
+        beamGrad.addColorStop(0, 'rgba(255, 208, 96, 0.28)');
+        beamGrad.addColorStop(1, 'rgba(255, 208, 96, 0.04)');
+        ctx.fillStyle = beamGrad;
+        ctx.fillRect(s.dropX - curTier.radius, DROP_Y, curTier.radius * 2, PLUMP_H - DROP_Y);
+
+        // Estimate landing height
+        let landY = PLUMP_H - curTier.radius;
+        for (const b of s.balls) {
+          const br = PLUMP_TIERS[b.level - 1].radius;
+          const dx = Math.abs(b.x - s.dropX);
+          const sumR = curTier.radius + br;
+          if (dx < sumR) {
+            const dy = Math.sqrt(sumR * sumR - dx * dx);
+            landY = Math.min(landY, b.y - dy);
+          }
+        }
         ctx.save();
         ctx.setLineDash([5, 5]);
-        ctx.strokeStyle = 'rgba(148, 86, 38, 0.45)';
+        ctx.strokeStyle = 'rgba(148, 86, 38, 0.5)';
         ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.moveTo(s.dropX, DROP_Y);
-        ctx.lineTo(s.dropX, PLUMP_H);
+        ctx.lineTo(s.dropX, landY);
         ctx.stroke();
         ctx.restore();
-        drawBird(ctx, s.currentLevel, s.dropX, DROP_Y, 0, 0, 1, s.currentShiny);
+
+        ctx.strokeStyle = 'rgba(184, 112, 34, 0.55)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(s.dropX, Math.max(DROP_Y + curTier.radius, landY), curTier.radius * 0.9, 0, Math.PI * 2);
+        ctx.stroke();
+
+        drawBird(ctx, s.currentLevel, s.dropX, DROP_Y, 0, 0, 1, s.currentShiny, false);
       }
 
       // Balls
       for (const b of s.balls) {
         drawBird(ctx, b.level, b.x, b.y, b.angle, b.squash, b.scale, b.shiny);
         if (s.releaseMode && b.level <= 4) {
-          ctx.strokeStyle = '#1cd4a0';
-          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = '#18b88a';
+          ctx.lineWidth = 3;
           ctx.setLineDash([4, 3]);
           ctx.beginPath();
           ctx.arc(b.x, b.y, PLUMP_TIERS[b.level - 1].radius + 4, 0, Math.PI * 2);
@@ -452,11 +571,17 @@ export function PlumpTable({
     }
   };
 
+  const curTier = PLUMP_TIERS[hud.currentLevel - 1];
   const nextTier = PLUMP_TIERS[hud.nextLevel - 1];
   const modeBest = Math.max(bests[mode] ?? 0, hud.score);
 
   return (
-    <div className="plump-shell safe-area">
+    <div
+      className="plump-shell safe-area"
+      style={
+        { '--plump-bg': `url("${new URL(MODE_BG[mode], document.baseURI).href}")` } as React.CSSProperties
+      }
+    >
       <GameBar
         settings={settings}
         onExitToLobby={onExitToLobby}
@@ -470,6 +595,9 @@ export function PlumpTable({
         <span className="plump-pill gold">
           最高 <b>{Math.max(best, modeBest).toLocaleString()}</b>
         </span>
+        <span className="plump-pill">
+          合成 <b>{hud.merges}</b>
+        </span>
       </GameBar>
 
       <main className="plump-stage">
@@ -479,15 +607,17 @@ export function PlumpTable({
               <button
                 key={m}
                 type="button"
+                className="plump-mode-btn"
                 aria-pressed={mode === m}
                 onClick={() => restart(m)}
               >
-                {PLUMP_MODES[m].name}
+                <strong>{PLUMP_MODES[m].name}</strong>
+                <small>{MODE_SHORT[m]}</small>
               </button>
             ))}
           </div>
 
-          <section className="plump-box">
+          <section className="plump-card">
             <div className="plump-energy-head">
               <span>羽能道具</span>
               <b>{hud.energy} / 300</b>
@@ -506,7 +636,12 @@ export function PlumpTable({
                   }
                 }}
               >
-                <RefreshCw size={15} /> 换鸟 <b>30</b>
+                <RefreshCw size={15} />
+                <div>
+                  <strong>换鸟</strong>
+                  <small>互换当前与下只</small>
+                </div>
+                <b>30</b>
               </button>
               <button
                 type="button"
@@ -519,7 +654,12 @@ export function PlumpTable({
                   }
                 }}
               >
-                <Wind size={15} /> 轻摇 <b>60</b>
+                <Wind size={15} />
+                <div>
+                  <strong>轻摇</strong>
+                  <small>震窝促成连合</small>
+                </div>
+                <b>60</b>
               </button>
               <button
                 type="button"
@@ -531,11 +671,17 @@ export function PlumpTable({
                   syncHud();
                 }}
               >
-                <Feather size={15} /> 放归 <b>100</b>
+                <Feather size={15} />
+                <div>
+                  <strong>放归</strong>
+                  <small>点选移走小鸟</small>
+                </div>
+                <b>100</b>
               </button>
             </div>
             {hud.releaseMode && <small className="plump-tip">请点击窝内一只 Lv.1–4 小鸟放归</small>}
           </section>
+
           <button type="button" className="btn plump-reset" onClick={() => restart(mode)}>
             重新开始
           </button>
@@ -558,25 +704,58 @@ export function PlumpTable({
         </section>
 
         <aside className="plump-side">
-          <section className="plump-box plump-next">
-            <span>下一只</span>
-            <div className="plump-next-icon" data-shiny={hud.nextShiny}>
-              <BirdIcon id={nextTier.birdId} />
-              {hud.nextShiny && <Sparkles size={14} />}
+          <section className="plump-card plump-preview-card">
+            <span className="plump-card-title">落鸟预览</span>
+            <div className="plump-duo">
+              <div className="plump-slot">
+                <div
+                  className="plump-orb"
+                  data-shiny={hud.currentShiny}
+                  style={{ '--fill': curTier.fill, '--rim': curTier.rim } as React.CSSProperties}
+                >
+                  <BirdIcon id={curTier.birdId} />
+                  {hud.currentShiny && <Sparkles size={13} />}
+                </div>
+                <small>当前</small>
+                <b>
+                  Lv.{curTier.level} {TIER_SHORT[curTier.level]}
+                </b>
+              </div>
+              <ArrowRight className="plump-arrow" size={16} />
+              <div className="plump-slot next">
+                <div
+                  className="plump-orb"
+                  data-shiny={hud.nextShiny}
+                  style={{ '--fill': nextTier.fill, '--rim': nextTier.rim } as React.CSSProperties}
+                >
+                  <BirdIcon id={nextTier.birdId} />
+                  {hud.nextShiny && <Sparkles size={13} />}
+                </div>
+                <small>下一只</small>
+                <b>
+                  Lv.{nextTier.level} {TIER_SHORT[nextTier.level]}
+                </b>
+              </div>
             </div>
-            <b>
-              Lv.{nextTier.level} {nextTier.name}
-            </b>
             {hud.combo > 1 && <em className="plump-combo">{hud.combo} 连合!</em>}
           </section>
 
-          <section className="plump-box plump-chain">
-            <span>11 阶进化链</span>
+          <section className="plump-card plump-chain">
+            <span className="plump-card-title">11 阶肥鸟进化谱</span>
             <div className="plump-tiers">
               {PLUMP_TIERS.map((t) => (
-                <div key={t.level} data-reached={t.level <= hud.bestLevel} title={`Lv.${t.level} ${t.name}`}>
-                  <BirdIcon id={t.birdId} />
-                  <small>{t.level}</small>
+                <div
+                  key={t.level}
+                  data-reached={t.level <= hud.bestLevel}
+                  style={{ '--fill': t.fill, '--rim': t.rim } as React.CSSProperties}
+                  title={`Lv.${t.level} ${t.name}`}
+                >
+                  <span className="plump-tier-dot">
+                    <BirdIcon id={t.birdId} />
+                  </span>
+                  <small>
+                    {t.level} {TIER_SHORT[t.level]}
+                  </small>
                 </div>
               ))}
             </div>

@@ -3,7 +3,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(155deg, #10252a, #0b181d);
+  background: linear-gradient(155deg, #122c30, #0a1b1f);
   color: #edf6f4;
   overflow: hidden;
 }
@@ -45,89 +45,307 @@
 .ark-board-wrap canvas {
   width: 100%;
   height: 100%;
-  max-width: calc((100dvh - 108px) * 800 / 480);
+  max-width: calc((100dvh - 166px) * 800 / 480);
   object-fit: contain;
-  border-radius: 11px;
+  border-radius: 12px;
   border: 2px solid #8ac7c270;
   box-shadow: 0 8px 24px #040d11bb;
   touch-action: none;
   cursor: crosshair;
 }
+.ark-aim-hud,
 .ark-inspector {
+  width: max-content;
+}
+.ark-aim-hud[data-top='false'] {
+  top: auto;
+  bottom: 8px;
+}
+.ark-inspector[data-top='true'] {
+  bottom: auto;
+  top: 8px;
+}
+.ark-inspector .btn:not(.btn-gold) {
+  color: #72311b;
+  background: #ffe6d2;
+  border: 1px solid #ca8969;
+}
+.ark-aim-hud {
   position: absolute;
   left: 50%;
-  bottom: 10px;
+  top: 8px;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 10px;
   border-radius: 14px;
-  background: #0d262ce8;
-  border: 1.5px solid #ffd573aa;
-  box-shadow: 0 6px 20px #0009;
-  font-size: 0.85em;
+  background: #fff9e8f2;
+  color: #163d35;
+  border: 2px solid #e6b85a;
+  box-shadow: 0 6px 20px #06181bcc;
+  font-size: 12px;
+  max-width: 96%;
+}
+.ark-aim-group {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 850;
+}
+.ark-aim-group button {
+  padding: 3px 7px;
+  border-radius: 7px;
+  border: 1px solid #cbb47c;
+  background: #f5ebd1;
+  color: #1b423a;
+  font-size: 11px;
+  font-weight: 850;
+  white-space: nowrap;
+}
+.ark-aim-group button[aria-pressed='true'] {
+  background: #145f50;
+  border-color: #145f50;
+  color: #fff6d9;
+}
+.ark-confirm {
+  min-height: 28px;
+  padding: 2px 10px;
+  font-size: 12px;
+}
+.ark-cancel {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid #cfa993;
+  background: #fbeae2;
+  color: #822f1d;
+  font-size: 11px;
+  font-weight: 850;
+}
+.ark-inspector {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  background: #fff9e8f5;
+  color: #153c36;
+  border: 2px solid #e6b85a;
+  box-shadow: 0 8px 24px #041317aa;
+  font-size: 12px;
+  max-width: 96%;
+  flex-wrap: wrap;
 }
 .ark-inspector .bird-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1.5px solid #d7be83;
+}
+.ark-insp-info b {
+  display: block;
+  font-size: 12.5px;
+  color: #123c33;
+}
+.ark-insp-info small {
+  display: block;
+  font-size: 11px;
+  color: #46665a;
+}
+.ark-insp-info .ark-insp-skill {
+  color: #8f4124;
+  font-weight: 800;
+}
+.ark-insp-ctrl {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ark-mini-row {
+  display: flex;
+  gap: 3px;
+}
+.ark-mini-row button {
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid #c9b37c;
+  background: #f5ebd1;
+  color: #1a4037;
+  font-size: 11px;
+  font-weight: 850;
+}
+.ark-mini-row button[aria-pressed='true'] {
+  background: #145f50;
+  color: #fff6d9;
+}
+.ark-inspector .btn {
+  min-height: 30px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+}
+.ark-brief {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 12px;
+  background: linear-gradient(90deg, #fff6df, #f5e6bf);
+  color: #163d35;
+  border-top: 1.5px solid #e6c67e;
+  font-size: 11.5px;
+  overflow-x: auto;
+}
+.ark-brief .bird-icon {
   width: 34px;
   height: 34px;
   border-radius: 50%;
+  border: 1.5px solid #cfa960;
+  background: #fffdf5;
+  flex: none;
 }
-.ark-inspector small {
-  display: block;
-  color: #a9dad1;
-  font-size: 0.82em;
+.ark-brief-main {
+  flex: 1;
+  min-width: 0;
+}
+.ark-brief-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.ark-brief-head strong {
+  font-size: 13px;
+  color: #113a32;
+}
+.ark-brief-head em {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 850;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: #e3ebda;
+  color: #1d4d40;
+}
+.ark-brief-head em.dp {
+  background: #ffe08a;
+  color: #6b3b09;
+}
+.ark-brief-head span {
+  font-size: 11px;
+  color: #3f5c4f;
+  font-weight: 700;
+}
+.ark-brief-main p {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: #26483e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ark-brief-ranges {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+.ark-brief-ranges button {
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1.2px solid #c9b078;
+  background: #fffdf4;
+  color: #1c443b;
+  font-size: 11px;
+  font-weight: 850;
+  white-space: nowrap;
+}
+.ark-brief-ranges button[aria-pressed='true'] {
+  background: #145f50;
+  border-color: #145f50;
+  color: #fff6db;
 }
 .ark-dock {
   flex: none;
   display: flex;
-  gap: 4px;
-  padding: 4px 10px 6px;
+  gap: 5px;
+  padding: 5px 10px 7px;
   overflow-x: auto;
-  background: #09181cd8;
-  border-top: 1px solid #8cc2bd33;
+  background: linear-gradient(180deg, #0d2026, #071418);
+  border-top: 1px solid #8cc2bd44;
 }
 .ark-dock button {
   position: relative;
   flex: none;
-  width: 44px;
-  height: 44px;
-  border-radius: 8px;
-  border: 1.5px solid #8ac4be66;
-  background: #17363e;
-  color: #f3faf8;
-  padding: 1px;
+  width: 68px;
+  height: 62px;
+  border-radius: 10px;
+  border: 1.6px solid #c8ba8e7a;
+  background: linear-gradient(180deg, #fffdf4, #f1e3bf);
+  color: #173d36;
+  padding: 2px 3px 3px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+}
+.ark-card-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  line-height: 1;
+}
+.ark-place {
+  font-style: normal;
+  font-size: 8px;
+  font-weight: 850;
+  padding: 1px 3px;
+  border-radius: 4px;
+  background: #204c45;
+  color: #e9f5ef;
+}
+.ark-dp {
+  font-size: 9.5px;
+  font-weight: 900;
+  color: #8c470b;
 }
 .ark-dock button .bird-icon {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
+  border: 1.2px solid #cfa960;
+  background: #fffdf5;
+}
+.ark-dock button strong {
+  font-size: 9.5px;
+  line-height: 1;
+  color: #123c33;
+  white-space: nowrap;
 }
 .ark-dock button small {
   font-size: 8px;
   line-height: 1;
-  color: #bfe8df;
-}
-.ark-dp {
-  position: absolute;
-  top: 1px;
-  right: 2px;
-  font-size: 9px;
-  font-weight: 900;
-  color: #ffe066;
-  text-shadow: 0 1px 2px #000;
+  color: #5b4827;
+  font-weight: 800;
+  white-space: nowrap;
 }
 .ark-dock button[aria-pressed='true'] {
   border-color: #ffd166;
-  box-shadow: 0 0 10px #ffd16699;
-  background: #30574d;
+  box-shadow:
+    0 0 0 2px #ffd166,
+    0 0 12px #ffd166aa;
+  transform: translateY(-2px);
 }
 .ark-dock button:disabled {
-  filter: grayscale(0.8) brightness(0.6);
+  filter: grayscale(0.75) brightness(0.72);
 }
 .ark-cd {
   position: absolute;
@@ -138,6 +356,7 @@
   color: #ffe48f;
   font-style: normal;
   font-weight: 900;
+  border-radius: 9px;
 }
 .ark-modal-body {
   display: flex;
@@ -152,17 +371,18 @@
 .ark-maps button {
   padding: 9px 12px;
   border-radius: 10px;
-  background: #16373f;
-  border: 1px solid #96cbc555;
-  color: #f4fbf9;
+  background: #fffdf5;
+  border: 1.5px solid #c7d5bf;
+  color: #163d35;
   text-align: left;
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
 .ark-maps button[aria-pressed='true'] {
-  background: #ffd166;
-  color: #4b2608;
+  background: #145f50;
+  border-color: #145f50;
+  color: #fff6db;
 }
 .ark-maps b {
   display: flex;
@@ -186,9 +406,11 @@
   gap: 4px;
   padding: 4px 8px;
   border-radius: 8px;
-  background: #173a42;
-  color: #e9f6f3;
+  background: #eef2e4;
+  border: 1px solid #c5d1b9;
+  color: #163d35;
   font-size: 0.78em;
+  font-weight: 800;
 }
 .ark-promote button[aria-pressed='true'] {
   background: #f5b942;
@@ -198,4 +420,90 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
+}
+.ark-codex {
+  width: min(94vw, 960px);
+}
+.ark-tabs {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+  margin-right: 8px;
+}
+.ark-tabs button[aria-pressed='true'] {
+  background: #145f50;
+  color: #fff9e5;
+}
+.ark-codex-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+  gap: 10px;
+}
+.ark-codex-card {
+  border-radius: 12px;
+  padding: 10px;
+  background: #fffdf6;
+  border: 1.5px solid #dfd2af;
+  color: #183d35;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ark-codex-card.enemy {
+  background: #fdf4ef;
+  border-color: #e4c1b3;
+}
+.ark-codex-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ark-codex-head .bird-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1.5px solid #d7be83;
+  background: #fdf5de;
+}
+.ark-codex-head b {
+  display: block;
+  font-size: 0.94em;
+}
+.ark-codex-head small {
+  font-size: 0.77em;
+  color: #4e6c5f;
+}
+.ark-codex-head em {
+  margin-left: auto;
+  font-style: normal;
+  font-weight: 900;
+  font-size: 0.78em;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: #ffe395;
+  color: #5c3309;
+  white-space: nowrap;
+}
+.ark-codex-card p {
+  margin: 0;
+  font-size: 0.82em;
+  line-height: 1.38;
+}
+.ark-codex-skill {
+  font-size: 0.76em;
+  color: #8f4124;
+  font-weight: 800;
+}
+@media (max-height: 460px) {
+  .ark-dock button {
+    width: 62px;
+    height: 54px;
+  }
+  .ark-dock button .bird-icon {
+    width: 22px;
+    height: 22px;
+  }
+  .ark-board-wrap canvas {
+    max-width: calc((100dvh - 150px) * 800 / 480);
+  }
 }

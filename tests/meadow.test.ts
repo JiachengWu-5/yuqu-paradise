@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BIRD_DEFS,
   canPlaceBird,
   collectDewAt,
   createMeadowState,
@@ -9,6 +10,28 @@ import {
 } from '../src/games/meadow/engine';
 
 describe('鸟儿大战盗猎者 · PVZ 塔防', () => {
+  it('requires the matching conveyor card and consumes it only on success', () => {
+    const s = createMeadowState(10);
+    const before = [...s.conveyor];
+    expect(placeBird(s, 'kingfisher', 2, 1)).toBe(false);
+    expect(placeBird(s, 'kingfisher', 2, 1, 1)).toBe(false);
+    expect(placeBird(s, 'kingfisher', 2, 1, 14)).toBe(false);
+    expect(s.conveyor).toEqual(before);
+    expect(placeBird(s, 'kingfisher', 2, 1, 0)).toBe(true);
+    expect(s.conveyor).toEqual(before.slice(1));
+  });
+  it('protects the platform while a bird is on it', () => {
+    const s = createMeadowState(5);
+    s.dew = 500;
+    placeBird(s, 'lotus', 2, 4);
+    placeBird(s, 'woodpecker', 2, 4);
+    const [base, bird] = s.plants.map(p => p.hp);
+    spawnEnemy(s, 'basic', 2, 4.5);
+    stepMeadow(s, 0.05);
+    expect(s.plants[0].hp).toBe(base);
+    expect(s.plants[1].hp).toBeLessThan(bird);
+  });
+
   it('enforces water-lane placement rules with heron carriers and amphibious birds', () => {
     const s = createMeadowState(5); // 荷塘浅滩, water rows [2,3]
     s.dew = 500;
@@ -42,5 +65,13 @@ describe('鸟儿大战盗猎者 · PVZ 塔防', () => {
     placeBird(s, 'hoopoe', 2, 2);
     expect(s.defogTimer).toBeGreaterThan(0);
     expect(s.enemies[0].x).toBeGreaterThan(startX);
+  });
+
+  it('provides non-empty desc, habitat, and role metadata for every bird', () => {
+    for (const def of BIRD_DEFS) {
+      expect(def.desc.length).toBeGreaterThan(5);
+      expect(def.habitat.length).toBeGreaterThan(0);
+      expect(def.role.length).toBeGreaterThan(0);
+    }
   });
 });

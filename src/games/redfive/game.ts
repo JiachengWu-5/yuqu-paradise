@@ -46,6 +46,7 @@ export type Outcome = {
   taken: number;
   adjustment: number;
   forcedSwitch: boolean;
+  captures: Rounds;
   base: number;
   factor: number;
   bonus: number;
@@ -269,17 +270,42 @@ export function scores(t: Table) {
   const taken = t.dealer < 0 ? 0 : sum(piles[1 - side(t.dealer)]);
   return { own, piles, taken, adjustment, away: taken + adjustment };
 }
-export function pulled(t: Table, entry: Trick) {
-  const lead = entry.plays[0].cards;
-  if (holder(t, entry.winner)) return false;
-  const form = shape(lead, t).form;
-  if (form === 'train' && kind(lead[0], t) === trump)
-    return entry.plays.slice(1).some((p) => holder(t, p.seat) && p.cards.some(red));
-  if (entry.oldPairRules || form !== 'pair') return false;
-  const win = entry.plays.find((p) => p.seat === entry.winner)?.cards;
-  if (!win) return false;
-  return kind(win[0], t) === trump && shape(win, t).form === 'pair' &&
-    entry.plays.some((p) => holder(t, p.seat) && p.cards.filter(red).length === 1);
+// Capture is decided by the whole trick. Winning your partner's ♥5 is safe.
+export function capturedSide(t: Table, entry: Trick) {
+  const losing = 1 - side(entry.winner);
+  if (!entry.plays.some(p => side(p.seat) === losing && p.cards.some(red))) return null;
+  // Preserve the pre-3.4 pair comparison when replaying historic moves.
+  if (entry.oldPairRules) {
+    const lead = entry.plays[0].cards;
+    if (holder(t, entry.winner) || shape(lead, t).form !== 'train' || kind(lead[0], t) !== trump ||
+      !entry.plays.slice(1).some(p=>holder(t,p.seat)&&p.cards.some(red))) return null;
+  }
+  return losing;
+}
+export function catches(t: Table): Rounds {
+  const count: Rounds = [0,0];
+  for (const entry of t.history) {
+    const lost = capturedSide(t,entry);
+    if (lost !== null) {
+      count[lost] += entry.plays.filter(p=>side(p.seat)===lost).reduce((n,p)=>n+p.cards.filter(red).length,0);
+    }
+  }
+  return count;
+}
+export function lower(level: number, losses: number){
+  return levels[Math.max(0,levels.indexOf(level)-losses)];
+}
+export function catchLevel(t:Table, teamId:number, count:number) {
+  const from = t.levels[teamId];
+  return from===14 ? 'A 保底' : levelName(from)+'→'+levelName(lower(from,count));
+}
+export function catchSummary(t:Table, count=catches(t)){
+  const home=side(t.dealer);
+  const both=count[0]&&count[1];
+  const lost=count[home]?home:1-home;
+  if(!count[lost])return '';
+  if(both)return '我方 '+catchLevel(t,0,count[0])+'，对方 '+catchLevel(t,1,count[1])+' · 顺时针换两席';
+  return (lost===home?'庄方':'闲家')+' '+catchLevel(t,lost,count[lost])+' · '+(lost===home?'顺时针换庄':'原庄继续');
 }
 export function settle(t: Table, legacy = false, oldCuts = false): Outcome {
   const bottom = t.history.at(-1)!;
@@ -288,18 +314,20 @@ export function settle(t: Table, legacy = false, oldCuts = false): Outcome {
   const bonus = base * factor;
   const { taken, adjustment } = scores(t);
   const score = taken + bonus + adjustment;
-  const forcedSwitch = !legacy && t.history.some((e) => pulled(t, e));
-  const keep = score < 80 && !forcedSwitch;
-  const nextDealer = keep ? t.dealer : clockwise(t.dealer);
+  const captures: Rounds = legacy ? [0,0] : catches(t);
+  const home=side(t.dealer);
+  const mutual=!!captures[0]&&!!captures[1];
+  const forcedSwitch=captures[home]>0;
+  const keep=!forcedSwitch && (captures[1-home]>0 || score<80);
+  const nextDealer=mutual?clockwise(clockwise(t.dealer)):keep?t.dealer:clockwise(t.dealer);
   const winnerSide = side(nextDealer);
-  const award = levelGains(legacy ? score : Math.max(0, score))[keep ? 0 : 1];
+  const award = mutual ? 0 : levelGains(legacy ? score : Math.max(0, score))[keep ? 0 : 1];
   const { level, gained, finished: complete } = promote(t.levels[winnerSide], award, keep);
   const promoted: Rounds = [...t.levels];
   promoted[winnerSide] = level;
-  if (forcedSwitch && !oldCuts) {
-    const home = side(t.dealer);
-    promoted[home] = levels[Math.max(0, levels.indexOf(t.levels[home]) - 1)];
-  }
+  if (!oldCuts) captures.forEach((n,i)=>{
+    if(n) promoted[i] = lower(t.levels[i],n);
+  });
   const coins = winnerSide === 0 ? 90 + gained * 35 + (complete ? 180 : 0) : 15;
   const progress =
     (levels.indexOf(promoted[0]) + 1 + (complete && winnerSide === 0 ? 1 : 0)) * 1000 +
@@ -312,6 +340,7 @@ export function settle(t: Table, legacy = false, oldCuts = false): Outcome {
     taken,
     adjustment,
     forcedSwitch,
+    captures,
     nextDealer,
     winnerSide,
     award,
@@ -371,9 +400,12 @@ function play(t: Table, cards: number[], legacy = false, oldCuts = false) {
   if (t.trick.length === 4) {
     const value = sum(t.trick.flatMap((p) => p.cards));
     t.history = t.history.concat({ plays: t.trick, winner, value, ...(oldCuts ? { oldPairRules: true } : {}) });
-    if (!oldCuts && pulled(t, t.history.at(-1)!)) {
+    const lost = capturedSide(t, t.history.at(-1)!);
+    if (!oldCuts && lost!==null) {
       t.event = 'red';
-      t.notice = '抓住红五 · 下局换庄 · ' + (t.level === 14 ? '庄方已在 A' : '庄方降一级');
+      const losses=catches(t);
+      const penalty=t.levels[lost]===14?'A 保底':losses[lost]===2?'累计降两级（A 保底）':'降一级';
+      t.notice = '抓住红五 · ' + sideName[lost]+penalty+' · '+catchSummary(t,losses);
     }
     t.turn = winner;
     t.phase = 'review';

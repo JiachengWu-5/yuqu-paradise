@@ -1,10 +1,16 @@
 export type MeadowEnv = 'day' | 'night' | 'pool' | 'fog' | 'boss';
 
+export type BirdHabitat = '陆地' | '两栖' | '水面荷台' | '即刻支援';
+export type BirdCategory = 'econ' | 'shooter' | 'guard' | 'instant' | 'control';
+
 export interface BirdDef {
   id: string;
   birdId: number;
   name: string;
   role: string;
+  habitat: BirdHabitat;
+  category: BirdCategory;
+  desc: string;
   cost: number;
   cd: number;
   hp: number;
@@ -30,31 +36,51 @@ export interface BirdDef {
 }
 
 export const BIRD_DEFS: readonly BirdDef[] = [
-  { id: 'sunbird', birdId: 16, name: '叉尾太阳鸟', role: '产露', cost: 50, cd: 6, hp: 280, damage: 0, rate: 9.5, produces: 25 },
-  { id: 'kingfisher', birdId: 3, name: '普通翠鸟', role: '水箭', cost: 100, cd: 5.5, hp: 300, damage: 24, rate: 1.35, amphibious: true },
-  { id: 'woodpecker', birdId: 4, name: '大斑啄木鸟', role: '破甲连射', cost: 175, cd: 7, hp: 300, damage: 22, rate: 1.45, shots: 2, pierceArmor: 1.8 },
-  { id: 'coot', birdId: 32, name: '白骨顶', role: '反伤盾', cost: 50, cd: 14, hp: 2200, damage: 0, rate: 1.0 },
-  { id: 'owl', birdId: 5, name: '领角鸮', role: '减速', cost: 150, cd: 7.5, hp: 300, damage: 22, rate: 1.45, slow: true, reveal: true },
-  { id: 'peacock', birdId: 23, name: '蓝孔雀', role: '扎胎刺', cost: 100, cd: 7, hp: 9999, damage: 24, rate: 0.75, spike: true },
-  { id: 'kite', birdId: 11, name: '黑翅鸢', role: '3×3爆', cost: 150, cd: 24, hp: 9999, damage: 1300, rate: 0.2, instant: true },
-  { id: 'eagle', birdId: 63, name: '金雕', role: '整行扫', cost: 150, cd: 28, hp: 9999, damage: 1500, rate: 0.2, instant: true },
-  { id: 'pelican', birdId: 53, name: '大白鹈鹕', role: '吞噬', cost: 150, cd: 10, hp: 360, damage: 900, rate: 15, chomper: true },
-  { id: 'bulbul', birdId: 1, name: '红耳鹎', role: '攻速环', cost: 175, cd: 10, hp: 320, damage: 0, rate: 1.0, aura: true },
-  { id: 'swallow', birdId: 9, name: '家燕', role: '三行射', cost: 275, cd: 8, hp: 300, damage: 22, rate: 1.4, triple: true },
-  { id: 'penguin', birdId: 54, name: '帝企鹅', role: '巨墙', cost: 125, cd: 18, hp: 4200, damage: 0, rate: 1.0 },
-  { id: 'lotus', birdId: 28, name: '池鹭', role: '水盾台', cost: 50, cd: 6, hp: 900, damage: 0, rate: 1.0, carrier: true, amphibious: true },
-  { id: 'egret', birdId: 6, name: '白鹭', role: '治疗', cost: 100, cd: 10, hp: 380, damage: 0, rate: 2.0, heals: 40, amphibious: true },
-  { id: 'heron', birdId: 0, name: '夜鹭', role: '两栖战', cost: 125, cd: 9, hp: 650, damage: 30, rate: 1.6, amphibious: true },
-  { id: 'tit', birdId: 35, name: '长尾山雀', role: '0费夜射', cost: 0, cd: 5.5, hp: 180, damage: 15, rate: 1.25, shortRange: 3.4 },
-  { id: 'snowowl', birdId: 19, name: '雪鸮', role: '冰雾群控', cost: 225, cd: 11, hp: 320, damage: 28, rate: 1.9, slow: true, splash: true },
-  { id: 'hoopoe', birdId: 7, name: '戴胜', role: '驱雾吹退', cost: 100, cd: 14, hp: 9999, damage: 0, rate: 0.2, instant: true, defog: true },
-  { id: 'blackbird', birdId: 24, name: '乌鸫', role: '照雾标记', cost: 75, cd: 8, hp: 300, damage: 14, rate: 1.4, reveal: true },
-  { id: 'magpie', birdId: 8, name: '喜鹊', role: '双产磁吸', cost: 125, cd: 10, hp: 320, damage: 0, rate: 10.5, produces: 50 },
+  { id: 'sunbird', birdId: 16, name: '叉尾太阳鸟', role: '产露', habitat: '陆地', category: 'econ', desc: '每 9.5 秒凝结 +25 露珠，防线经济核心', cost: 50, cd: 6, hp: 280, damage: 0, rate: 9.5, produces: 25 },
+  { id: 'kingfisher', birdId: 3, name: '普通翠鸟', role: '水箭', habitat: '两栖', category: 'shooter', desc: '直射翠羽水箭（24伤），两栖可驻水路', cost: 100, cd: 5.5, hp: 300, damage: 24, rate: 1.35, amphibious: true },
+  { id: 'woodpecker', birdId: 4, name: '大斑啄木鸟', role: '破甲连射', habitat: '陆地', category: 'shooter', desc: '双连发（22×2），对铁桶护甲 180% 破甲', cost: 175, cd: 7, hp: 300, damage: 22, rate: 1.45, shots: 2, pierceArmor: 1.8 },
+  { id: 'coot', birdId: 32, name: '白骨顶', role: '反伤盾', habitat: '陆地', category: 'guard', desc: '2200 血高防前排，受啃食时持续反伤', cost: 50, cd: 14, hp: 2200, damage: 0, rate: 1.0 },
+  { id: 'owl', birdId: 5, name: '领角鸮', role: '减速', habitat: '陆地', category: 'control', desc: '夜视寒羽（22伤），减速敌人并照亮潜行', cost: 150, cd: 7.5, hp: 300, damage: 22, rate: 1.45, slow: true, reveal: true },
+  { id: 'peacock', birdId: 23, name: '蓝孔雀', role: '扎胎刺', habitat: '陆地', category: 'guard', desc: '不被啃食的翎羽地刺，直接扎爆运笼车！', cost: 100, cd: 7, hp: 9999, damage: 24, rate: 0.75, spike: true },
+  { id: 'kite', birdId: 11, name: '黑翅鸢', role: '3×3爆', habitat: '即刻支援', category: 'instant', desc: '即刻俯冲轰炸 3×3 区域，造成 1300 巨伤', cost: 150, cd: 24, hp: 9999, damage: 1300, rate: 0.2, instant: true },
+  { id: 'eagle', birdId: 63, name: '金雕', role: '整行扫', habitat: '即刻支援', category: 'instant', desc: '即刻横扫整行敌军，造成 1500 毁灭伤害', cost: 150, cd: 28, hp: 9999, damage: 1500, rate: 0.2, instant: true },
+  { id: 'pelican', birdId: 53, name: '大白鹈鹕', role: '吞噬', habitat: '陆地', category: 'control', desc: '一口吞下前方非首脑/车辆敌人，咀嚼 15s', cost: 150, cd: 10, hp: 360, damage: 900, rate: 15, chomper: true },
+  { id: 'bulbul', birdId: 1, name: '红耳鹎', role: '攻速环', habitat: '陆地', category: 'econ', desc: '领唱光环：周围 3×3 友军攻速与产露 +35%', cost: 175, cd: 10, hp: 320, damage: 0, rate: 1.0, aura: true },
+  { id: 'swallow', birdId: 9, name: '家燕', role: '三行射', habitat: '陆地', category: 'shooter', desc: '分叉燕羽同时射击本行与上下相邻共 3 行', cost: 275, cd: 8, hp: 300, damage: 22, rate: 1.4, triple: true },
+  { id: 'penguin', birdId: 54, name: '帝企鹅', role: '巨墙', habitat: '陆地', category: 'guard', desc: '4200 血极地巨墙，能拦下撑杆跳盗猎者', cost: 125, cd: 18, hp: 4200, damage: 0, rate: 1.0 },
+  { id: 'lotus', birdId: 28, name: '池鹭', role: '水盾台', habitat: '水面荷台', category: 'guard', desc: '水面荷叶护台（900血），承载陆地鸟驻水', cost: 50, cd: 6, hp: 900, damage: 0, rate: 1.0, carrier: true, amphibious: true },
+  { id: 'egret', birdId: 6, name: '白鹭', role: '治疗', habitat: '两栖', category: 'econ', desc: '每 2 秒为周围 3×3 受伤友军恢复 40 生命', cost: 100, cd: 10, hp: 380, damage: 0, rate: 2.0, heals: 40, amphibious: true },
+  { id: 'heron', birdId: 0, name: '夜鹭', role: '两栖战', habitat: '两栖', category: 'guard', desc: '650 血两栖近战射手（30伤），水陆皆可守', cost: 125, cd: 9, hp: 650, damage: 30, rate: 1.6, amphibious: true },
+  { id: 'tit', birdId: 35, name: '长尾山雀', role: '0费夜射', habitat: '陆地', category: 'shooter', desc: '0 费夜行轻骑，射程 3.4 格，夜间开荒神器', cost: 0, cd: 5.5, hp: 180, damage: 15, rate: 1.25, shortRange: 3.4 },
+  { id: 'snowowl', birdId: 19, name: '雪鸮', role: '冰雾群控', habitat: '陆地', category: 'control', desc: '发射冰雾弹（28伤），3×3 范围溅射与减速', cost: 225, cd: 11, hp: 320, damage: 28, rate: 1.9, slow: true, splash: true },
+  { id: 'hoopoe', birdId: 7, name: '戴胜', role: '驱雾吹退', habitat: '即刻支援', category: 'instant', desc: '即刻吹散全图浓雾 15 秒，并将敌军击退 1 格', cost: 100, cd: 14, hp: 9999, damage: 0, rate: 0.2, instant: true, defog: true },
+  { id: 'blackbird', birdId: 24, name: '乌鸫', role: '照雾标记', habitat: '陆地', category: 'control', desc: '照亮周围 3×3 浓雾与潜行敌，命中附加易伤', cost: 75, cd: 8, hp: 300, damage: 14, rate: 1.4, reveal: true },
+  { id: 'magpie', birdId: 8, name: '喜鹊', role: '双产磁吸', habitat: '陆地', category: 'econ', desc: '每 10.5 秒产 +50 大露珠，并在场时自动吸露', cost: 125, cd: 10, hp: 320, damage: 0, rate: 10.5, produces: 50 },
 ];
 
 export const BIRD_DEF_MAP = Object.fromEntries(BIRD_DEFS.map((b) => [b.id, b])) as Record<string, BirdDef>;
 
 export type EnemyKind = 'basic' | 'bucket' | 'pole' | 'speaker' | 'stealth' | 'van' | 'cage' | 'boss';
+
+export interface EnemyInfo {
+  kind: EnemyKind;
+  name: string;
+  hp: string;
+  tag: string;
+  desc: string;
+  counter: string;
+}
+
+export const ENEMY_INFO: readonly EnemyInfo[] = [
+  { kind: 'basic', name: '普通盗猎客', hp: '200', tag: '常规', desc: '沿路缓慢潜行，啃食阻挡防线的飞鸟。', counter: '任意射手即可击退' },
+  { kind: 'bucket', name: '铁桶盗猎客', hp: '200+520甲', tag: '重甲', desc: '头戴铁桶护甲，正面耐久大幅提升。', counter: '大斑啄木鸟 180% 破甲' },
+  { kind: 'pole', name: '撑杆偷猎者', hp: '320', tag: '越障', desc: '高速逼近并撑杆跃过第一道前排防线。', counter: '帝企鹅巨墙可直接拦停' },
+  { kind: 'speaker', name: '假鸣音箱客', hp: '380', tag: '干扰', desc: '持续干扰周围 3×3 飞鸟使其短暂停摆。', counter: '黑翅鸢/金雕即刻清除' },
+  { kind: 'stealth', name: '潜影捕网客', hp: '290', tag: '隐身', desc: '隐入雾影，普通射手无法直接锁定。', counter: '领角鸮、雪鸮或乌鸫破隐' },
+  { kind: 'van', name: '装甲运笼车', hp: '1050', tag: '碾压', desc: '直接碾压阻挡飞鸟，极度危险。', counter: '蓝孔雀地刺瞬间扎爆轮胎！' },
+  { kind: 'cage', name: '铁丝困鸟笼', hp: '220', tag: '奖励', desc: '静止于战场中的遗弃鸟笼，不会进攻。', counter: '击破救出鸟儿并掉 +50 露珠' },
+  { kind: 'boss', name: '盗猎巨型首脑车', hp: '6200', tag: '首脑', desc: '终章巨兽，定期换道并空投铁桶兵与鸟笼。', counter: '破甲连射 + 红耳鹎光环 + 金雕' },
+];
 
 export interface MeadowStage {
   index: number;
@@ -242,7 +268,8 @@ export function canPlaceBird(state: MeadowState, defId: string, row: number, col
 export function placeBird(state: MeadowState, defId: string, row: number, col: number, conveyorIdx?: number): boolean {
   if (state.status !== 'playing' || !canPlaceBird(state, defId, row, col)) return false;
   const def = BIRD_DEF_MAP[defId];
-  if (state.stage.conveyor && conveyorIdx != null) {
+  if (state.stage.conveyor) {
+    if (conveyorIdx == null || state.conveyor[conveyorIdx] !== defId) return false;
     state.conveyor.splice(conveyorIdx, 1);
   } else {
     state.dew -= def.cost;
@@ -625,9 +652,10 @@ export function stepMeadow(state: MeadowState, dt: number) {
     }
 
     const speed = e.speed * (e.slowTimer > 0 ? 0.55 : 1);
-    const blocker = state.plants.find(
-      (p) => p.row === e.row && !BIRD_DEF_MAP[p.defId].spike && Math.abs(p.col + 0.5 - e.x) < 0.42,
-    );
+    // Water platforms are placed first. Attack the passenger before its support.
+    const blocks = (p: MeadowState['plants'][number]) =>
+      p.hp > 0 && p.row === e.row && !BIRD_DEF_MAP[p.defId].spike && Math.abs(p.col + 0.5 - e.x) < 0.42;
+    const blocker = state.plants.find(p => p.onCarrier && blocks(p)) ?? state.plants.find(blocks);
     if (blocker) {
       const bdef = BIRD_DEF_MAP[blocker.defId];
       if (e.kind === 'pole' && !e.vaulted && bdef.id !== 'penguin') {
@@ -667,7 +695,8 @@ export function stepMeadow(state: MeadowState, dt: number) {
     if (state.cartActive[r] > COLS + 1) state.cartActive[r] = -1;
   }
 
-  state.plants = state.plants.filter((p) => p.hp > 0);
+  state.plants = state.plants.filter((p) => p.hp > 0 && (!p.onCarrier ||
+    state.plants.some(base => base.row === p.row && base.col === p.col && base.hp > 0 && BIRD_DEF_MAP[base.defId].carrier)));
   state.enemies = state.enemies.filter((e) => e.hp > 0);
 
   for (let i = state.particles.length - 1; i >= 0; i--) {

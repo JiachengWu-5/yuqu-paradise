@@ -93,35 +93,116 @@
   white-space: nowrap;
   animation: rg-pop 0.24s ease-out;
 }
+.rg-picks.rg-choices {
+  height: min(56dvh, 36vw);
+  max-height: none;
+  align-items: stretch;
+}
 .rg-choices button {
-  width: min(29%, 49dvh);
-  gap: 0.58em;
+  width: min(30%, 54dvh);
+  gap: 0.38em;
+  justify-content: space-between;
+  padding: 0.72em 0.82em;
   background:
     radial-gradient(ellipse at 50% 0%, #53473499, transparent 70%), linear-gradient(150deg, #3a5071, #122243);
   border: 1px solid #f8cc7e94;
 }
 .rg-choices button .rg-gem {
-  font-size: clamp(21px, 7.4dvh, 47px);
-  margin-bottom: 0.05em;
+  font-size: clamp(20px, 6.4dvh, 42px);
+  margin-bottom: 0;
   box-shadow:
     0 0.1em 0.4em #1608196b,
     0 0 0.55em #fbb7425c,
     0 0 0 0.08em #ffdc987a;
 }
 .rg-choices button b {
-  font-size: 1.24em;
+  font-size: 1.16em;
 }
 .rg-choices button span {
-  min-height: 2.75em;
+  min-height: 2.35em;
+  font-size: 0.9em;
+  line-height: 1.32;
   text-wrap: balance;
 }
 .rg-choices button small {
-  padding: 0.3em 0.51em;
-  border-radius: 0.52em;
+  padding: 0.2em 0.42em;
+  border-radius: 0.46em;
   color: #92f2d5;
   background: #0c263dba;
-  font-size: 0.89em;
+  font-size: 0.86em;
   line-height: 1.3;
+}
+.rg-relic-card {
+  width: 100%;
+  border-radius: 0.72em;
+  padding: 0.42em 0.56em;
+  background: #f5ebd1;
+  border: 1px solid #d9be86;
+  color: #214038;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 0.22em;
+}
+.rg-relic-card.attack {
+  background: #fbf0e3;
+  border-color: #d9a77c;
+}
+.rg-relic-card.block {
+  background: #eaf3f3;
+  border-color: #8ab7bb;
+}
+.rg-relic-card.tactic {
+  background: #f4edf2;
+  border-color: #b999ac;
+}
+.rg-relic-card.team {
+  background: #eef3e8;
+  border-color: #a9c39b;
+}
+.rg-relic-card-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.22em 0.36em;
+  line-height: 1.2;
+}
+.rg-relic-card-head em {
+  font-style: normal;
+  font-size: 0.72em;
+  font-weight: 900;
+  padding: 0.14em 0.44em;
+  border-radius: 99px;
+  background: #e9dec1;
+  color: #5e4418;
+  white-space: nowrap;
+}
+.rg-relic-card[data-recruit='true'] .rg-relic-card-head em {
+  background: #dff5ea;
+  color: #156353;
+}
+.rg-relic-card-head strong {
+  font-size: 0.88em;
+  color: #153c38;
+  font-weight: 900;
+}
+.rg-relic-card-head i {
+  font-style: normal;
+  font-size: 0.76em;
+  font-weight: 850;
+  color: #8f4124;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.rg-choices button .rg-relic-card small {
+  background: transparent;
+  color: #2c4a42;
+  padding: 0;
+  border-radius: 0;
+  font-size: 0.82em;
+  line-height: 1.3;
+  text-align: left;
+  width: 100%;
 }
 .rg-bag {
   display: grid;
@@ -361,11 +442,14 @@
     font-size: 5.6vw;
   }
   .rg-picks.rg-choices {
-    height: 59vw;
+    height: auto;
+    max-height: none;
+    flex-direction: column;
   }
   .rg-choices button {
-    padding: 0.44em;
-    gap: 0.4em;
+    width: 100%;
+    padding: 0.6em;
+    gap: 0.35em;
   }
   .rg-choices button b {
     font-size: 1em;

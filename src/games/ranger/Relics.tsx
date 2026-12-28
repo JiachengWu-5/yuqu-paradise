@@ -16,7 +16,7 @@ import {
   Wind,
 } from 'lucide-react';
 import { BirdIcon } from '../birds/BirdIcon';
-import { allNames as cardNames } from './cards';
+import { allNames as cardNames, empowered, plain } from './cards';
 import { speciesNames } from '../birds/species';
 import { bondedBird, keepsakes, relicEffect, type Keepsake } from './cards';
 import type { Run } from './engine';
@@ -43,6 +43,28 @@ export function RelicIcon({ id }: { id: Keepsake }) {
       {bird !== null ? <BirdIcon id={bird} /> : <Icon />}
     </i>
   );
+}
+export function relicCardPreview(run: Run, id: Keepsake) {
+  const bird = bondedBird(id);
+  if (bird === null) return null;
+  const owned = run.pack.filter((c) => c.bird === bird);
+  const ownedCount = owned.length;
+  const recruits = ownedCount === 0;
+  const nextGear = run.gear.includes(id) ? run.gear : [...run.gear, id];
+  const meta = empowered(owned[0] ?? plain(bird), nextGear);
+  const other = owned.find((c) => c.plus !== owned[0].plus);
+  const variant = other && empowered(other, nextGear);
+  const kindLabel = { attack: '攻击', block: '护盾', tactic: '战术' }[meta.kind];
+  return {
+    bird,
+    recruits,
+    ownedCount,
+    name: meta.name,
+    cost: meta.cost,
+    kind: meta.kind,
+    kindLabel,
+    desc: variant ? `${meta.desc} · ${variant.name} ${variant.cost}费 ${variant.desc}` : meta.desc,
+  };
 }
 export function companionsFor(run: Run, id: Keepsake) {
   return [...new Set(run.pack.filter((c) => relicEffect(id, c)).map((c) => cardNames[c.bird]))];

@@ -1183,3 +1183,6 @@ html[data-power='oled-eco'] .rf-table {
   42% { scale: .94; }
   72% { scale: 1.055; }
 }
+.rf-person strong small.rf-down { color:#fff7d0; background:#993928; border-radius:.45em; padding:.12em .37em; white-space:nowrap; }
+.rf-results > div b.rf-down { color:#9b321a; font-size: .91em; line-height:1.3; }
+.rf-next span { line-height:1.35; }

@@ -25,6 +25,7 @@ import {
 } from '../src/games/redfive/rules';
 import {
   act,
+  catches,
   bidName,
   bidOptions,
   check,
@@ -238,7 +239,7 @@ describe('Red five · trump power, following and tricks', () => {
       expect(highPlay(moves(lead, loose), r)?.seat).toBe(1);
     }
   });
-  it('captures a loose defending red five, rotates and demotes the defending team once', () => {
+  it('demotes once per lost red five but rotates once when the defending side loses both', () => {
     const hands = [pair(D(9)), pair(53), [H(5), S(4)], pair(52)];
     let t = table({ hands });
     for (const cards of hands) t = act(t, cards);
@@ -248,11 +249,11 @@ describe('Red five · trump power, following and tricks', () => {
     const done = act(t, []);
     expect(done.result).toMatchObject({forcedSwitch:true, promoted:[5,6],nextDealer:1,score:5});
     const second = trick(moves(pair(D(8)),pair(S(10)),[H(5)+54,S(2)],pair(S(9))),1);
-    expect(settle({...t,history:[...t.history,second]}).promoted).toEqual([5,6]);
+    expect(settle({...t,history:[...t.history,second]})).toMatchObject({promoted:[4,6],nextDealer:1,captures:[2,0]});
     expect(settle({...t,levels:[2,6]}).promoted).toEqual([14,6]);
     expect(settle({...t,levels:[14,6]}).promoted).toEqual([14,6]);
     expect(settle({...t,dealer:1}).forcedSwitch).toBe(false);
-    expect(settle({...t,history:[trick(moves(pair(D(9)),[S(8),S(10)],[H(5),D(10)],pair(D(13))),1)]}).forcedSwitch).toBe(false);
+    expect(settle({...t,history:[trick(moves(pair(D(9)),[S(8),S(10)],[H(5),D(10)],pair(D(13))),1)]}).forcedSwitch).toBe(true);
   });
   it('applies the catch on either team even at 120 points and guards the A floor', () => {
     const plays = moves(pair(53), [H(5),S(9)], pair(52), pair(S(3)));
@@ -352,6 +353,50 @@ describe('Red five · captures, rotating banker and separate ladders', () => {
     expect(result(1)).toMatchObject({ nextDealer: 1, forcedSwitch: true, award: 0, promoted: [5,6] });
     expect(result(0).forcedSwitch).toBe(false);
     expect(result(1, 1).forcedSwitch).toBe(false);
+  });
+  it('demotes away players despite 120 points and keeps the exact dealer',()=>{
+    for(const dealer of [0,1,2,3]){
+      const plays=moves(pair(53),[H(5),D(3)],pair(52),pair(S(3))).map(p=>({...p,seat:(dealer+p.seat)%4}));
+      const penalties=[0,0,0,0]; penalties[dealer]=120;
+      const t=table({dealer,levels:[8,8],level:8,penalties,history:[trick(plays,dealer)]});
+      const result=settle(t);
+      expect(result.score).toBe(120);
+      expect(result.nextDealer).toBe(dealer);
+      expect(result.promoted[side(dealer)]).toBe(8);
+      expect(result.promoted[1-side(dealer)]).toBe(7);
+      expect(newRound({...t,phase:'end',result})).toMatchObject({dealer,level:8,levels:result.promoted});
+    }
+  });
+  it('rotates two seats on mutual catches without score promotion, including wrapping round the table',()=>{
+    const a=trick(moves(pair(53),[H(5),D(9)],pair(52),pair(S(9))),0);
+    const b=trick(moves(pair(D(8)),pair(S(10)),[H(5)+54,D(2)],pair(D(7))),1);
+    for(const dealer of [0,1,2,3])for(const history of [[a,b],[b,a]]){
+      const t=table({dealer,history,levels:[13,2]});
+      const result=settle(t);
+      expect(result).toMatchObject({nextDealer:(dealer+2)%4,promoted:[12,14],captures:[1,1],complete:false,gained:0});
+      expect(newRound({...t,phase:'end',result})).toMatchObject({dealer:(dealer+2)%4,level:result.promoted[side(dealer)]});
+    }
+  });
+  it('counts both copies in one trick and both in separate tricks, down to A',()=>{
+    const s=trick(moves([...pair(S(7)),...pair(S(8))],[...pair(H(5)),S(3),S(4)], [C(2),C(3),C(4),C(5)], [D(3),D(4),D(8),D(9)]),0);
+    const a=trick(moves(pair(53),[H(5),S(3)],pair(52),pair(S(2))),0);
+    const b=trick(moves([H(5)+54],[S(4)],[S(7)],[H(5)]),0);
+    for(const history of [[s],[a,trick(moves(pair(S(9)),[H(5)+54,C(7)],pair(S(7)),pair(D(8))),0)]]){
+      expect(settle(table({dealer:2,levels:[6,7],history}))).toMatchObject({nextDealer:2,promoted:[9,5],captures:[0,2]});
+      expect(settle(table({dealer:2,levels:[6,2],history})).promoted[1]).toBe(14);
+    }
+    expect(catches(table({history:[b]}))).toEqual([0,1]);
+    expect(catches(table({history:[trick(moves([H(5)],[S(4)],[H(5)+54],[C(9)]),0)]}))).toEqual([0,0]);
+  });
+  it('captures a mixed discard in actual play even when no true trump pair wins',()=>{
+    const hands=[pair(D(9)),[H(5),D(7)],pair(D(13)),[D(8),D(2)]];
+    let t=table({hands,levels:[6,9]});
+    for(const cards of hands)t=act(t,cards);
+    expect(t.turn).toBe(2);expect(t.notice).toContain('9→8');
+    expect(t.levels).toEqual([6,9]);
+    const done=act(t,[]);
+    expect(done.result).toMatchObject({nextDealer:0,promoted:[9,8],captures:[0,1]});
+    expect(newRound(done).levels).toEqual([9,8]);
   });
   it('scores every band including ties at 80 and high multipliers', () => {
     for (const [score, home, away] of [

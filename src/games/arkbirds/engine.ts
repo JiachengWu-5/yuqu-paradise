@@ -2,12 +2,30 @@ export type Dir = 0 | 1 | 2 | 3; // 0: right, 1: down, 2: left, 3: up
 export type TileKind = '.' | 'H' | '~' | 'R' | 'B' | '#';
 export type OpClass = '先锋' | '近卫' | '重装' | '狙击' | '术师' | '医疗' | '特种';
 export type DmgType = 'phys' | 'arts' | 'heal' | 'buff';
+export type RangeMode = 'standard' | 'reach' | 'wide';
+
+export interface RangeModeDef {
+  id: RangeMode;
+  name: string;
+  short: string;
+  desc: string;
+  atkMult: number;
+  spdMult: number;
+}
+
+export const RANGE_MODES: Record<RangeMode, RangeModeDef> = {
+  standard: { id: 'standard', name: '标准扇区', short: '标准', desc: '均衡覆盖与标准攻速（攻击 100%）', atkMult: 1.0, spdMult: 1.0 },
+  reach: { id: 'reach', name: '远距延伸', short: '远距', desc: '向前额外延伸射程，精准点射（攻击 +8%，间隔 +12%）', atkMult: 1.08, spdMult: 1 / 1.12 },
+  wide: { id: 'wide', name: '广域环卫', short: '广域', desc: '扩展侧翼与身后守护格，兼顾多路（攻击 −8%）', atkMult: 0.92, spdMult: 1.0 },
+};
 
 export interface OperatorDef {
   id: string;
   birdId: number;
   name: string;
   cls: OpClass;
+  roleTag: string;
+  traitDesc: string;
   place: 'ground' | 'high' | 'both';
   cost: number;
   block: number;
@@ -43,33 +61,87 @@ const R_PULL = [[1, 0], [2, 0], [3, 0]] as const;
 const R_AURA = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 
 export const OPERATORS: readonly OperatorDef[] = [
-  { id: 'kingfisher', birdId: 3, name: '普通翠鸟', cls: '先锋', place: 'ground', cost: 10, block: 2, redeploy: 35, hp: 1150, atk: 240, def: 210, res: 0, interval: 1.05, dmgType: 'phys', range: R_MELEE, skillSp: 16, skillName: '掠水回费', skillDesc: '立即+8费用', skill2Name: '破浪冲锋', skill2Desc: '+12费用并破甲斩' },
-  { id: 'swallow', birdId: 9, name: '家燕', cls: '先锋', place: 'ground', cost: 9, block: 1, redeploy: 25, hp: 980, atk: 290, def: 160, res: 0, interval: 0.9, dmgType: 'phys', range: R_MELEE, skillSp: 14, skillName: '轻燕突袭', skillDesc: '攻速+40% 6s', skill2Name: '双燕返航', skill2Desc: '+10费用 攻速+60%' },
-  { id: 'kite', birdId: 11, name: '黑翅鸢', cls: '近卫', place: 'ground', cost: 17, block: 1, redeploy: 40, hp: 1850, atk: 540, def: 220, res: 0, interval: 1.3, dmgType: 'phys', range: R_MELEE, skillSp: 12, skillName: '俯冲强击', skillDesc: '斩出240%高伤', skill2Name: '绝杀锁喉', skill2Desc: '无视护甲320%斩' },
-  { id: 'woodpecker', birdId: 4, name: '大斑啄木鸟', cls: '近卫', place: 'ground', cost: 18, block: 2, redeploy: 42, hp: 1650, atk: 250, def: 240, res: 0, interval: 0.65, dmgType: 'phys', range: R_MELEE, skillSp: 15, skillName: '急鼓连啄', skillDesc: '连击4次并眩晕', skill2Name: '震木风暴', skill2Desc: '8s内攻速翻倍' },
-  { id: 'swamphen', birdId: 29, name: '紫水鸡', cls: '近卫', place: 'ground', cost: 16, block: 2, redeploy: 40, hp: 1580, atk: 340, def: 250, res: 10, interval: 1.2, dmgType: 'phys', range: R_LORD, antiAir: true, skillSp: 18, skillName: '踏莲远击', skillDesc: '攻击+50% 8s', skill2Name: '水月连刃', skill2Desc: '打2目标 攻防+60%' },
-  { id: 'penguin', birdId: 54, name: '帝企鹅', cls: '重装', place: 'ground', cost: 20, block: 3, redeploy: 45, hp: 2950, atk: 240, def: 540, res: 10, interval: 1.2, dmgType: 'phys', range: R_MELEE, skillSp: 18, skillName: '冰甲固守', skillDesc: '防御+70% 10s', skill2Name: '绝对零盾', skill2Desc: '阻挡4 防+100%' },
-  { id: 'heron', birdId: 0, name: '夜鹭', cls: '重装', place: 'ground', cost: 19, block: 3, redeploy: 45, hp: 2450, atk: 290, def: 420, res: 15, interval: 1.3, dmgType: 'phys', range: R_MELEE, skillSp: 14, skillName: '守滩急救', skillDesc: '治疗周围友军600', skill2Name: '月潭庇护', skill2Desc: '群奶1000+加防' },
-  { id: 'kestrel', birdId: 62, name: '红隼', cls: '狙击', place: 'high', cost: 12, block: 0, redeploy: 35, hp: 820, atk: 310, def: 110, res: 0, interval: 0.9, dmgType: 'phys', range: R_SNIPER, antiAir: true, skillSp: 16, skillName: '疾风速射', skillDesc: '攻速+65% 8s', skill2Name: '羽箭暴雨', skill2Desc: '双连射 攻+35%' },
-  { id: 'eagle', birdId: 63, name: '金雕', cls: '狙击', place: 'high', cost: 22, block: 0, redeploy: 45, hp: 1080, atk: 760, def: 140, res: 0, interval: 2.0, dmgType: 'phys', range: R_HEAVY_SNIPER, antiAir: true, skillSp: 15, skillName: '穿甲重狙', skillDesc: '一发260%破甲', skill2Name: '苍穹裁决', skill2Desc: '360%真伤轰杀' },
-  { id: 'owl', birdId: 5, name: '领角鸮', cls: '术师', place: 'high', cost: 17, block: 0, redeploy: 40, hp: 900, atk: 420, def: 90, res: 20, interval: 1.45, dmgType: 'arts', range: R_CASTER, antiAir: true, skillSp: 16, skillName: '夜视法弹', skillDesc: '法伤+60% 8s', skill2Name: '无声穿影', skill2Desc: '法伤+95% 减速' },
-  { id: 'snowowl', birdId: 19, name: '雪鸮', cls: '术师', place: 'high', cost: 24, block: 0, redeploy: 48, hp: 1020, atk: 440, def: 100, res: 20, interval: 2.1, dmgType: 'arts', range: R_CASTER, antiAir: true, splash: true, slow: true, skillSp: 20, skillName: '寒雾群法', skillDesc: '群法减速55% 8s', skill2Name: '凛冬降临', skill2Desc: '大爆法伤+冰冻' },
-  { id: 'blackbird', birdId: 24, name: '乌鸫', cls: '术师', place: 'high', cost: 15, block: 0, redeploy: 38, hp: 880, atk: 270, def: 95, res: 15, interval: 1.25, dmgType: 'arts', range: R_CASTER, antiAir: true, skillSp: 14, skillName: '鸣哨标记', skillDesc: '范围敌易伤+30%', skill2Name: '惊散协奏', skill2Desc: '全范围法爆900' },
-  { id: 'egret', birdId: 6, name: '白鹭', cls: '医疗', place: 'high', cost: 15, block: 0, redeploy: 40, hp: 920, atk: 340, def: 90, res: 10, interval: 1.8, dmgType: 'heal', range: R_CASTER, skillSp: 14, skillName: '春水单奶', skillDesc: '治疗量+70% 8s', skill2Name: '羽幕守护', skill2Desc: '群奶并提防+150' },
-  { id: 'flamingo', birdId: 21, name: '大红鹳', cls: '医疗', place: 'high', cost: 20, block: 0, redeploy: 45, hp: 980, atk: 245, def: 90, res: 15, interval: 2.0, dmgType: 'heal', range: R_CASTER, targets: 3, skillSp: 16, skillName: '丹霞群奶', skillDesc: '同时奶4名+55%', skill2Name: '晨曦绽放', skill2Desc: '全队急回1200' },
-  { id: 'myna', birdId: 2, name: '八哥', cls: '特种', place: 'ground', cost: 8, block: 1, redeploy: 12, hp: 1050, atk: 360, def: 210, res: 0, interval: 0.9, dmgType: 'phys', range: R_MELEE, skillSp: 8, skillName: '速切空降', skillDesc: '落地5s攻+55%', skill2Name: '拟声爆发', skill2Desc: '即爆范围750' },
-  { id: 'hoopoe', birdId: 7, name: '戴胜', cls: '特种', place: 'ground', cost: 16, block: 2, redeploy: 38, hp: 1420, atk: 350, def: 240, res: 0, interval: 1.35, dmgType: 'phys', range: R_PUSH, push: 2, skillSp: 10, skillName: '强风推击', skillDesc: '推开前方敌2格!', skill2Name: '飓风清场', skill2Desc: '强推2.5格入潭' },
-  { id: 'pelican', birdId: 53, name: '大白鹈鹕', cls: '特种', place: 'both', cost: 13, block: 2, redeploy: 36, hp: 1350, atk: 330, def: 190, res: 0, interval: 1.5, dmgType: 'phys', range: R_PULL, pull: 2, skillSp: 9, skillName: '兜网钩索', skillDesc: '拉近敌2格入潭!', skill2Name: '巨喙连牵', skill2Desc: '双目标强拉眩晕' },
-  { id: 'bulbul', birdId: 1, name: '红耳鹎', cls: '特种', place: 'high', cost: 14, block: 0, redeploy: 38, hp: 900, atk: 120, def: 90, res: 15, interval: 1.2, dmgType: 'buff', range: R_AURA, auraAtkSpd: 0.25, skillSp: 18, skillName: '欢鸣加速', skillDesc: '光环攻速+45% 8s', skill2Name: '林间狂想', skill2Desc: '全员回技力+加速' },
+  { id: 'kingfisher', birdId: 3, name: '普通翠鸟', cls: '先锋', roleTag: '回费挡2', traitDesc: '地面先锋 · 阻挡2敌，技能立即回复部署费用', place: 'ground', cost: 10, block: 2, redeploy: 35, hp: 1150, atk: 240, def: 210, res: 0, interval: 1.05, dmgType: 'phys', range: R_MELEE, skillSp: 16, skillName: '掠水回费', skillDesc: '立即+8费用', skill2Name: '破浪冲锋', skill2Desc: '+12费用并破甲斩' },
+  { id: 'swallow', birdId: 9, name: '家燕', cls: '先锋', roleTag: '撤退全返', traitDesc: '地面先锋 · 撤退返还100%费用，高机动开局', place: 'ground', cost: 9, block: 1, redeploy: 25, hp: 980, atk: 290, def: 160, res: 0, interval: 0.9, dmgType: 'phys', range: R_MELEE, skillSp: 14, skillName: '轻燕突袭', skillDesc: '攻速+40% 6s', skill2Name: '双燕返航', skill2Desc: '+10费用 攻速+60%' },
+  { id: 'kite', birdId: 11, name: '黑翅鸢', cls: '近卫', roleTag: '单挑破杀', traitDesc: '地面近卫 · 高额单发物理爆发，专切精英盗猎', place: 'ground', cost: 17, block: 1, redeploy: 40, hp: 1850, atk: 540, def: 220, res: 0, interval: 1.3, dmgType: 'phys', range: R_MELEE, skillSp: 12, skillName: '俯冲强击', skillDesc: '斩出240%高伤', skill2Name: '绝杀锁喉', skill2Desc: '无视护甲320%斩' },
+  { id: 'woodpecker', birdId: 4, name: '大斑啄木鸟', cls: '近卫', roleTag: '高频连击', traitDesc: '地面近卫 · 超快攻速阻挡2敌，擅长清理杂兵', place: 'ground', cost: 18, block: 2, redeploy: 42, hp: 1650, atk: 250, def: 240, res: 0, interval: 0.65, dmgType: 'phys', range: R_MELEE, skillSp: 15, skillName: '急鼓连啄', skillDesc: '连击4次并眩晕', skill2Name: '震木风暴', skill2Desc: '8s内攻速翻倍' },
+  { id: 'swamphen', birdId: 29, name: '紫水鸡', cls: '近卫', roleTag: '领主对空', traitDesc: '地面领主 · 远程挥击且可对空拦截无人机', place: 'ground', cost: 16, block: 2, redeploy: 40, hp: 1580, atk: 340, def: 250, res: 10, interval: 1.2, dmgType: 'phys', range: R_LORD, antiAir: true, skillSp: 18, skillName: '踏莲远击', skillDesc: '攻击+50% 8s', skill2Name: '水月连刃', skill2Desc: '打2目标 攻防+60%' },
+  { id: 'penguin', birdId: 54, name: '帝企鹅', cls: '重装', roleTag: '挡3铁壁', traitDesc: '地面重装 · 极高血量与物防，正面扛住重甲兵', place: 'ground', cost: 20, block: 3, redeploy: 45, hp: 2950, atk: 240, def: 540, res: 10, interval: 1.2, dmgType: 'phys', range: R_MELEE, skillSp: 18, skillName: '冰甲固守', skillDesc: '防御+70% 10s', skill2Name: '绝对零盾', skill2Desc: '阻挡4 防+100%' },
+  { id: 'heron', birdId: 0, name: '夜鹭', cls: '重装', roleTag: '奶盾护阵', traitDesc: '地面重装 · 高法抗阻挡3敌，技能治疗周围友军', place: 'ground', cost: 19, block: 3, redeploy: 45, hp: 2450, atk: 290, def: 420, res: 15, interval: 1.3, dmgType: 'phys', range: R_MELEE, skillSp: 14, skillName: '守滩急救', skillDesc: '治疗周围友军600', skill2Name: '月潭庇护', skill2Desc: '群奶1000+加防' },
+  { id: 'kestrel', birdId: 62, name: '红隼', cls: '狙击', roleTag: '对空速狙', traitDesc: '高台狙击 · 优先锁定空中无人机，高攻速输出', place: 'high', cost: 12, block: 0, redeploy: 35, hp: 820, atk: 310, def: 110, res: 0, interval: 0.9, dmgType: 'phys', range: R_SNIPER, antiAir: true, skillSp: 16, skillName: '疾风速射', skillDesc: '攻速+65% 8s', skill2Name: '羽箭暴雨', skill2Desc: '双连射 攻+35%' },
+  { id: 'eagle', birdId: 63, name: '金雕', cls: '狙击', roleTag: '远距重狙', traitDesc: '高台狙击 · 超远射程与超高单发破甲，专打重甲/首脑', place: 'high', cost: 22, block: 0, redeploy: 45, hp: 1080, atk: 760, def: 140, res: 0, interval: 2.0, dmgType: 'phys', range: R_HEAVY_SNIPER, antiAir: true, skillSp: 15, skillName: '穿甲重狙', skillDesc: '一发260%破甲', skill2Name: '苍穹裁决', skill2Desc: '360%真伤轰杀' },
+  { id: 'owl', birdId: 5, name: '领角鸮', cls: '术师', roleTag: '单法破盾', traitDesc: '高台术师 · 造成无视物防的法术伤害，克制重甲', place: 'high', cost: 17, block: 0, redeploy: 40, hp: 900, atk: 420, def: 90, res: 20, interval: 1.45, dmgType: 'arts', range: R_CASTER, antiAir: true, skillSp: 16, skillName: '夜视法弹', skillDesc: '法伤+60% 8s', skill2Name: '无声穿影', skill2Desc: '法伤+95% 减速' },
+  { id: 'snowowl', birdId: 19, name: '雪鸮', cls: '术师', roleTag: '群法减速', traitDesc: '高台术师 · 范围法术溅射并减速敌群，防线控场核心', place: 'high', cost: 24, block: 0, redeploy: 48, hp: 1020, atk: 440, def: 100, res: 20, interval: 2.1, dmgType: 'arts', range: R_CASTER, antiAir: true, splash: true, slow: true, skillSp: 20, skillName: '寒雾群法', skillDesc: '群法减速55% 8s', skill2Name: '凛冬降临', skill2Desc: '大爆法伤+冰冻' },
+  { id: 'blackbird', birdId: 24, name: '乌鸫', cls: '术师', roleTag: '标记易伤', traitDesc: '高台术师 · 命中为敌人施加 +30% 易伤标记', place: 'high', cost: 15, block: 0, redeploy: 38, hp: 880, atk: 270, def: 95, res: 15, interval: 1.25, dmgType: 'arts', range: R_CASTER, antiAir: true, skillSp: 14, skillName: '鸣哨标记', skillDesc: '范围敌易伤+30%', skill2Name: '惊散协奏', skill2Desc: '全范围法爆900' },
+  { id: 'egret', birdId: 6, name: '白鹭', cls: '医疗', roleTag: '高量单奶', traitDesc: '高台医疗 · 为范围内生命比例最低友军提供高额治疗', place: 'high', cost: 15, block: 0, redeploy: 40, hp: 920, atk: 340, def: 90, res: 10, interval: 1.8, dmgType: 'heal', range: R_CASTER, skillSp: 14, skillName: '春水单奶', skillDesc: '治疗量+70% 8s', skill2Name: '羽幕守护', skill2Desc: '群奶并提防+150' },
+  { id: 'flamingo', birdId: 21, name: '大红鹳', cls: '医疗', roleTag: '三体群奶', traitDesc: '高台医疗 · 同时治疗范围内最多 3 名受伤友军', place: 'high', cost: 20, block: 0, redeploy: 45, hp: 980, atk: 245, def: 90, res: 15, interval: 2.0, dmgType: 'heal', range: R_CASTER, targets: 3, skillSp: 16, skillName: '丹霞群奶', skillDesc: '同时奶4名+55%', skill2Name: '晨曦绽放', skill2Desc: '全队急回1200' },
+  { id: 'myna', birdId: 2, name: '八哥', cls: '特种', roleTag: '快活空降', traitDesc: '地面特种 · 极短再部署(12s)且落地即满技力', place: 'ground', cost: 8, block: 1, redeploy: 12, hp: 1050, atk: 360, def: 210, res: 0, interval: 0.9, dmgType: 'phys', range: R_MELEE, skillSp: 8, skillName: '速切空降', skillDesc: '落地5s攻+55%', skill2Name: '拟声爆发', skill2Desc: '即爆范围750' },
+  { id: 'hoopoe', birdId: 7, name: '戴胜', cls: '特种', roleTag: '强推地形杀', traitDesc: '地面特种 · 技能将前方敌人猛推2格，推入深潭(~)直接秒杀！', place: 'ground', cost: 16, block: 2, redeploy: 38, hp: 1420, atk: 350, def: 240, res: 0, interval: 1.35, dmgType: 'phys', range: R_PUSH, push: 2, skillSp: 10, skillName: '强风推击', skillDesc: '推开前方敌2格!', skill2Name: '飓风清场', skill2Desc: '强推2.5格入潭' },
+  { id: 'pelican', birdId: 53, name: '大白鹈鹕', cls: '特种', roleTag: '强拉入潭', traitDesc: '水陆高台皆可 · 技能将远处敌人拉近2格坠入深潭(~)！', place: 'both', cost: 13, block: 2, redeploy: 36, hp: 1350, atk: 330, def: 190, res: 0, interval: 1.5, dmgType: 'phys', range: R_PULL, pull: 2, skillSp: 9, skillName: '兜网钩索', skillDesc: '拉近敌2格入潭!', skill2Name: '巨喙连牵', skill2Desc: '双目标强拉眩晕' },
+  { id: 'bulbul', birdId: 1, name: '红耳鹎', cls: '特种', roleTag: '攻速光环', traitDesc: '高台辅助 · 为射程内友军持续提供 +25% 攻速光环', place: 'high', cost: 14, block: 0, redeploy: 38, hp: 900, atk: 120, def: 90, res: 15, interval: 1.2, dmgType: 'buff', range: R_AURA, auraAtkSpd: 0.25, skillSp: 18, skillName: '欢鸣加速', skillDesc: '光环攻速+45% 8s', skill2Name: '林间狂想', skill2Desc: '全员回技力+加速' },
 ];
 
 export const OP_MAP = Object.fromEntries(OPERATORS.map((o) => [o.id, o])) as Record<string, OperatorDef>;
+
+export interface ArkEnemyInfo {
+  kind: ArkEnemyKind;
+  name: string;
+  tag: string;
+  stats: string;
+  desc: string;
+  counter: string;
+}
+
+export const ARK_ENEMY_INFO: readonly ArkEnemyInfo[] = [
+  { kind: 'thief', name: '林间盗猎客', tag: '地面', stats: 'HP 1200 · 防 120', desc: '基础近战敌人，沿虚线推进。', counter: '先锋/近卫阻挡即可清理' },
+  { kind: 'runner', name: '轻装偷猎徒', tag: '高速', stats: 'HP 820 · 移速快', desc: '移速极快，易突破薄弱防线。', counter: '提前部署重装阻挡或减速' },
+  { kind: 'armored', name: '铁甲护网兵', tag: '重甲', stats: 'HP 2900 · 防 520', desc: '高物防重甲单位，物理普攻刮痧。', counter: '领角鸮/雪鸮法伤，或戴胜/鹈鹕推拉落水！' },
+  { kind: 'drone', name: '巡林无人机', tag: '空中', stats: 'HP 1050 · 飞行远程', desc: '无视阻挡并远程袭击最后部署的干员。', counter: '红隼/金雕/紫水鸡优先对空拦截' },
+  { kind: 'caster', name: '干扰波术手', tag: '远程', stats: 'HP 1450 · 法抗 35', desc: '高法抗远程敌人，持续压制高台血量。', counter: '八哥快活空降切后排或医疗续航' },
+  { kind: 'boss', name: '盗猎总督', tag: '首脑', stats: 'HP 14500 · 免疫推拉', desc: '高甲高法抗远程首脑，漏过扣除 3 点生命。', counter: '乌鸫标记 + 帝企鹅扛伤 + 金雕轰杀' },
+];
 
 export function rotateOffset(dx: number, dy: number, dir: Dir): [number, number] {
   if (dir === 0) return [dx, dy];
   if (dir === 1) return [dy === 0 ? 0 : -dy, dx];
   if (dir === 2) return [dx === 0 ? 0 : -dx, dy === 0 ? 0 : -dy];
   return [dy, dx === 0 ? 0 : -dx];
+}
+
+export function computeRangeCells(
+  defId: string,
+  col: number,
+  row: number,
+  dir: Dir,
+  rangeMode: RangeMode = 'standard',
+): [number, number][] {
+  const def = OP_MAP[defId];
+  const base: [number, number][] = def.range.map(([dx, dy]) => [dx, dy]);
+  const seen = new Set<string>(base.map(([x, y]) => `${x},${y}`));
+  const add = (dx: number, dy: number) => {
+    const key = `${dx},${dy}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      base.push([dx, dy]);
+    }
+  };
+  if (rangeMode === 'reach') {
+    const maxDx = Math.max(...base.map(([x]) => x));
+    add(maxDx + 1, 0);
+    if (maxDx >= 2) add(maxDx + 1, -1), add(maxDx + 1, 1);
+  } else if (rangeMode === 'wide') {
+    add(0, -1);
+    add(0, 1);
+    add(-1, 0);
+    if (def.place === 'high') {
+      add(1, -2);
+      add(1, 2);
+    }
+  }
+  return base.map(([dx, dy]) => {
+    const [rx, ry] = rotateOffset(dx, dy, dir);
+    return [col + rx, row + ry];
+  });
 }
 
 export type ArkEnemyKind = 'thief' | 'armored' | 'drone' | 'caster' | 'runner' | 'boss';
@@ -265,6 +337,7 @@ export interface PlacedOp {
   col: number;
   row: number;
   dir: Dir;
+  rangeMode: RangeMode;
   hp: number;
   maxHp: number;
   sp: number;
@@ -393,7 +466,14 @@ export function canDeploy(state: ArkState, defId: string, col: number, row: numb
   return false;
 }
 
-export function deployOp(state: ArkState, defId: string, col: number, row: number, dir: Dir): PlacedOp | null {
+export function deployOp(
+  state: ArkState,
+  defId: string,
+  col: number,
+  row: number,
+  dir: Dir,
+  rangeMode: RangeMode = 'standard',
+): PlacedOp | null {
   if (state.status !== 'playing' || !canDeploy(state, defId, col, row)) return null;
   const def = OP_MAP[defId];
   const elite = state.eliteIds.includes(defId);
@@ -405,6 +485,7 @@ export function deployOp(state: ArkState, defId: string, col: number, row: numbe
     col,
     row,
     dir,
+    rangeMode,
     hp: Math.round(def.hp * mult),
     maxHp: Math.round(def.hp * mult),
     sp: defId === 'myna' ? def.skillSp : Math.round(def.skillSp * 0.45),
@@ -418,6 +499,24 @@ export function deployOp(state: ArkState, defId: string, col: number, row: numbe
   state.ops.push(op);
   if (!state.usedBirds.includes(def.birdId)) state.usedBirds.push(def.birdId);
   return op;
+}
+
+export function configureOpRange(state: ArkState, uid: number, dir: Dir, rangeMode: RangeMode): boolean {
+  const op = state.ops.find((o) => o.uid === uid);
+  if (!op) return false;
+  op.dir = dir;
+  op.rangeMode = rangeMode;
+  state.effects.push({
+    x1: op.col + 0.5,
+    y1: op.row + 0.5,
+    x2: op.col + 0.5,
+    y2: op.row + 0.5,
+    color: '#ffe073',
+    life: 0,
+    maxLife: 0.35,
+    kind: 'ring',
+  });
+  return true;
 }
 
 export function retreatOp(state: ArkState, uid: number): boolean {
@@ -471,10 +570,7 @@ export function triggerOpSkill(state: ArkState, uid: number): boolean {
 }
 
 export function opRange(op: PlacedOp): [number, number][] {
-  return OP_MAP[op.defId].range.map(([dx, dy]) => {
-    const [rx, ry] = rotateOffset(dx, dy, op.dir);
-    return [op.col + rx, op.row + ry];
-  });
+  return computeRangeCells(op.defId, op.col, op.row, op.dir, op.rangeMode ?? 'standard');
 }
 
 function inTiles(tiles: [number, number][], x: number, y: number): boolean {
@@ -587,10 +683,14 @@ export function stepArk(state: ArkState, dt: number) {
     else op.sp = Math.min(def.skillSp, op.sp + dt);
     if (state.autoSkill && op.sp >= def.skillSp) triggerOpSkill(state, op.uid);
 
-    const aura = state.ops.some(
-      (a) => OP_MAP[a.defId].auraAtkSpd && Math.abs(a.col - op.col) <= 1 && Math.abs(a.row - op.row) <= 1,
+    const rm = RANGE_MODES[op.rangeMode ?? 'standard'];
+    const aura = state.ops.find(
+      (a) => OP_MAP[a.defId].auraAtkSpd && inTiles(opRange(a), op.col, op.row),
     );
-    const spd = 1 + (aura ? 0.25 : 0) + (op.skillTimer > 0 && (def.id === 'swallow' || def.id === 'kestrel' || def.id === 'woodpecker') ? 0.55 : 0);
+    const haste = aura ? (aura.skillTimer > 0 ? 0.45 : OP_MAP[aura.defId].auraAtkSpd!) : 0;
+    const spd =
+      (1 + haste + (op.skillTimer > 0 && (def.id === 'swallow' || def.id === 'kestrel' || def.id === 'woodpecker') ? 0.55 : 0)) *
+      rm.spdMult;
     op.atkTimer -= dt * spd;
     if (op.atkTimer > 0) continue;
 
@@ -602,7 +702,7 @@ export function stepArk(state: ArkState, dt: number) {
         .slice(0, def.targets ?? 1);
       if (hurt.length > 0) {
         op.atkTimer = def.interval;
-        const healAmt = Math.round(def.atk * (op.elite ? 1.18 : 1) * (op.skillTimer > 0 ? 1.6 : 1));
+        const healAmt = Math.round(def.atk * rm.atkMult * (op.elite ? 1.18 : 1) * (op.skillTimer > 0 ? 1.6 : 1));
         for (const a of hurt) {
           a.hp = Math.min(a.maxHp, a.hp + healAmt);
           state.effects.push({ x1: op.col + 0.5, y1: op.row + 0.5, x2: a.col + 0.5, y2: a.row + 0.5, color: '#7dffcd', life: 0, maxLife: 0.22, kind: 'shot' });
@@ -621,7 +721,7 @@ export function stepArk(state: ArkState, dt: number) {
       .slice(0, op.skillTimer > 0 && def.id === 'swamphen' ? 2 : 1);
     if (targets.length > 0) {
       op.atkTimer = def.interval;
-      const mult = (op.elite ? 1.18 : 1) * (op.skillTimer > 0 ? 1.45 : 1);
+      const mult = (op.elite ? 1.18 : 1) * (op.skillTimer > 0 ? 1.45 : 1) * rm.atkMult;
       const rawAtk = def.atk * mult;
       for (const e of targets) {
         if (def.splash) {

@@ -5,7 +5,7 @@ import { speciesNames } from '../birds/species';
 import { BirdIcon } from '../birds/BirdIcon';
 import { guide } from '../../ui/gameGuide';
 import { face, highPlay, levelName, nameOf, order, seats, shape, suit, sum, terms } from './rules';
-import { bidName, dealt, holder, pulled, scores, side, sideName, team, values, type Table } from './game';
+import { bidName, dealt, holder, capturedSide, catches, catchLevel, catchSummary, scores, side, sideName, team, values, type Table } from './game';
 import { Spread } from './Hand';
 
 export function Desk({ t }: { t: Table }) {
@@ -13,6 +13,7 @@ export function Desk({ t }: { t: Table }) {
   const play = t.phase === 'play' || t.phase === 'review';
   const winning = bid ? t.bids.at(-1) : t.phase === 'review' ? { seat: t.turn } : highPlay(t.trick, t);
   const own = scores(t).own;
+  const losses=catches(t);
   return (
     <div className="rf-desk">
       {values.map((i) => {
@@ -29,7 +30,7 @@ export function Desk({ t }: { t: Table }) {
               <div>
                 <strong>
                   {i === 0 ? '我' : i === 2 ? '对家' : speciesNames[id]}
-                  <small>{levelName(t.levels[side(i)])} 级</small>
+                  <small className={losses[side(i)]?'rf-down':''}>{losses[side(i)]?catchLevel(t,side(i),losses[side(i)]):levelName(t.levels[side(i)])+' 级'}</small>
                 </strong>
                 <span>
                   <em className={holder(t, i) ? 'rf-home' : ''}>{team(t, i)}</em>
@@ -68,6 +69,7 @@ export function Desk({ t }: { t: Table }) {
 export function Notice({ t }: { t: Table }) {
   const dealing = t.phase === 'deal' || t.phase === 'bid';
   const entry = t.phase === 'review' ? t.history.at(-1) : undefined;
+  const caught = entry ? capturedSide(t,entry) : null;
   const active = t.phase === 'bid' && t.turn === 0;
   const total = t.trick.reduce((s, p) => s + sum(p.cards), 0);
   const text = active
@@ -89,7 +91,7 @@ export function Notice({ t }: { t: Table }) {
           {seats[entry.winner]}
           {entry.value ? '捡分' : '赢墩'}
           {entry.value > 0 && <b>+{entry.value}</b>}
-          <i>{pulled(t, entry) ? (t.level === 14 ? '抓红五 · 换庄 · A 保底' : '抓红五 · 换庄降一级') : holder(t, entry.winner) ? '庄方' : '闲家'}</i>
+          <i>{caught!==null ? '抓♥5 · '+sideName[caught]+' '+catchLevel(t,caught,catches(t)[caught]) : holder(t, entry.winner) ? '庄方' : '闲家'}</i>
         </span>
       ) : (
         <span>
@@ -110,6 +112,7 @@ function WrittenCard({ id }: { id: number }) {
 function Ledger({ t }: { t: Table }) {
   const { piles, away, adjustment } = scores(t);
   const r = t.result;
+  const penalty=catchSummary(t);
   return (
     <>
       <div className="rf-piles">
@@ -140,8 +143,8 @@ function Ledger({ t }: { t: Table }) {
         <p>
           {t.dealer < 0
             ? '首局先亮主的人坐庄。'
-            : t.history.some((e) => pulled(t, e))
-              ? '抓住庄方红五，下局换庄，庄方降一级（A 保底）。'
+            : penalty
+              ? '抓红五 · '+penalty+'。'
               : away < 80
                 ? '闲家还差 ' + (80 - away) + ' 分上台。'
                 : '闲家已满 80 分，距再升一级还差 ' + (40 - (away % 40)) + ' 分。'}{' '}
@@ -177,7 +180,7 @@ function Ledger({ t }: { t: Table }) {
             <h4>
               第 {t.history.length - index} 墩　{terms[shape(entry.plays[0].cards, t).form]}
               <strong>
-                {seats[entry.winner]}捡 {entry.value} 分
+                {seats[entry.winner]}捡 {entry.value} 分{capturedSide(t,entry)!==null?' · 抓住'+sideName[1-side(entry.winner)]+'♥5':''}
               </strong>
             </h4>
             <div>
@@ -239,7 +242,7 @@ export function Overlay({
               {guide.redfive.rules.map((s, i) => (
                 <p key={s}>
                   <b>
-                    {['分队', '亮主', '扣底', '大小', '跟牌', '毙牌', '捡分', '抠底', '换庄', '升级'][i]}　
+                    {['分队', '亮主', '扣底', '大小', '跟牌', '毙牌', '捡分', '抠底', '抓红五', '换庄', '升级'][i]}　
                   </b>
                   {s}
                 </p>
@@ -273,10 +276,9 @@ function ResultExplanation({ t }: { t: Table }) {
   const current = levelName(t.levels[s]);
   const next = levelName(r.promoted[s]);
   if (r.complete) return <span>{sideName[s]}坐庄打过 K，赢得整场</span>;
+  if(r.captures.some(Boolean)) return <span>{catchSummary(t,r.captures)}{r.gained>0?' · '+sideName[s]+'升'+r.gained+'级':''}</span>;
   const reason =
-    r.forcedSwitch && r.score < 80
-      ? '抓住红五，闲家上台'
-      : r.award === 0
+      r.award === 0
         ? '满 80 分，换庄不升级'
         : r.gained < r.award
           ? '计分可升 ' + r.award + ' 级，' + next + ' 必打'
@@ -287,7 +289,6 @@ function ResultExplanation({ t }: { t: Table }) {
               : '升 ' + r.gained + ' 级';
   return (
     <span>
-      {r.forcedSwitch && (r.promoted[side(t.dealer)] !== t.level ? '庄方降一级 · ' : t.level === 14 ? '庄方 A 保底 · ' : '')}
       {reason}
       {r.award > r.gained && current === next ? '，本次停级' : ''}
     </span>
@@ -319,8 +320,12 @@ export function Final({
           <h3>
             {complete
               ? sideName[winnerSide] + '打过 K'
+              : r.captures.every(Boolean)
+                ? '互抓红五 · 顺时针换两席'
               : r.forcedSwitch
-                ? '抓住红五 · 顺时针换庄'
+                ? '抓住庄方红五 · 换庄'
+              : r.captures.some(Boolean)
+                ? '抓住闲家红五 · 原庄继续'
                 : r.score >= 80
                   ? '闲家上台 · 顺时针换庄'
                   : '庄方守住 · 原庄继续'}
@@ -352,7 +357,8 @@ export function Final({
                   {sideName[i]} · {holder(t, i) ? '庄方' : '闲家'}
                 </span>
                 <span>捡 {sum(pile)} 分</span>
-                <b>
+                <b className={r.captures[i]?'rf-down':''}>
+                  {r.captures[i]>0&&'丢'+r.captures[i]+'张♥5 · '}
                   {levelName(t.levels[i])} →{' '}
                   {complete && winnerSide === i ? '过 K' : levelName(r.promoted[i])}
                 </b>

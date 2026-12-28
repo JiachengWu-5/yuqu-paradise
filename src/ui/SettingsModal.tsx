@@ -131,7 +131,7 @@ export function SettingsModal({ settings, onUpdateSettings, onResetStats, onClos
           </div>
         </div>
         <div className="modal-footer prefs-footer">
-          <span>羽趣乐园 · 3.5</span>
+          <span>羽趣乐园 · 3.5.2</span>
           {settings.bgmEnabled && (
             <button
               type="button"

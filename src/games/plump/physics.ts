@@ -103,6 +103,7 @@ export interface PlumpMergeEvent {
 export interface PlumpState {
   mode: PlumpMode;
   seed: number;
+  dropSeed: number;
   nextId: number;
   balls: PlumpBall[];
   particles: PlumpParticle[];
@@ -144,16 +145,22 @@ function nextRand(state: PlumpState): number {
   return state.seed / 2147483647;
 }
 
+// The daily queue must not depend on merges, rotations or tool usage.
+function dropRand(state: PlumpState) {
+  if (state.mode !== 'daily') return nextRand(state);
+  state.dropSeed = (state.dropSeed * 48271) % 2147483647;
+  return state.dropSeed / 2147483647;
+}
 function rollDrop(state: PlumpState): { level: number; shiny: boolean } {
   const max = PLUMP_MODES[state.mode].maxDropLevel;
-  const r = nextRand(state);
+  const r = dropRand(state);
   let level = 1;
   if (max === 6) {
     level = r < 0.16 ? 1 : r < 0.34 ? 2 : r < 0.54 ? 3 : r < 0.74 ? 4 : r < 0.9 ? 5 : 6;
   } else {
     level = r < 0.24 ? 1 : r < 0.48 ? 2 : r < 0.72 ? 3 : r < 0.89 ? 4 : 5;
   }
-  const shiny = nextRand(state) < 0.015;
+  const shiny = dropRand(state) < 0.015;
   return { level, shiny };
 }
 
@@ -162,6 +169,7 @@ export function createPlumpState(mode: PlumpMode, seed?: number): PlumpState {
   const s: PlumpState = {
     mode,
     seed: Math.max(1, baseSeed % 2147483647),
+    dropSeed: Math.max(1, baseSeed % 2147483647),
     nextId: 1,
     balls: [],
     particles: [],

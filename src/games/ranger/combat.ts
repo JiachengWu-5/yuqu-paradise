@@ -7,6 +7,8 @@ export const devices = ['', '铁丝鸟笼', '干扰音箱', '加固车锁'];
 export const deviceHp = [0, 20, 18, 25];
 export function combat() {
   return {
+    captainTriggers: 0,
+    markedThisTurn: false,
     phase: 1,
     device: 0,
     durability: 0,
@@ -357,6 +359,8 @@ export function prepareTurn(r: Run) {
     x = b.x!,
     t = r.route!;
   x.chain = [];
+  x.captainTriggers = 0;
+  x.markedThisTurn = false;
   x.draws = x.blocks = 0;
   x.noise = x.reverse = x.silence = x.cleared = false;
   b.energy = Math.max(0, b.energy - x.debt);

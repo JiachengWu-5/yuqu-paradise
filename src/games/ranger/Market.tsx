@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Coins, Heart, Feather, Sparkles } from 'lucide-react';
 import { BirdIcon } from '../birds/BirdIcon';
-import { RelicIcon } from './Relics';
+import { RelicIcon, relicCardPreview } from './Relics';
 import { cardInfo, empowered, keepsakes, speciesOf, upgradeChanges } from './cards';
 import { canRelease, deckStyle, type Run, type Action } from './engine';
 import { Explain } from './EffectHelp';
@@ -141,7 +141,23 @@ export function Market({ run, move }: { run: Run; move: (a: Action) => void }) {
               ) : sale.type === 'card' ? (
                 '招募 ' + cardInfo(sale.card).name
               ) : sale.type === 'relic' ? (
-                '获得 ' + keepsakes[sale.id].name
+                (() => {
+                  const p = relicCardPreview(run, sale.id);
+                  if (!p) return '获得 ' + keepsakes[sale.id].name;
+                  return (
+                    '获得 ' +
+                    keepsakes[sale.id].name +
+                    ' · ' +
+                    (p.ownedCount ? '牌组已有×' + p.ownedCount : '牌组暂无此鸟') +
+                    '（' +
+                    p.name +
+                    ' ' +
+                    p.cost +
+                    '费：' +
+                    p.desc +
+                    '）'
+                  );
+                })()
               ) : (
                 '恢复 ' + Math.min(12, run.max - run.hp) + ' 点体力'
               )}

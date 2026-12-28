@@ -33,6 +33,7 @@ import {
   heroes,
   cardNames,
   captainBonuses,
+  cappedCaptains,
   bondIds,
   describe,
   speciesOf,
@@ -765,9 +766,10 @@ function applyBird(r: Run, e: Effects) {
 // These triggers resolve once per card, never once per echo or per hit.
 function special(r: Run, card: Card, e: Effects, doubled: boolean) {
   const b = r.battle!;
-  const exp = !!b.x;
+  // Track actual triggers. Re-reading old cards would give mimics the latest
+  // copied effect and count cards played before a condition became true.
+  if (b.x && cappedCaptains.has(r.hero) && b.x.captainTriggers >= 2) return false;
   const prevUsed = b.used.slice(0, -1);
-  const countMatches = (pred: (c: Card) => boolean) => prevUsed.filter(pred).length;
   switch (r.hero) {
     case 12:
       return cost(r, card) === 0;
@@ -781,12 +783,12 @@ function special(r: Run, card: Card, e: Effects, doubled: boolean) {
     case 16:
       return e.power || e.vigor;
     case 17:
-      return doubled && (!exp || b.used.length <= 2 || countMatches((c) => !!cardInfo(c).effect.repeat) < 2);
+      return doubled;
     case 18:
       return (e.times ?? 1) >= 3;
     case 19:
     case 30:
-      return e.weaken && (r.hero !== 19 || !exp || countMatches((c) => !!cardInfo(c).effect.weaken) < 2);
+      return e.weaken;
     case 20:
       return b.played === 3;
     case 21:
@@ -796,24 +798,21 @@ function special(r: Run, card: Card, e: Effects, doubled: boolean) {
     case 23:
       return e.thorns;
     case 24:
-      return (
-        ((e.draw ?? 0) >= 2 || (!!e.mark && !prevUsed.some((c) => !!effective(r, c).mark))) &&
-        (!exp || countMatches((c) => (effective(r, c).draw ?? 0) >= 2 || !!effective(r, c).mark) < 2)
-      );
+      return (e.draw ?? 0) >= 2 || (!!e.mark && !(b.x ? b.x.markedThisTurn : prevUsed.some((c) => !!effective(r, c).mark)));
     case 25:
-      return r.hp * 2 <= r.max && (!exp || prevUsed.length < 2);
+      return r.hp * 2 <= r.max;
     case 26:
       return (e.times ?? 1) > 1;
     case 27:
       return !cost(r, card) && !prevUsed.some((c) => cost(r, c) === 0);
     case 28:
-      return cost(r, card) >= 2 && (!exp || countMatches((c) => cost(r, c) >= 2) < 2);
+      return cost(r, card) >= 2;
     case 29:
       return e.hit && e.guard;
     case 32:
       return (e.guard ?? 0) >= 9;
     case 33:
-      return e.focus && (!exp || countMatches((c) => !!cardInfo(c).effect.focus) < 2);
+      return e.focus;
     case 35:
       return b.played % 2 === 0;
     default:
@@ -884,10 +883,12 @@ function play(r: Run, index: number, target?: number) {
     afterPlay(r, card);
   }
   if (r.hp > 0 && b.hp > 0 && special(r, card, use, doubled)) {
+    if (b.x) b.x.captainTriggers = (b.x.captainTriggers ?? 0) + 1;
     const e = captainBonuses[r.hero - 12];
     applyBird(r, e);
     captainEffect(r, describe(e));
   }
+  if (b.x && use.mark) b.x.markedThisTurn = true;
   if (copying && b.hp > 0) draw(r, 1);
   const singer = speciesOf(card.bird);
   if (
@@ -1419,6 +1420,9 @@ function validBattle(r: Run, b: Battle) {
       !integer(x.durability, 0, 25)
     )
       return false;
+    x.captainTriggers ??= 0;
+    x.markedThisTurn ??= b.used.some((c) => !!cardInfo(c).effect.mark);
+    if (!integer(x.captainTriggers, 0, b.played) || typeof x.markedThisTurn !== 'boolean') return false;
     if (r.stage === 'fight') {
       const permanent = [
         b.hand,

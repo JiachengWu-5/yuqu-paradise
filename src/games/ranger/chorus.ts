@@ -1,5 +1,5 @@
 import { speciesNames } from '../birds/species';
-import { heroes, describe, type Effects, upgradeChanges } from './cards';
+import { heroes, describe, empowered, type Effects, upgradeChanges } from './cards';
 import type { Run } from './engine';
 
 export const clearings = [
@@ -52,8 +52,9 @@ export function attuneOffer(r: Run, id: number) {
   const level = r.chorus[id] + 1;
   const upgrade = r.pack.findIndex((c) => c.bird === id && !c.plus);
   const missing = !r.pack.some((c) => c.bird === id);
-  const bonus = missing
-    ? speciesNames[id] + '+ 加入牌组'
+  const up = missing ? empowered({ bird: id, plus: true }, r.gear) : null;
+  const bonus = missing && up
+    ? up.name + ' 入队（' + up.cost + '费 · ' + up.desc + '）'
     : upgrade >= 0
       ? speciesNames[id] + '+　' + upgradeChanges(id, r.gear).join(' · ')
       : '恢复 6 点体力';

@@ -1,7 +1,7 @@
 {
   "name": "doudizhu-android",
   "private": true,
-  "version": "3.5.0",
+  "version": "3.5.2",
   "type": "module",
   "description": "羽趣乐园 · 离线棋牌、益智、休闲和街机小游戏",
   "scripts": {

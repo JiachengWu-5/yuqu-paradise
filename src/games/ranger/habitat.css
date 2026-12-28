@@ -580,15 +580,19 @@
 .rg-grove .rg-picks > button > div {
   display: flex;
   align-items: center;
-  gap: 0.55em;
-  flex: 1;
-  min-height: 0;
+  gap: 0.62em;
+  flex: none;
 }
 .rg-grove .bird-icon {
-  width: min(31%, 15dvh);
-  height: auto;
-  max-height: 100%;
+  width: clamp(46px, 9.6dvh, 76px);
+  height: clamp(46px, 9.6dvh, 76px);
+  max-height: none;
+  aspect-ratio: 1 / 1;
   flex: none;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 30%, #fffdf4, #f0dcb0);
+  border: 1.5px solid #d7bc84;
+  box-shadow: 0 2px 6px #18362f22;
 }
 .rg-grove .rg-picks > button:nth-child(2) {
   background: #fff0dd;
@@ -613,8 +617,10 @@
   color: var(--green);
 }
 .rg-grove .rg-picks > button p {
-  min-height: 4.18em;
-  font-size: 0.96em;
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  font-size: 0.94em;
 }
 .rg-grove .rg-picks > button strong {
   font-size: 0.9em;
@@ -679,7 +685,8 @@
     white-space: nowrap;
   }
   .rg-grove .bird-icon {
-    width: 28%;
+    width: clamp(40px, 9dvh, 58px);
+    height: clamp(40px, 9dvh, 58px);
   }
   .rg .rg-grove .rg-picks {
     height: 48dvh;
@@ -755,7 +762,8 @@
     max-height: 34vw;
   }
   .rg-grove .bird-icon {
-    width: 32%;
+    width: clamp(44px, 8.6vw, 66px);
+    height: clamp(44px, 8.6vw, 66px);
   }
   .rg-intent {
     font-size: 0.96em;
@@ -767,9 +775,10 @@
     flex: 0 0 min(31dvh, 22vw);
   }
   .rg-hand .rg-art .bird-icon {
+    height: 100%;
+    width: auto;
     max-width: 100%;
-    height: auto;
-    max-height: 100%;
+    aspect-ratio: 1 / 1;
   }
 }
 
@@ -1448,7 +1457,7 @@
   .rg .rg-grove .rg-picks { flex: none; flex-direction: column; height: auto; max-height: none; }
   .rg .rg-grove .rg-picks > button { width: 100%; gap: .3em; padding: .6em .9em; }
   .rg .rg-grove .rg-picks > button > div { min-height: 3.4em; }
-  .rg .rg-grove .bird-icon { width: 3.2em; }
+  .rg .rg-grove .bird-icon { width: 3.3em; height: 3.3em; }
   .rg .rg-grove .rg-picks > button p { min-height: 0; }
   .rg .rg-grove .rg-picks > button strong { min-height: 2em; }
   .rg .rg-floor { flex-basis: 38dvh; }

@@ -9,9 +9,10 @@ import {
   cost,
   type Run,
 } from '../src/games/ranger/engine';
-import { cardInfo, plain, speciesOf, upgradeChanges } from '../src/games/ranger/cards';
+import { empowered, cardInfo, plain, speciesOf, upgradeChanges } from '../src/games/ranger/cards';
 import { network, stories, eventOptions, resolveStory, readBook } from '../src/games/ranger/trail';
 import { techniques } from '../src/games/ranger/techniques';
+import { relicCardPreview } from '../src/games/ranger/Relics';
 function storage() {
   const items = new Map();
   vi.stubGlobal('localStorage', {
@@ -48,6 +49,20 @@ function fight(id: number, hand: number[], d: Run['difficulty'] = 'medium') {
 const play = (r: Run, i = 0, target?: number) => advance(r, { type: 'play', i, target });
 const end = (r: Run) => advance(r, { type: 'end' });
 describe('羽林远征 · 分支与存档', () => {
+  it('counts actual low-health triggers even after two healthy plays, then resets', () => {
+    let s = fight(0, [12, 12, 12, 12, 12]);
+    s.hero = 25;
+    s.gear = [];
+    s.hp = s.max;
+    s = play(play(s));
+    expect(s.battle!.x!.captainTriggers).toBe(0);
+    s.hp = 10;
+    s = play(play(play(s)));
+    expect(s.battle!.x!.captainTriggers).toBe(2);
+    expect(s.hp).toBe(16);
+    expect(end(s).battle!.x!.captainTriggers).toBe(0);
+  });
+
   it('keeps new effects upgradeable and separates status and guest cards', () => {
     expect(techniques.length).toBe(25);
     for (let n = 150; n < 168; n++) {
@@ -244,5 +259,26 @@ describe('羽林远征 · 头目与鸟牌', () => {
     const s = play(play(r));
     expect(cost(s, s.battle!.hand[0])).toBe(1);
     expect(s.battle!.block).toBe(4);
+  });
+  it('previews recruited and empowered card info for relics', () => {
+    const r = expedition(0, 'medium', 3246);
+    expect(relicCardPreview(r, 'lens')).toBeNull();
+    const own = relicCardPreview(r, 'moon');
+    expect(own).not.toBeNull();
+    expect(own!.recruits).toBe(false);
+    expect(own!.ownedCount).toBeGreaterThan(0);
+    expect(own!.cost).toBeGreaterThanOrEqual(0);
+    const upgraded = { bird: own!.bird, plus: true };
+    r.pack = [upgraded];
+    const actual = empowered(upgraded, [...r.gear, 'moon']);
+    expect(relicCardPreview(r, 'moon')).toMatchObject({ name: actual.name, desc: actual.desc, cost: actual.cost });
+    r.pack.push(plain(own!.bird));
+    expect(relicCardPreview(r, 'moon')!.desc).toContain(own!.desc);
+    const recruit = relicCardPreview(r, 'tail');
+    expect(recruit).not.toBeNull();
+    expect(recruit!.recruits).toBe(true);
+    expect(recruit!.ownedCount).toBe(0);
+    expect(recruit!.kindLabel).toBe('攻击');
+    expect(recruit!.desc.length).toBeGreaterThan(0);
   });
 });

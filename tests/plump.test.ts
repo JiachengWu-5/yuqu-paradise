@@ -13,6 +13,21 @@ import {
 } from '../src/games/plump/physics';
 
 describe('合成大肥鸟 · 物理与合成', () => {
+  it('does not let a shake change the daily drop sequence', () => {
+    const a = createPlumpState('daily', 123);
+    const b = createPlumpState('daily', 123);
+    for (let i = 0; i < 25; i++) {
+      a.dropCooldown = b.dropCooldown = 0;
+      dropPlumpBird(a);
+      dropPlumpBird(b);
+      if (!i) {
+        a.energy = 100;
+        expect(shakeNest(a)).toBe(true);
+      }
+      expect([a.nextLevel, a.nextShiny]).toEqual([b.nextLevel, b.nextShiny]);
+    }
+  });
+
   it('merges two identical birds into the next tier and awards score', () => {
     const s = createPlumpState('classic', 42);
     s.balls.push(

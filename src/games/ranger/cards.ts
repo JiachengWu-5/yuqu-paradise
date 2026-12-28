@@ -318,6 +318,7 @@ export function cardInfo(card: Card): Playable {
     desc: describe(effect),
   };
 }
+export const cappedCaptains = new Set([17, 19, 24, 25, 28, 33]);
 export const captainBonuses: Effects[] = [
   { guard: 4 }, // 花间驻足
   { repeat: true }, // 比翼双飞
@@ -331,7 +332,7 @@ export const captainBonuses: Effects[] = [
   { vigor: 1, mark: 2 }, // 丹霞沐浴
   { draw: 2, power: 3 }, // 雪中伏击
   { guard: 4, mark: 3 }, // 百眼开屏
-  { focus: 1, power: 2 }, // 黑羽夜歌
+  { focus: 1, power: 2 }, // 林间警哨
   { heal: 3 }, // 轻装归巢
   { mark: 2 }, // 乘胜齐攻
   { draw: 2, power: 4 }, // 掠枝飞行
@@ -361,9 +362,10 @@ function captain(
     passive,
     tag,
     deck: [id, id + 78, ...deck],
-    text: [14, 25, 31].includes(id)
+    text: ([14, 25, 31].includes(id)
       ? condition + '。'
-      : condition + '，' + describe(captainBonuses[id - 12]) + '。',
+      : condition + '，' + describe(captainBonuses[id - 12]) + '。') +
+      (cappedCaptains.has(id) ? '远征中每回合最多触发两次。' : ''),
   };
 }
 function plumage(bird: number, suffix: string, boost: Effects) {

@@ -51,7 +51,7 @@ import {
   type Action,
   type Run,
 } from './engine';
-import { RelicIcon, RelicSignal, linkText } from './Relics';
+import { RelicIcon, RelicSignal, linkText, relicCardPreview } from './Relics';
 
 export type Move = (act: Action) => void;
 export function Figure({ id, leader = false }: { id: number; leader?: boolean }) {
@@ -927,16 +927,39 @@ export function GearView({ run, move }: { run: Run; move: Move }) {
             : '伙伴归队 · 选择一件遗物'}
       </h2>
       <div className="rg-picks rg-relics rg-choices">
-        {run.trinkets.map((k, i) => (
-          <button key={k} onClick={() => move({ type: 'equip', i })}>
-            <RelicIcon id={k} />
-            <b>{keepsakes[k].name}</b>
-            <span>
-              <Explain text={keepsakes[k].text} />
-            </span>
-            <small>{linkText(run, k)}</small>
-          </button>
-        ))}
+        {run.trinkets.map((k, i) => {
+          const cardPreview = relicCardPreview(run, k);
+          return (
+            <button key={k} onClick={() => move({ type: 'equip', i })}>
+              <RelicIcon id={k} />
+              <b>{keepsakes[k].name}</b>
+              <span>
+                <Explain text={keepsakes[k].text} />
+              </span>
+              {cardPreview ? (
+                <div className={'rg-relic-card ' + cardPreview.kind} data-recruit={cardPreview.recruits}>
+                  <div className="rg-relic-card-head">
+                    <em>{cardPreview.recruits ? '+1 入队新牌' : `强化牌组 ×${cardPreview.ownedCount}`}</em>
+                    <strong>{cardPreview.name}</strong>
+                    <i>
+                      {cardPreview.cost}费·{cardPreview.kindLabel}
+                    </i>
+                  </div>
+                  <small>
+                    <Explain text={cardPreview.desc} />
+                  </small>
+                </div>
+              ) : (
+                <div className="rg-relic-card team">
+                  <div className="rg-relic-card-head">
+                    <em>全队生效 · 不加新牌</em>
+                  </div>
+                  <small>{linkText(run, k)}</small>
+                </div>
+              )}
+            </button>
+          );
+        })}
       </div>
       <p className="rg-footnote">
         {opening
