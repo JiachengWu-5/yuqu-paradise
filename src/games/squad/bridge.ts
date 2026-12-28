@@ -4,7 +4,8 @@ import { breakGate } from './gateArt';
 import { digits } from './gear';
 import { mesh, drawSupport, drone, hitMarks, windArt } from './windArt';
 import { birds } from '../birds/species';
-import type { Squad, Bot } from './Squad';
+import type { Squad } from './Squad';
+import type { Bot } from './types';
 import { groundY, screenX, scaleAt } from './projection';
 
 const skies = [

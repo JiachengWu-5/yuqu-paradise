@@ -1,7 +1,6 @@
 import {
   ArcadeScene,
   clamp,
-  type Hud,
   type Paint,
   type Sprites,
   type Gesture,
@@ -67,144 +66,28 @@ import {
   type Callout,
   type FreeFlight,
 } from './birds';
+import {
+  strikes,
+  type Arc,
+  type Bot,
+  type Breakthrough,
+  type Hazard,
+  type Pulse,
+  type SquadHud,
+  type Tracer,
+} from './types';
+import { spawnBot, spawnWaveRow, type SpawnHost } from './waves';
 
-export type Breakthrough = {
-  factor: number;
-  label: string;
-  oldPower: number;
-  targetPower: number;
-  before: number;
-  after: number;
-  age: number;
-  side: number;
-  color: string;
-};
-export interface Bot {
-  close?: boolean;
-  raid?: number;
-  veteran?: boolean;
-  id: number;
-  type: number;
-  x: number;
-  z: number;
-  home: number;
-  speed: number;
-  health: number;
-  max: number;
-  radius: number;
-  age: number;
-  glow: number;
-  chill: number;
-  boss: boolean;
-}
-export interface Tracer {
-  x: number;
-  z: number;
-  vx: number;
-  vz: number;
-  dmg: number;
-  last: number;
-  seen?: number[];
-  pierce: number;
-  critical: boolean;
-  limit: number;
-  feather?: boolean;
-}
-export interface Arc {
-  x: number;
-  z: number;
-  tx: number;
-  tz: number;
-  time: number;
-  frost: boolean;
-}
-export interface Pulse {
-  x: number;
-  z: number;
-  radius: number;
-  age: number;
-  color: string;
-}
-type Strike = { x: number; radius: number };
-export interface Hazard {
-  zones: Strike[];
-  left: number;
-  period: number;
-  fired: boolean;
-}
-// Leave a reachable escape route even with a six-wide formation.
-export function strikes(district: number, x: number, count: number, limit: number): Strike[] {
-  if (district === 1) {
-    const mid = x < 0 ? -1 : 1;
-    return [
-      { x, radius: 0.88 },
-      { x: mid * (Math.abs(x) > 1.44 ? -1.26 : 2.43), radius: 0.78 },
-    ];
-  }
-  if (district === 2 && count % 2 === 0) {
-    const safe = x > 0 ? -1 : 1;
-    return [
-      { x: -safe * 2, radius: 3.03 },
-      { x: safe * (limit + 1.32), radius: 1.03 },
-    ];
-  }
-  return [{ x, radius: 1.29 + district * 0.14 }];
-}
-export interface SquadHud extends Hud {
-  leader: number;
-  freed: number[];
-  released: number[];
-  callout: Callout | null;
-  runningGate: number;
-  leaderTimer: number;
-  kills: number;
-  gate: number;
-  district: number;
-  power: number;
-  armor: number;
-  energy: number;
-  overdrive: number;
-  elapsed: number;
-  mods: Mods;
-  rerolls: number;
-  gun: number;
-  attack: number;
-  rate: number;
-  bossLife: number;
-  bossName: string;
-  netCast: boolean;
-  stored: number;
-  second: boolean;
-  tip: string;
-  tipColor: string;
-  campaign: boolean;
-  phase: 'draft' | 'route';
-  chapter: number;
-  route: number;
-  guide: number;
-  team: number[];
-  timers: number[];
-  ranks: number[];
-  reach: number;
-  resonance: number;
-  volley: number;
-  volleyLeft: number;
-  multiplier: number;
-  reserve: string;
-  baseReach: number;
-  length: number;
-  rescueGoal: number;
-  lastFlock: number[];
-  aura: string;
-  savedOk: boolean;
-  bossRecover: number;
-  tools: ToolSlot[];
-  flashes: number[];
-  level: number;
-  supplies: number;
-  stationSaved: boolean;
-  departure?: Departure;
-}
+export {
+  strikes,
+  type Arc,
+  type Bot,
+  type Breakthrough,
+  type Hazard,
+  type Pulse,
+  type SquadHud,
+  type Tracer,
+} from './types';
 const secondsToGate = 5.7;
 const gateSpeed = 7.25;
 const gateLine = 2.7;
@@ -1276,63 +1159,39 @@ export class Squad extends ArcadeScene {
         this.spawn(type, x, Math.max(21, this.reach * 0.89) + i * 1.82 + this.range(-0.35, 0.35));
       }
   }
+  private spawnHost(): SpawnHost {
+    return {
+      enemies: this.enemies,
+      lastId: this.lastId,
+      wavePlan: this.wavePlan,
+      cleared: this.cleared,
+      pack: this.pack,
+      chapter: this.chapter,
+      level: this.level,
+      district: this.district,
+      type: this.type,
+      direction: this.direction,
+      planned: this.planned,
+      countThisWave: this.countThisWave,
+      batch: this.batch,
+      random: this.random,
+      range: (a, b) => this.range(a, b),
+    };
+  }
+  private syncSpawnHost(host: SpawnHost) {
+    this.lastId = host.lastId;
+    this.pack = host.pack;
+    this.countThisWave = host.countThisWave;
+  }
   private spawnRow(z: number) {
-    const n = Math.min(this.planned - this.countThisWave, this.batch);
-    if (n <= 0) return;
-    const parity = this.pack % 2;
-    const base = (this.type === 1 ? this.direction * Math.cos(this.pack * 0.85) : 0) * 1.5;
-    const span = this.type === 1 ? 5.8 : Math.min(8.3, n * 1.18);
-    for (let i = 0; i < n; i++) {
-      const x = clamp(
-        base + span * ((i + 0.5) / n - 0.5) + 0.23 * (parity - 0.5) + this.range(-0.085, 0.085),
-        -4.35,
-        4.35,
-      );
-      let species = 0;
-      if (this.cleared > 0 && this.random() < 0.27 + this.district * 0.105) species = this.type || 1;
-      if (this.cleared > 2 && this.random() < 0.16) species = 2;
-      if (this.cleared > 4 && this.random() < 0.17) species = 3;
-      if (this.chapter >= 1 && (i === 0 || i === n - 1) && this.pack % 3 === 1) species = 7;
-      if (
-        (this.chapter >= 2 || (this.level === 4 && this.cleared >= 4)) &&
-        i === Math.floor(n / 2) &&
-        this.pack % 2 === 0
-      )
-        species = 8;
-      this.spawn(
-        species,
-        x,
-        z + this.range(-0.38, 0.38) + (this.type === 3 ? Math.abs(i - (n - 1) * 0.5) * 0.81 : 0),
-      );
-    }
-    this.countThisWave += n;
-    this.pack++;
+    const host = this.spawnHost();
+    spawnWaveRow(host, z);
+    this.syncSpawnHost(host);
   }
   private spawn(type: number, x: number, z: number) {
-    // Veterans stand out in the crowd. Old patrols keep their lower armour,
-    // so returning enemies can be swept away after a large multiplier.
-    const veteran = type === 8 || (type === 2 && this.cleared > 3 && this.pack % 3 === 0);
-    const wave = this.wavePlan;
-    const patrol = type === 0 && this.cleared > 3 ? 0.46 : 1;
-    const health =
-      wave.baseHP * patrol * (veteran ? 1.24 : 1) * [1, 0.74, 2.35, 1.16, 1, 1, 1, 1.3, 3.4][type];
-    const speed = wave.speed * [1, 1.21, 0.85, 1.28, 1, 1, 1, 1.19, 0.74][type];
-    this.enemies.push({
-      veteran,
-      id: ++this.lastId,
-      type,
-      x,
-      home: x,
-      z,
-      speed,
-      health,
-      max: health,
-      radius: type === 8 ? 0.83 : type === 2 ? 0.57 : 0.49,
-      age: 0,
-      glow: 0,
-      chill: 0,
-      boss: false,
-    });
+    const host = this.spawnHost();
+    spawnBot(host, type, x, z);
+    this.syncSpawnHost(host);
   }
   private startBoss() {
     this.readyForBoss = false;
