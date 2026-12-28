@@ -2,7 +2,7 @@ import { lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { getRole, type GameState } from './games/doudizhu/engine/types';
 import { useDouDizhuGame } from './games/doudizhu/hooks/useDouDizhuGame';
 import { RulesModal } from './games/doudizhu/ui/RulesModal';
-import { actionIds, isAction } from './games/arcade/catalog';
+import { isAction } from './games/arcade/catalog';
 import type { MahjongState } from './games/mahjong/engine/types';
 import { useMahjongGame } from './games/mahjong/hooks/useMahjongGame';
 import { MahjongRulesModal } from './games/mahjong/ui/MahjongRulesModal';
@@ -32,6 +32,9 @@ import { AppleInstallModal } from './ui/AppleInstallModal';
 import { LobbyScreen, type Category } from './ui/LobbyScreen';
 import { SettingsModal } from './ui/SettingsModal';
 import { TrainerModal } from './ui/TrainerModal';
+import { readDemoParams, type ActiveGame } from './ui/demoParams';
+import { exitCopy } from './ui/gameRegistry';
+import { useCardGameSession } from './ui/CardGameSession';
 
 const DouDizhuTable = lazy(() =>
   import('./games/doudizhu/ui/DouDizhuTable').then((m) => ({ default: m.DouDizhuTable })),
@@ -74,29 +77,6 @@ const XiangqiTable = lazy(() =>
   import('./games/xiangqi/ui/XiangqiTable').then((m) => ({ default: m.XiangqiTable })),
 );
 
-type ActiveGame = 'lobby' | GameId;
-
-const VALID_GAMES: ActiveGame[] = [
-  'lobby',
-  'doudizhu',
-  'redfive',
-  'mahjong',
-  'uno',
-  'xiangqi',
-  'spider',
-  'match3',
-  'lianliankan',
-  'ludo',
-  'monopoly',
-  'watch',
-  'trio',
-  'ranger',
-  'meadow',
-  'plump',
-  'arkbirds',
-  ...actionIds,
-];
-
 function gameToBgm(g: ActiveGame): BgmTheme {
   if (g === 'blaster' || g === 'uno' || g === 'arkbirds') return 'orbit';
   if (g === 'squad' || g === 'flap' || g === 'slice' || g === 'ludo' || g === 'meadow') return 'flight';
@@ -111,20 +91,6 @@ function gameToBgm(g: ActiveGame): BgmTheme {
   )
     return 'trail';
   return 'marsh';
-}
-
-function readDemoParams() {
-  if (typeof window === 'undefined') {
-    return { game: 'lobby' as ActiveGame, coach: false, xray: false, trainer: false };
-  }
-  const sp = new URLSearchParams(window.location.search);
-  const d = sp.get('demo') as ActiveGame | null;
-  return {
-    game: d && VALID_GAMES.includes(d) ? d : ('lobby' as ActiveGame),
-    coach: sp.get('coach') === '1',
-    xray: sp.get('xray') === '1',
-    trainer: sp.get('trainer') === '1',
-  };
 }
 
 interface SessionProps {
@@ -144,14 +110,7 @@ interface SessionProps {
 
 function DouDizhuSession(props: SessionProps & { onMatchFinished: (s: GameState) => void }) {
   const game = useDouDizhuGame(props.settings, props.onMatchFinished, props.paused);
-  useEffect(() => {
-    game.startMatch();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const handleReset = useCallback(() => {
-    game.resetToLobby();
-    props.onExitToLobby();
-  }, [game, props]);
+  const handleReset = useCardGameSession(game.startMatch, game.resetToLobby, props.onExitToLobby);
   return (
     <>
       <DouDizhuTable
@@ -195,14 +154,7 @@ function MahjongSession(
     props.initialTutorial || Boolean(props.initialCoachOnly),
     props.paused || tutorialModalOpen,
   );
-  useEffect(() => {
-    game.startMatch();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const handleReset = useCallback(() => {
-    game.resetToLobby();
-    props.onExitToLobby();
-  }, [game, props]);
+  const handleReset = useCardGameSession(game.startMatch, game.resetToLobby, props.onExitToLobby);
   return (
     <>
       <MahjongTable
@@ -240,14 +192,7 @@ function MahjongSession(
 
 function UnoSession(props: SessionProps & { onMatchFinished: (s: UnoState) => void }) {
   const game = useUnoGame(props.settings, props.onMatchFinished, props.paused);
-  useEffect(() => {
-    game.startMatch();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const handleReset = useCallback(() => {
-    game.resetToLobby();
-    props.onExitToLobby();
-  }, [game, props]);
+  const handleReset = useCardGameSession(game.startMatch, game.resetToLobby, props.onExitToLobby);
   return (
     <>
       <UnoTable
@@ -275,14 +220,7 @@ function UnoSession(props: SessionProps & { onMatchFinished: (s: UnoState) => vo
 
 function XiangqiSession(props: SessionProps & { onMatchFinished: (s: XqState) => void }) {
   const game = useXiangqiGame(props.settings, props.onMatchFinished, props.paused);
-  useEffect(() => {
-    game.startMatch();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const handleReset = useCallback(() => {
-    game.resetToLobby();
-    props.onExitToLobby();
-  }, [game, props]);
+  const handleReset = useCardGameSession(game.startMatch, game.resetToLobby, props.onExitToLobby);
   return (
     <>
       <XiangqiTable
@@ -319,7 +257,7 @@ export function App() {
     if (demoInit.xray) {
       return { ...loaded, powerMode: 'standard', cheats: { ...loaded.cheats, xrayVision: true } };
     }
-    if (demoInit.game !== 'lobby' && new URLSearchParams(window.location.search).has('demo')) {
+    if (demoInit.game !== 'lobby') {
       return { ...loaded, powerMode: 'standard' };
     }
     return loaded;
@@ -821,13 +759,7 @@ export function App() {
                 <h2 className="modal-title">返回大厅？</h2>
               </div>
               <div className="modal-body">
-                {activeGame === 'watch'
-                  ? '已保存的照片会留在相册里。'
-                  : activeGame === 'redfive'
-                    ? '重返牌桌时，可从本机存档接着打。'
-                    : activeGame === 'ranger'
-                      ? '未完成的远征可在出发页从本机存档继续。'
-                      : '本局进度将结束，不计入战绩。'}
+                {exitCopy(activeGame)}
               </div>
               <div className="modal-footer">
                 <button className="btn" data-dismiss onClick={() => setLeaving(false)}>
