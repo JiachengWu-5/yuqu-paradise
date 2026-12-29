@@ -251,15 +251,11 @@
   }
 }
 @media (max-width: 580px) {
-  .club-daily,
   .club-games,
   .medal-wall {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-auto-rows: auto;
     height: auto;
-  }
-  .club-daily img {
-    aspect-ratio: 1.8;
   }
   .home-club header button svg:not(.lucide-x) {
     display: none;
@@ -275,6 +271,26 @@
   }
 }
 
+@media (min-width: 510px) and (max-width: 650px) {
+  .club-daily nav button {
+    padding-inline: 0.65em;
+    min-height: 2.55em;
+  }
+  .club-daily article {
+    gap: 0.26em;
+  }
+}
+@media (max-width: 509px) {
+  .club-daily {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: auto;
+    height: auto;
+  }
+  .club-daily img {
+    aspect-ratio: 1.8;
+    max-height: 26dvh;
+  }
+}
 .home-club .medal-wall {
   grid-auto-rows: clamp(54px, min(8vw, 17dvh), 108px);
 }

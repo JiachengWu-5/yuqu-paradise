@@ -1,3 +1,4 @@
+import { useRestart } from '../../ui/Restart';
 import { feat } from '../../platform/milestones';
 import { intruder, terrainCache, lifeBar, perch, lightCell } from '../fieldArt';
 import {
@@ -172,8 +173,9 @@ export function ArkTable({
   const paidRef = useRef(false);
   const lastSound = useRef(-500);
   const bulletTimeRef = useRef(false);
-  const pausedRef = useRef(Boolean(paused) || planning || picker || codex);
-  pausedRef.current = Boolean(paused) || planning || picker || codex;
+  const restart = useRestart();
+  const pausedRef = useRef(Boolean(paused) || restart.asking || planning || picker || codex);
+  pausedRef.current = Boolean(paused) || restart.asking || planning || picker || codex;
   const speedRef = useRef(speed);
   speedRef.current = speed;
   bulletTimeRef.current = Boolean(dockId || aimCell || selectedUid != null);
@@ -618,7 +620,7 @@ export function ArkTable({
   const handleUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (
       reposition.release(e, cellFromEvent(e), (uid, to) => {
-        if (!planning || paused || picker || codex) return;
+        if (!planning || paused || restart.asking || picker || codex) return;
         if (moveOp(stateRef.current, uid, to.col, to.row)) {
           triggerHapticPattern('card_play', settings.hapticsEnabled, settings.powerMode);
           soundEngine.playCardSnap(2);
@@ -667,12 +669,14 @@ export function ArkTable({
   return (
     <div className="ark-shell safe-area" data-planning={planning}>
       {proxy}
+      {restart.sheet(() => startMap(mapIdx, challenge), '保留已解锁的关卡和养成进度，回到本关的部署阶段。', '重开本关？')}
       <GameBar
         settings={settings}
         onExitToLobby={onExitToLobby}
         onOpenSettings={onOpenSettings}
         onOpenTrainer={onOpenTrainer}
       >
+        {restart.button}
         <TacticalPause
           ready={ready}
           stopped={planning}
@@ -682,8 +686,8 @@ export function ArkTable({
           }}
         />
         <strong className="ark-brand">羽翼防线</strong>
-        <button type="button" className="ark-chip field-stage" onClick={() => setPicker(true)}>
-          {map.name}
+        <button type="button" className="ark-chip field-stage" aria-label={map.name + (challenge ? " · 突袭" : "")} onClick={() => setPicker(true)}>
+          {map.name.split(' ')[0]}<span>{map.name.split(' ').slice(1).join(' ')}</span>
           {challenge ? ' · 突袭' : ''}
           <ChevronDown size={14} />
         </button>
@@ -713,10 +717,11 @@ export function ArkTable({
         <button
           type="button"
           className="ark-chip"
+          aria-label={autoSkill ? '自动开大' : '手动开大'}
           aria-pressed={autoSkill}
           onClick={() => setAutoSkill((v) => !v)}
         >
-          {autoSkill ? '自动开大' : '手动开大'}
+          {autoSkill ? '自动' : '手动'}<span className="ark-ability-label">开大</span>
         </button>
         <button
           type="button"

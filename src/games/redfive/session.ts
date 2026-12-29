@@ -1,3 +1,4 @@
+import { saveJson } from '../../platform/save';
 import { act, check, newRound, openDeal, values, type Deal, type Table } from './game';
 import { levels, owns, pack } from './rules';
 import { speciesNames } from '../birds/species';
@@ -94,10 +95,5 @@ export function read(): Session {
   return start();
 }
 export function save(book: RecordBook) {
-  try {
-    localStorage.setItem(key, JSON.stringify(book));
-    return true;
-  } catch {
-    return false;
-  }
+  return saveJson(key, book);
 }

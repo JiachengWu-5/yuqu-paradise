@@ -1,3 +1,4 @@
+import { useRestart } from '../../../ui/Restart';
 import { observe } from '../../birds/journal';
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { Lightbulb, RotateCcw, Shuffle } from 'lucide-react';
@@ -31,6 +32,7 @@ const specials = { none: '', row: '横扫', col: '竖扫', bomb: '爆破', rainb
 
 export function Match3Table(props: MiniGameProps) {
   const { settings, balance, onExitToLobby, onGameReward, cheatSignalRef } = props;
+  const replay = useRestart();
   const [level, setLevel] = useState(1);
   const [board, setBoard] = useState<M3Cell[][]>(createMatch3Board);
   const [score, setScore] = useState(0);
@@ -368,12 +370,13 @@ export function Match3Table(props: MiniGameProps) {
             <Shuffle />
             重排
           </button>
-          <button type="button" className="btn" onClick={() => restart(level)}>
+          <button type="button" className="btn" data-restart disabled={busy} onClick={replay.open}>
             <RotateCcw />
-            重玩本关
+            重开本关
           </button>
         </div>
       </aside>
+      {replay.sheet(() => restart(level), '重新排列宝石并重置步数，关卡不变。', '重开本关？')}
       {result && (
         <MiniResult
           {...result}

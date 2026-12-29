@@ -1,4 +1,4 @@
-import { lazy, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import {
   Archive,
   BatteryMedium,
@@ -42,7 +42,9 @@ const switches = [
 export function SettingsModal({ settings, onUpdateSettings, onResetStats, onClose }: SettingsModalProps) {
   const [confirm, setConfirm] = useState(false);
   const [backup,showBackup]=useState(false);
-  if(backup)return <BackupPanel back={()=>showBackup(false)}/>;
+  if(backup)return <Suspense fallback={<div className="modal-backdrop" role="status">正在打开存档…</div>}>
+    <BackupPanel back={()=>showBackup(false)}/>
+  </Suspense>;
   if (confirm)
     return (
       <div className="modal-backdrop" role="dialog" aria-label="重置战绩" aria-modal>
@@ -145,7 +147,7 @@ export function SettingsModal({ settings, onUpdateSettings, onResetStats, onClos
           </div>
         </div>
         <div className="modal-footer prefs-footer">
-          <span>羽趣乐园 · 3.6.0</span>
+          <span>羽趣乐园 · 3.6.1</span>
           <button type="button" className="btn-chip prefs-backup" onClick={()=>showBackup(true)}>
             <Archive/> 本地存档
           </button>

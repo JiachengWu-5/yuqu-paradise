@@ -1,3 +1,4 @@
+import { useRestart } from '../../ui/Restart';
 import { feat } from '../../platform/milestones';
 import { intruder, terrainCache, lifeBar, perch, lightCell } from '../fieldArt';
 import { TacticalPause, useBoardDrag, useDeployment, usePlanning, useResumeNotice } from '../deployment';
@@ -152,8 +153,9 @@ export function MeadowTable({
   const awakenRef = useRef(false);
   const paidRef = useRef(false);
   const lastSound = useRef(-500);
-  const pausedRef = useRef(Boolean(paused) || planning || picker || almanac);
-  pausedRef.current = Boolean(paused) || planning || picker || almanac;
+  const restart = useRestart();
+  const pausedRef = useRef(Boolean(paused) || restart.asking || planning || picker || almanac);
+  pausedRef.current = Boolean(paused) || restart.asking || planning || picker || almanac;
   const speedRef = useRef(speed);
   speedRef.current = speed;
 
@@ -678,7 +680,7 @@ export function MeadowTable({
       e,
       tileFrom(e),
       (uid, to) => {
-        if (!planning || paused || picker || almanac) return;
+        if (!planning || paused || restart.asking || picker || almanac) return;
         if (moveBird(stateRef.current, uid, to.row, to.col)) {
           triggerHapticPattern('card_play', settings.hapticsEnabled, settings.powerMode);
           soundEngine.playCardSnap(2);
@@ -784,12 +786,14 @@ export function MeadowTable({
   return (
     <div className="mw-shell safe-area" data-planning={planning}>
       {proxy}
+      {restart.sheet(() => startStage(stageIdx), '保留已解锁的关卡和养成进度，回到本关的部署阶段。', '重开本关？')}
       <GameBar
         settings={settings}
         onExitToLobby={onExitToLobby}
         onOpenSettings={onOpenSettings}
         onOpenTrainer={onOpenTrainer}
       >
+        {restart.button}
         <TacticalPause
           ready={ready}
           stopped={planning}
@@ -799,8 +803,8 @@ export function MeadowTable({
           }}
         />
         <strong className="mw-brand">鸟儿大战盗猎者</strong>
-        <button type="button" className="mw-stage-btn field-stage" onClick={() => setPicker(true)}>
-          {stage.name}
+        <button type="button" className="mw-stage-btn field-stage" aria-label={stage.name} onClick={() => setPicker(true)}>
+          {stage.name.split(' ')[0]}<span>{stage.name.split(' ').slice(1).join(' ')}</span>
           <ChevronDown size={15} />
         </button>
         <span className="field-score" key={hud.score}>

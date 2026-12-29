@@ -93,6 +93,7 @@ const required = [
   './art/mascot.webp',
   './art/plump-birds.webp',
   './art/forest-floor.webp',
+  ...['ark-pass','meadow-turf','intruders','rookery-ford','chess-flock'].map((name) => './art/' + name + '.webp'),
   './chess-js-license.txt',
   ...Array.from({ length: 6 }, (_, i) => './art/profile-' + i + '.webp'),
   ...Array.from({ length: 5 }, (_, i) => './art/soar-' + (i+1) + '.webp'),

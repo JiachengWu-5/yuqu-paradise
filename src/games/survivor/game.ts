@@ -101,13 +101,20 @@ export class Survival {
   opened: number;
   team: number[];
   art: (typeof birdArts)[number];
+  random: () => number;
+  randomState = 0;
   constructor(
     public leader: number,
     public difficulty = 1,
     public duration = 180,
-    public random = Math.random,
+    random?: () => number,
     public event: (kind: Signals, value: number) => void = () => {},
   ) {
+    this.randomState = random ? 0 : Math.floor(Math.random()*0x100000000);
+    this.random = random ?? (() => {
+      this.randomState = (Math.imul(this.randomState, 1664525) + 1013904223) >>> 0;
+      return this.randomState / 0x100000000;
+    });
     this.art = birdArts[leader];
     this.opened = openings[this.art.base];
     this.levels[this.opened] = 1;
@@ -522,6 +529,9 @@ export class Survival {
       this.team.length = 9;
       this.shield = Math.min(45, this.shield + 5);
       this.call(id);
+      // Rescue damage resolves after the regular attack cleanup. A level-up
+      // can pause and save this exact frame.
+      this.enemies = this.enemies.filter((e) => e.hp > 0);
       this.score += 180;
       this.shine('text', { x: this.x, y: this.y - 36 }, 16, '#fff39e', 0.95, '救援 +180');
       this.pickups.forEach((p) => (p.target = true));
@@ -578,6 +588,7 @@ export class Survival {
         this.speak('超武 · ' + arsenal[id][2]);
         this.shake = 0.45;
         this.ring(this, 256, 100, id);
+        this.enemies = this.enemies.filter((e) => e.hp > 0);
         this.event('super', id);
       }
     }

@@ -36,7 +36,7 @@ export interface BirdDef {
 }
 
 export const BIRD_DEFS: readonly BirdDef[] = [
-  { id: 'sunbird', birdId: 16, name: '叉尾太阳鸟', role: '产露', habitat: '陆地', category: 'econ', desc: '每 9.5 秒凝结 +25 露珠，防线经济核心', cost: 50, cd: 6, hp: 280, damage: 0, rate: 9.5, produces: 25 },
+  { id: 'sunbird', birdId: 16, name: '叉尾太阳鸟', role: '产露', habitat: '陆地', category: 'econ', desc: '每 9.5 秒产 25 露珠，优先部署', cost: 50, cd: 6, hp: 280, damage: 0, rate: 9.5, produces: 25 },
   { id: 'kingfisher', birdId: 3, name: '普通翠鸟', role: '水箭', habitat: '两栖', category: 'shooter', desc: '直射翠羽水箭（24伤），两栖可驻水路', cost: 100, cd: 5.5, hp: 300, damage: 24, rate: 1.35, amphibious: true },
   { id: 'woodpecker', birdId: 4, name: '大斑啄木鸟', role: '破甲连射', habitat: '陆地', category: 'shooter', desc: '双连发（22×2），对铁桶护甲 180% 破甲', cost: 175, cd: 7, hp: 300, damage: 22, rate: 1.45, shots: 2, pierceArmor: 1.8 },
   { id: 'coot', birdId: 32, name: '白骨顶', role: '反伤盾', habitat: '陆地', category: 'guard', desc: '2200 血高防前排，受啃食时持续反伤', cost: 50, cd: 14, hp: 2200, damage: 0, rate: 1.0 },

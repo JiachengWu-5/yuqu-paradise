@@ -1,4 +1,5 @@
-import { badge,openingRng,openingSeed,recordDaily } from '../../../platform/daily';
+import { useRestart } from '../../../ui/Restart';
+import { badge,withDailyDraw,openingSeed,recordDaily } from '../../../platform/daily';
 import { observe } from '../../birds/journal';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Hourglass, Lightbulb, RotateCcw, Shuffle, TimerOff } from 'lucide-react';
@@ -48,7 +49,8 @@ export function LianliankanTable(props: MiniGameProps & { paused?: boolean }) {
   const [timed, setTimed] = useState(true);
   const [page, setPage] = useState(todayPage);
   const [browse, setBrowse] = useState(false);
-  const [board, setBoard] = useState(() => create('medium',todayPage,openingRng('lianliankan',daily)));
+  const startBoard=(d:LlkDifficulty,collection:number)=>withDailyDraw('lianliankan',daily,rng=>create(d,collection,rng));
+  const [board, setBoard] = useState(() => startBoard('medium',todayPage));
   const { grid, ids } = board;
   const [selected, setSelected] = useState<LlkPos | null>(null);
   const [hint, setHint] = useState<LlkPair | null>(null);
@@ -65,7 +67,8 @@ export function LianliankanTable(props: MiniGameProps & { paused?: boolean }) {
   const rows = grid.length,
     cols = grid[0].length;
   const remaining = countRemainingTiles(grid);
-  const tick = timed && !result && !background && !paused && !browse;
+  const replay = useRestart();
+  const tick = timed && !replay.asking && !result && !background && !paused && !browse;
   const scale = LLK_CONFIGS[diff];
 
   useEffect(() => {
@@ -113,14 +116,17 @@ export function LianliankanTable(props: MiniGameProps & { paused?: boolean }) {
     } else soundEngine.playLose();
   }, [remaining, time, timed, diff, settings, onGameReward, score]);
 
-  function put(next: LlkGrid, order?: LlkGrid) {
-    if (countRemainingTiles(next) && !findAnyLlkPair(next)) {
-      next = shuffleLlkGrid(next);
-      order = undefined;
-      setFeedback('没有能配对的鸟，已重排');
-    }
+  function put(next: LlkGrid, order?: LlkGrid, requested=false) {
     setSelected(null);
-    setBoard({ grid: next, ids: order ?? stamp(next) });
+    if (requested || (countRemainingTiles(next) && !findAnyLlkPair(next))) {
+      if(!requested) setFeedback('没有能配对的鸟，已重排');
+      setBoard(withDailyDraw('lianliankan',daily,rng=>{
+        const grid = shuffleLlkGrid(next,rng);
+        return {grid,ids:stamp(grid)};
+      },board.dailyCursor));
+      return;
+    }
+    setBoard({ grid: next, ids: order ?? stamp(next),dailyCursor:board.dailyCursor });
   }
 
   useEffect(() => {
@@ -145,7 +151,7 @@ export function LianliankanTable(props: MiniGameProps & { paused?: boolean }) {
     setPage(collection);
     setBrowse(false);
     setDiff(d);
-    setBoard(create(d, collection,openingRng('lianliankan',daily)));
+    setBoard(startBoard(d,collection));
     setResult(null);
     setScore(0);
     setCombo(0);
@@ -338,19 +344,20 @@ export function LianliankanTable(props: MiniGameProps & { paused?: boolean }) {
             className="btn"
             onClick={() => {
               setStep(null);
-              put(shuffleLlkGrid(grid));
+              put(grid,undefined,true);
               soundEngine.playCardSnap(3);
             }}
           >
             <Shuffle />
             重排
           </button>
-          <button className="btn" onClick={() => reset()}>
+          <button className="btn" data-restart onClick={replay.open}>
             <RotateCcw />
-            重玩
+            重开
           </button>
         </section>
       </aside>
+      {replay.sheet(() => reset(), daily ? '回到今天相同的开局，今日最佳成绩会保留。' : '保留当前鸟群和难度，重新排列鸟牌。本局不计胜负。')}
       {browse && (
         <div role="dialog" aria-label="选择鸟群" aria-modal className="modal-backdrop">
           <section className="modal-card">

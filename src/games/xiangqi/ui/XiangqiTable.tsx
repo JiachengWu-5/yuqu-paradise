@@ -1,3 +1,9 @@
+import { useRestart } from '../../../ui/Restart';
+import { TrainerModal } from '../../../ui/TrainerModal';
+import { useCardGameSession, type SessionProps } from '../../../ui/CardGameSession';
+import type { ReactNode } from 'react';
+import { useXiangqiGame } from '../hooks/useXiangqiGame';
+import type { XqState } from '../engine/types';
 import { useState } from 'react';
 import { Flag, Lightbulb, Undo2 } from 'lucide-react';
 import { pieceLabel } from '../engine/board';
@@ -15,6 +21,7 @@ import './xiangqi.css';
 
 export interface XiangqiTableProps {
   game: UseXiangqiGameReturn;
+  restartButton: ReactNode;
   settings: AppSettings;
   balance: number;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
@@ -42,7 +49,7 @@ export function XiangqiTable(props:XiangqiTableProps) {
     (game.legalTargets.length?'点击标记处落子':'此子暂无可走位置'):'请走红方';
   return <div className="xq-layout safe-area">
     <aside className="xq-aside">
-      <div className="xq-nav"><Back onClick={game.resetToLobby}/><span>第 {state.history.length+1} 手</span></div>
+      <div className="xq-nav"><Back onClick={game.resetToLobby}/>{props.restartButton}<span>第 {state.history.length+1} 手</span></div>
       <section className={'xq-player'+(!red&&playing?' turn':'')}>
         <i aria-label="八哥 · 黑方"><BirdIcon id={2}/></i><div><strong>{level.name}{settings.cheats.xqFreezeAi?' · 定身':''}</strong>
           <small>黑方 · 吃子 {state.capturedByBlack.length}
@@ -92,4 +99,35 @@ export function XiangqiTable(props:XiangqiTableProps) {
     {state.phase==='finished'&&state.settlement&&<XiangqiSettlementModal settlement={state.settlement}
       balance={balance} onPlayAgain={()=>{setConfirm(false);game.startMatch();}} onBackToLobby={game.resetToLobby}/>}
   </div>;
+}
+
+export function XiangqiSession(props: SessionProps & { onMatchFinished: (s: XqState) => void }) {
+  const replay = useRestart();
+  const game = useXiangqiGame(props.settings, props.onMatchFinished, props.paused || replay.asking);
+  const handleReset = useCardGameSession(game.startMatch, game.resetToLobby, props.onExitToLobby);
+  return (
+    <>
+      <XiangqiTable
+        restartButton={replay.button}
+        game={{ ...game, resetToLobby: handleReset }}
+        settings={props.settings}
+        balance={props.balance}
+        onUpdateSettings={props.onUpdateSettings}
+        onOpenRules={props.onOpenRules}
+        onOpenSettings={props.onOpenSettings}
+        onOpenTrainer={props.onOpenTrainer}
+      />
+      {props.trainerOpen && (
+        <TrainerModal
+          context="xiangqi"
+          cheats={props.settings.cheats}
+          balance={props.balance}
+          onUpdateCheats={props.onUpdateCheats}
+          onSetBalance={props.onSetBalance}
+          onClose={props.onCloseTrainer}
+        />
+      )}
+      {replay.sheet(game.startMatch)}
+    </>
+  );
 }

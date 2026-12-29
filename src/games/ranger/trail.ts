@@ -1,3 +1,4 @@
+import { saveJson } from '../../platform/save';
 import { cardInfo, plain, speciesOf, keepsakes, bondedBird, type Card, type Keepsake } from './cards';
 import type { Run } from './engine';
 import { collections } from '../birds/species';
@@ -65,7 +66,7 @@ export function recordBook(r: Run) {
   try {
     const old = readBook(),
       all = new Set([...old, ...r.route.found]);
-    if (old.length < all.size) localStorage.setItem(bookKey, JSON.stringify([...all]));
+    if (old.length < all.size) saveJson(bookKey, [...all]);
   } catch {
     /* optional archive */
   }

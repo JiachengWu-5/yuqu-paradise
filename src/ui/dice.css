@@ -267,3 +267,13 @@ html[data-power='oled-eco'] .dice-player {
     padding: 6px;
   }
 }
+
+.dice-heading .game-tool.with-text { padding-inline: .45em; gap: .15em }
+@media (max-width: 850px), (max-aspect-ratio: 17/10) {
+  .dice-heading .game-tool.with-text { min-width: 3.25em; padding-inline: .25em; }
+  .dice-heading .game-tool.with-text svg { display:none }
+}
+@media (max-width: 690px), (max-aspect-ratio: 16/10) {
+  .city .dice-heading > span svg,.air-title .dice-heading > span svg { display:none }
+  .air-title .btn-chip { padding-inline: .4em }
+}

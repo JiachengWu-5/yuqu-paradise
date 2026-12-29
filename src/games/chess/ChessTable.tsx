@@ -1,3 +1,4 @@
+import { removeKey, saveJson } from '../../platform/save';
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { SQUARES, type Square } from 'chess.js';
 import { RotateCcw, ArrowUpDown, Lightbulb, ChevronRight, Flag, X, Check, Swords } from 'lucide-react';
@@ -6,10 +7,14 @@ import { Back, Tool } from '../../ui/Tools';
 import { Settings, BookOpen } from 'lucide-react';
 import { triggerHapticPattern } from '../../platform/nativeBridge';
 import { soundEngine } from '../../platform/soundEngine';
-import { BirdIcon } from '../birds/BirdIcon';
+import { observe } from '../birds/journal';
+import { Feather } from 'lucide-react';
 import { guide } from '../../ui/gameGuide';
 import {
   chessKey,
+  birdPieces,
+  pieceOrder,
+  chessPerformance,
   chessLevels,
   chessResult,
   cn,
@@ -32,9 +37,14 @@ const modes = [
   ['both', '同屏双人'],
 ] as const;
 export function ChessTable(
-  props: NavProps & { paused: boolean; reward: (won: boolean, draw: boolean, coins: number) => void },
+  props: NavProps & {
+    paused: boolean;
+    onStyleChange: (classic: boolean) => void;
+    reward: (won: boolean, draw: boolean, score: number, coins: number) => void;
+  },
 ) {
   const { paused, settings, reward } = props;
+  const classic = settings.classicChess === true;
   const [saved] = useState(loadChess);
   const [pos, set] = useState(
     () => saved ?? initial('w', settings.difficulty === 'easy' ? 0 : settings.difficulty === 'hard' ? 2 : 1),
@@ -47,7 +57,7 @@ export function ChessTable(
   const [hint, suggest] = useState<Ply>();
   const [asking, ask] = useState(false);
   const [resigned, giveUp] = useState(false);
-  const [award, pay] = useState(0);
+  const [award, pay] = useState({ coins: 0, score: 0 });
   const record = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; id: number; from: Square } | undefined>(undefined);
   const board = useMemo(() => replay(pos.moves), [pos]);
@@ -69,25 +79,18 @@ export function ChessTable(
     if (result) {
       if (finished.current) return;
       finished.current = true;
-      try {
-        localStorage.removeItem(chessKey);
-      } catch {
-        /* session only */
-      }
+      removeKey(chessKey);
       const draw = !resigned && !board.isCheckmate();
       const won = !draw && turn !== (pos.mode === 'both' ? 'w' : pos.mode);
       const coins = won ? (pos.mode === 'both' ? 100 : [140, 240, 400][pos.depth]) : 0;
-      pay(coins);
-      reward(won, draw, coins);
+      const score = chessPerformance(board, pos, won, draw);
+      pay({ coins, score });
+      reward(won, draw, score, coins);
       show('end');
       if (won) soundEngine.playWin();
       else if (!draw) soundEngine.playLose();
     } else if (pos.moves.length || !dialog) {
-      try {
-        localStorage.setItem(chessKey, JSON.stringify(pos));
-      } catch {
-        /* session only */
-      }
+      saveJson(chessKey, pos);
     }
   }, [pos, result, board, turn, reward, dialog]);
   const clear = () => {
@@ -101,10 +104,13 @@ export function ChessTable(
     const action = board
       .moves({ verbose: true, square: m.from })
       .find((candidate) => candidate.to === m.to && candidate.promotion === m.promotion);
+    if (!action) return;
+    if (!classic) observe('chess', birdPieces[action.promotion ?? action.piece].bird);
     const check = action?.san.endsWith('+') || action?.san.endsWith('#');
     if (check) soundEngine.playCheck();
     else if (action?.captured) soundEngine.playChiPong();
-    else soundEngine.playCardSnap();
+    else soundEngine.playChessClack();
+    if (!classic && action.promotion) soundEngine.playPairCall(birdPieces[action.promotion].bird);
     triggerHapticPattern(
       check ? 'check' : action?.captured ? 'capture' : 'tap',
       settings.hapticsEnabled,
@@ -175,8 +181,9 @@ export function ChessTable(
   };
   const newMatch = (mode: ChessMode = options.mode) => {
     clear();
+    drag.current = undefined;
     giveUp(false);
-    pay(0);
+    pay({ coins: 0, score: 0 });
     finished.current = false;
     flip(mode === 'b');
     set(initial(mode, options.depth));
@@ -193,8 +200,43 @@ export function ChessTable(
       : result
         ? result
         : colors[turn] + '方' + (board.isCheck() ? '被将军' : computer ? '思考中…' : '走棋');
+  const activePiece = pick ? board.get(pick) : undefined;
+  const piece = activePiece ?? { type: 'k' as const, color: turn };
+  const focus = birdPieces[piece.type];
+  const switchStyle = (
+    <button
+      className="ch-style"
+      type="button"
+      aria-label="切换棋子样式"
+      aria-pressed={!classic}
+      onClick={() => {
+        props.onStyleChange(!classic);
+        soundEngine.playSelectTick();
+      }}
+    >
+      <Feather />
+      {classic ? '换鸟棋' : '换经典棋'}
+    </button>
+  );
+  const lineup = (caption: boolean) => (
+    <div className={'ch-guide-set' + (caption ? ' full' : '')}>
+      {pieceOrder.map((type) => (
+        <div key={type}>
+          <PieceIcon
+            type={type}
+            color={type === 'q' || type === 'n' || type === 'p' ? 'b' : 'w'}
+            classic={classic}
+          />
+          <b>
+            {cn[type]}
+            {!classic && <small>{birdPieces[type].name}</small>}
+          </b>
+        </div>
+      ))}
+    </div>
+  );
   return (
-    <main className="ch-shell safe-area">
+    <main className="ch-shell safe-area" data-style={classic ? 'classic' : 'birds'}>
       <aside className="ch-left">
         <header>
           <Back onClick={props.onExitToLobby} />
@@ -208,10 +250,22 @@ export function ChessTable(
           </span>
         </div>
         <section className="ch-turn" data-danger={board.isCheck()}>
-          <BirdIcon id={turn === 'w' ? 24 : 47} />
+          <PieceIcon {...piece} classic={classic} />
           <strong>{info}</strong>
-          <small>{result ? '本局已结束' : '第 ' + (1 + Math.floor(pos.moves.length / 2)) + ' 回合'}</small>
+          {activePiece && !result ? (
+            <>
+              <b>
+                {colors[piece.color]}
+                {cn[piece.type]}
+                {!classic && ' · ' + focus.name}
+              </b>
+              <small>{focus.rule}</small>
+            </>
+          ) : (
+            <small>{result ? '本局已结束' : '第 ' + (1 + Math.floor(pos.moves.length / 2)) + ' 回合'}</small>
+          )}
         </section>
+        {switchStyle}
         <div className="ch-left-tools">
           <button onClick={() => flip(!flipped)}>
             <ArrowUpDown />
@@ -238,7 +292,11 @@ export function ChessTable(
               data-last={last?.from === sq || last?.to === sq}
               data-hint={hint?.to === sq}
               data-target={legal ? (legal.captured ? 'take' : 'go') : undefined}
-              aria-label={sq + (p ? ' ' + colors[p.color] + cn[p.type] : '')}
+              aria-label={
+                sq +
+                (p ? ' ' + colors[p.color] + cn[p.type] + (classic ? '' : ' ' + birdPieces[p.type].name) : '')
+              }
+              data-bird={p && !classic ? birdPieces[p.type].bird : undefined}
               onPointerDown={(e) => {
                 if (!e.isPrimary || busy || computer || p?.color !== turn) return;
                 drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId, from: sq };
@@ -269,7 +327,13 @@ export function ChessTable(
                 if (e.detail === 0) tap(sq);
               }}
             >
-              {p && <PieceIcon {...p} />}
+              {p && <PieceIcon {...p} classic={classic} mark />}
+              {p && !classic && last?.to === sq && settings.powerMode === 'standard' && (
+                <i key={pos.moves.length} aria-hidden className="ch-flourish">
+                  <Feather />
+                  <Feather />
+                </i>
+              )}
               {i % 8 === 0 && <span>{sq[1]}</span>}
               {i >= 56 && <em>{files[flipped ? 7 - (i % 8) : i % 8]}</em>}
             </button>
@@ -282,11 +346,14 @@ export function ChessTable(
         </h3>
         <div className="ch-history" ref={record}>
           {!history.length && (
-            <p>
-              点选或拖动棋子
-              <br />
-              绿点为可走位置
-            </p>
+            <>
+              {lineup(false)}
+              <p>
+                点选或拖动棋子
+                <br />
+                绿点走 · 红圈吃
+              </p>
+            </>
           )}
           {history.map((m, i) =>
             i % 2 === 1 ? null : (
@@ -304,7 +371,7 @@ export function ChessTable(
               set(undoTurn(pos));
               clear();
             }}
-            disabled={!!result || undoTurn(pos) === pos}
+            disabled={busy || computer || undoTurn(pos) === pos}
           >
             <RotateCcw />
             悔棋
@@ -315,7 +382,7 @@ export function ChessTable(
           </button>
           <button onClick={start}>
             <Swords />
-            新对局
+            重开对局
           </button>
         </footer>
       </aside>
@@ -333,8 +400,9 @@ export function ChessTable(
                 <div className="ch-promo">
                   {(['q', 'r', 'b', 'n'] as const).map((type) => (
                     <button key={type} onClick={() => play({ ...promote, promotion: type })}>
-                      <PieceIcon type={type} color={turn} />
+                      <PieceIcon type={type} color={turn} classic={classic} />
                       {cn[type]}
+                      {!classic && ' · ' + birdPieces[type].name}
                     </button>
                   ))}
                 </div>
@@ -342,6 +410,7 @@ export function ChessTable(
             ) : dialog === 'help' ? (
               <>
                 <h2>国际象棋</h2>
+                {lineup(true)}
                 {guide.chess.rules.map((r) => (
                   <p key={r}>{r}</p>
                 ))}
@@ -359,8 +428,10 @@ export function ChessTable(
               <>
                 <h2>{result}</h2>
                 <p>
-                  {pos.mode === 'both' ? '以白方记录战绩 · ' : ''}共 {pos.moves.length} 手 · +{award} 积分
+                  {pos.mode === 'both' ? '以白方记录战绩 · ' : ''}共 {pos.moves.length} 手 · +{award.coins}{' '}
+                  积分
                 </p>
+                <strong>本局得分　{award.score}</strong>
                 <div>
                   <button onClick={() => show(null)}>查看终局</button>
                   <button onClick={start}>再开一局</button>
@@ -368,7 +439,8 @@ export function ChessTable(
               </>
             ) : (
               <>
-                <h2>国际象棋</h2>
+                <h2>{pos.moves.length && !result ? '重开对局？' : '国际象棋'}</h2>
+                {lineup(true)}
                 <div>
                   {modes.map(([m, label]) => (
                     <button
@@ -397,7 +469,7 @@ export function ChessTable(
                 )}
                 <button className="ch-new" onClick={() => newMatch()}>
                   <Check />
-                  {pos.moves.length && !result ? '替换当前对局' : '开始对局'}
+                  {pos.moves.length && !result ? '确认重开，不结算本局' : '开始对局'}
                   <ChevronRight />
                 </button>
               </>

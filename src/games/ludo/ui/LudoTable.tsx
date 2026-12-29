@@ -186,7 +186,7 @@ export function LudoTable(props: MiniGameProps & { paused: boolean }) {
               <Bird />
               候鸟飞行棋
             </span>
-            <Tool icon={RotateCcw} label="重新开局" onClick={() => setVariant(state.quickTakeoff)} />
+            <Tool text icon={RotateCcw} label="重开" onClick={() => setVariant(state.quickTakeoff)} />
           </div>
           <button type="button" className="btn-chip" onClick={() => setVariant(!state.quickTakeoff)}>
             {mode}

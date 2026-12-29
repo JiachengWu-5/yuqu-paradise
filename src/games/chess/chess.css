@@ -152,7 +152,8 @@
   width: var(--side);
   height: var(--side);
   grid-template: repeat(8, 1fr) / repeat(8, 1fr);
-  padding: clamp(4px, 0.8vw, 11px);
+  --edge: clamp(10px, 3.15dvh, 20px);
+  padding: var(--edge);
   border-radius: 10px;
   box-shadow:
     0 0 0 1.5px #eec684,
@@ -164,6 +165,7 @@
 }
 .ch-board button {
   position: relative;
+  overflow: visible;
   background: #f3dfb4;
   touch-action: none;
   border: 0;
@@ -205,17 +207,22 @@
 }
 .ch-board :is(span, em) {
   position: absolute;
-  font-size: clamp(7px, 2.3dvh, 13px);
-  font-style: normal;
+  font:
+    bold calc(0.84 * var(--edge)) / 1 system-ui,
+    sans-serif;
+  color: #fff0c3;
+  text-shadow: 0 1px 2px #2f1509;
   pointer-events: none;
 }
 .ch-board span {
-  left: 2px;
-  top: 1px;
+  left: calc(-0.5 * var(--edge));
+  top: 50%;
+  translate: -50% -50%;
 }
 .ch-board em {
-  right: 2px;
-  bottom: 0;
+  left: 50%;
+  bottom: calc(-0.5 * var(--edge));
+  translate: -50% 50%;
 }
 .ch-man {
   width: 88%;
@@ -293,5 +300,223 @@
   .ch-left-tools button svg,
   .ch-right footer button svg {
     display: none;
+  }
+}
+
+/* The transparent sheet is 4×3. Only the figurine flips between teams. */
+.ch-sculpture {
+  position: relative;
+  display: block;
+  flex: none;
+  pointer-events: none;
+}
+.ch-sculpture > i {
+  display: block;
+  position: absolute;
+  inset: 0;
+  background: url('/art/chess-flock.webp') no-repeat;
+  background-size: 400% 300%;
+  clip-path: inset(0.75% 0 1%);
+}
+.ch-board .ch-sculpture {
+  width: 94%;
+  height: 94%;
+  filter: drop-shadow(0 1.5px 1px #18291e75);
+}
+.ch-board .ch-sculpture[data-kind='p'] {
+  width: 83%;
+  height: 83%;
+}
+.ch-board .ch-sculpture b {
+  position: absolute;
+  right: -1%;
+  bottom: 0;
+  height: 1.32em;
+  min-width: 1.32em;
+  font-size: clamp(9px, 2.55dvh, 20px);
+  display: grid;
+  place-items: center;
+  font-weight: 950;
+  line-height: 1;
+  border-radius: 50%;
+  background: #fff9d9;
+  color: #301c0d;
+  box-shadow:
+    0 0 0 1px #50371a,
+    0 1px 3px #15262285;
+}
+.ch-board .ch-sculpture[data-side='b'] b {
+  background: #13212b;
+  color: #fff6d1;
+  box-shadow:
+    0 0 0 1px #ffdf94,
+    0 1px 3px #15262285;
+}
+.ch-board button[data-check='true'] .ch-sculpture b {
+  background: #b62213;
+  color: white;
+}
+.ch-shell aside {
+  gap: clamp(4px, 1.85dvh, 22px);
+}
+.ch-shell .ch-turn {
+  gap: clamp(2px, 0.72dvh, 5px);
+  text-align: center;
+  min-height: 0;
+}
+.ch-turn .ch-man {
+  width: min(16dvh, 9vw, 122px);
+  height: min(16dvh, 9vw, 122px);
+}
+.ch-turn b {
+  font-size: clamp(12px, 1.6vw, 22px);
+}
+.ch-shell button.ch-style {
+  padding: 0 0.9em;
+  min-height: clamp(31px, 8.5dvh, 55px);
+  border-radius: 2em;
+  border: 1px solid #f2d68a6b;
+  background: #1239298f;
+  color: #ffe9a7;
+  font-size: clamp(12px, 1.6vw, 18px);
+}
+.ch-shell .ch-guide-set {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 6px 0;
+  border-radius: 13px;
+  gap: 5px 0;
+}
+.ch-shell .ch-guide-set.full {
+  display: flex;
+  gap: 0;
+  color: #304536;
+  background: #f6ebca;
+  flex: none;
+  padding: 8px 3px;
+}
+.ch-shell .ch-guide-set > div {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  gap: 3px;
+  background: none;
+  min-width: 0;
+  padding: 0;
+  color: inherit;
+}
+.ch-guide-set .ch-man {
+  width: min(8.8dvh, 4.6vw, 64px);
+  height: min(8.8dvh, 4.6vw, 64px);
+}
+.ch-guide-set b {
+  font-size: clamp(11px, 1.48vw, 16px);
+  white-space: nowrap;
+  line-height: 1.1;
+}
+.ch-guide-set b small {
+  display: block;
+  margin-top: 3px;
+  font-weight: 550;
+  font-size: clamp(10px, 1.34vw, 13px);
+}
+.ch-shell .ch-guide-set.full b small {
+  font-size: clamp(11px, 1.6vw, 14px);
+}
+.ch-shell .ch-history > p {
+  margin: 0.4em 0;
+}
+.ch-shell .ch-options {
+  gap: clamp(8px, 2.25dvh, 20px);
+  padding: clamp(13px, 4dvh, 28px) clamp(16px, 2.8vw, 32px);
+}
+.ch-options > p {
+  width: 100%;
+  text-align: left;
+}
+.ch-options:has(.ch-guide-set.full) > h2 {
+  font-size: clamp(18px, 5.8dvh, 28px);
+}
+.ch-shell .ch-promo button {
+  font-size: clamp(11px, 1.4vw, 16px);
+  min-width: 0;
+}
+.ch-shell .ch-flourish {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  color: #fff8a8;
+  filter: drop-shadow(0 1px 2px #82630b);
+}
+.ch-board .ch-flourish svg {
+  position: absolute;
+  width: 39%;
+  height: 39%;
+  left: 30%;
+  top: 28%;
+  animation: chfeather 0.52s ease-out both;
+  fill: #fff8b0;
+}
+.ch-board .ch-flourish svg + svg {
+  animation-name: chleft;
+}
+@keyframes chfeather {
+  to {
+    translate: 135% -155%;
+    rotate: 50deg;
+    opacity: 0;
+  }
+}
+@keyframes chleft {
+  to {
+    translate: -135% -96%;
+    rotate: -110deg;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ch-flourish {
+    display: none;
+  }
+}
+@media (max-height: 345px), (max-width: 630px) {
+  .ch-turn .ch-man {
+    width: 11.6dvh;
+    height: 11.6dvh;
+  }
+  .ch-shell .ch-history .ch-guide-set {
+    gap: 3px 0;
+    padding: 2px 0;
+  }
+  .ch-shell .ch-history .ch-guide-set b small {
+    display: none;
+  }
+  .ch-shell .ch-options {
+    gap: 7px;
+    padding-block: 12px;
+  }
+  .ch-shell .ch-options .ch-man {
+    max-height: 9.5dvh;
+    max-width: 9.5dvh;
+  }
+  .ch-left .ch-heading h2 {
+    font-size: 18px;
+  }
+  .ch-shell .ch-left-tools button {
+    padding: 0 3px;
+  }
+  .ch-turn small {
+    font-size: 10.5px;
+  }
+  .ch-shell .ch-turn strong {
+    font-size: 13px;
+  }
+  .ch-shell .ch-left {
+    gap: 3px;
   }
 }

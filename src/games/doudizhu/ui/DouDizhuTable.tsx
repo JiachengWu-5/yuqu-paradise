@@ -1,3 +1,9 @@
+import { useRestart } from '../../../ui/Restart';
+import { TrainerModal } from '../../../ui/TrainerModal';
+import { useCardGameSession, type SessionProps } from '../../../ui/CardGameSession';
+import type { ReactNode } from 'react';
+import { useDouDizhuGame } from '../hooks/useDouDizhuGame';
+import type { GameState } from '../engine/types';
 import { useState } from 'react';
 import { castFor, portraitDeck } from '../../birds/seatPortraits';
 import { getRole, SEAT_NAMES } from '../engine/types';
@@ -16,6 +22,7 @@ import { VfxOverlay, vfxShakeClass } from '../../../ui/VfxOverlay';
 
 export interface DouDizhuTableProps {
   game: UseDouDizhuGameReturn;
+  restartButton: ReactNode;
   settings: AppSettings;
   balance: number;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
@@ -30,6 +37,7 @@ export function DouDizhuTable({
   balance,
   onUpdateSettings,
   onOpenRules,
+  restartButton,
   onOpenSettings,
   onOpenTrainer,
 }: DouDizhuTableProps) {
@@ -64,6 +72,7 @@ export function DouDizhuTable({
         onOpenSettings={onOpenSettings}
         onOpenTrainer={onOpenTrainer}
       >
+        {restartButton}
         <span className="poker-bets">
           底分 <b>{settings.baseScore}</b> 倍率{' '}
           <b key={game.tableMultiplier.tableMultiplier}>
@@ -264,5 +273,38 @@ export function DouDizhuTable({
         />
       )}
     </div>
+  );
+}
+
+export function DouDizhuSession(props: SessionProps & { onMatchFinished: (s: GameState) => void }) {
+  const replay = useRestart();
+  const game = useDouDizhuGame(props.settings, props.onMatchFinished, props.paused || replay.asking);
+  const handleReset = useCardGameSession(game.startMatch, game.resetToLobby, props.onExitToLobby);
+  return (
+    <>
+      <DouDizhuTable
+        restartButton={replay.button}
+        game={{ ...game, resetToLobby: handleReset }}
+        settings={props.settings}
+        balance={props.balance}
+        onUpdateSettings={props.onUpdateSettings}
+        onOpenRules={props.onOpenRules}
+        onOpenSettings={props.onOpenSettings}
+        onOpenTrainer={props.onOpenTrainer}
+      />
+      {props.trainerOpen && (
+        <TrainerModal
+          context="doudizhu"
+          cheats={props.settings.cheats}
+          balance={props.balance}
+          onUpdateCheats={props.onUpdateCheats}
+          onSetBalance={props.onSetBalance}
+          onForceDdzLead={game.forcePlayerLead}
+          canForceDdzLead={game.state.phase === 'playing'}
+          onClose={props.onCloseTrainer}
+        />
+      )}
+      {replay.sheet(game.startMatch)}
+    </>
   );
 }

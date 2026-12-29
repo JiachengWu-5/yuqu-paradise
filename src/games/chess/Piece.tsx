@@ -1,4 +1,5 @@
 import type { Piece } from 'chess.js';
+import { birdPieces, cn } from './game';
 
 const top = {
   p: <path d="M19 45c0-5 9-6 9-16l-6-3 2-4a11 11 0 1 1 16 0l2 4-6 3c0 10 9 11 9 16Z" />,
@@ -38,7 +39,23 @@ const etching = {
   q: 'M17 35q15-6 30 0M18 40q14-6 28 0',
   k: 'M18 38q14-6 28 0M32 24v8',
 };
-export function PieceIcon({ color, type }: Piece) {
+export function PieceIcon({
+  color,
+  type,
+  classic = false,
+  mark = false,
+}: Piece & { classic?: boolean; mark?: boolean }) {
+  if (!classic) {
+    const p = birdPieces[type];
+    const col = p.column + Number(color === 'b');
+    return (
+      <i className="ch-man ch-sculpture" data-side={color} data-kind={type} aria-hidden>
+        <i style={{ backgroundPosition: (col * 100) / 3 + '% ' + p.row * 50 + '%' }} />
+        {mark && type !== 'p' && <b>{cn[type]}</b>}
+      </i>
+    );
+  }
+
   return (
     <svg
       className="ch-man"

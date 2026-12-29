@@ -24,6 +24,9 @@ import { startingStation, stationKey } from '../src/games/squad/station';
 import { Squad } from '../src/games/squad/Squad';
 import { recordBird } from '../src/games/squad/birds';
 import { chessKey, initial, loadChess } from '../src/games/chess/game';
+import { survivorKey } from '../src/games/survivor/key';
+import { Survival } from '../src/games/survivor/game';
+import { snapshot, loadSurvival } from '../src/games/survivor/checkpoint';
 import { rookeryKey, startRookery } from '../src/games/rookery/game';
 import { saveMeadowRun } from '../src/games/meadow/checkpoint';
 import { createMeadowState, placeBird, stepMeadow } from '../src/games/meadow/engine';
@@ -111,6 +114,9 @@ describe('换机和存档文件', () => {
     g.begin();
     saveJson(chessKey, { ...initial(), moves: [{ from: 'd2', to: 'd4' }] });
     saveJson(rookeryKey, startRookery(2, 1));
+    const survival = new Survival(4, 0, 360);
+    survival.update(1 / 30, 0, 1);
+    saveJson(survivorKey, snapshot(survival));
     const meadow = createMeadowState(0);
     placeBird(meadow, 'sunbird', 0, 1);
     const ark = createArkState(1);
@@ -146,6 +152,7 @@ describe('换机和存档文件', () => {
       flap: 24,
       squad: { leader: 63, slots: [0, null, null, 63] },
     });
+    expect(snapshot(loadSurvival()!)).toEqual(snapshot(survival));
     expect(loadStats().arcadeStats?.chess?.maxStreak).toBe(1);
     expect(readRun()?.seed).toBe(r.seed);
     expect(readRed().book.deck).toEqual(book.deck);

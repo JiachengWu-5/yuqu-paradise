@@ -82,7 +82,7 @@ export function strategy(id: number) {
 export type Selection = { id: number; title: string; type: string; tip: string; accent: string };
 export const WILD_HEAL = 12;
 export const recipe = (w: number) => arsenal[w][0] + ' Ⅳ ＋ ' + arsenal[w][1] + ' Ⅱ';
-export function draft(levels: number[], hp: number, random: () => number, skip: number[] = []): Selection[] {
+function poolFor(levels: number[], hp: number, random: () => number){
   const weapons = levels.slice(0, 6).filter(Boolean).length;
   const items: (Selection & { value: number })[] = [];
   let first = -1;
@@ -124,6 +124,14 @@ export function draft(levels: number[], hp: number, random: () => number, skip: 
       value: hp < 35 ? 3 : 1,
       accent: '#ffae77',
     });
+  return {items,first};
+}
+// Saves contain ids only. Labels and weapon descriptions always come from this build.
+export function availableChoices(levels: number[], hp: number):Selection[] {
+  return poolFor(levels,hp,()=>0).items;
+}
+export function draft(levels: number[], hp: number, random: () => number, skip: number[] = []): Selection[] {
+  const {items,first}=poolFor(levels,hp,random);
   const best = items.sort((a, b) => b.value - a.value);
   const pool = best.filter((k) => !skip.includes(k.id) || k.value > 8);
   let picks = pool.concat(best.filter((k) => !pool.includes(k))).slice(0, 3);

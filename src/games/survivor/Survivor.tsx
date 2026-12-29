@@ -30,6 +30,8 @@ import { birdArts } from '../birds/skills';
 import { Roster } from '../birds/Roster';
 import { observe } from '../birds/journal';
 import { profileSheets } from '../birds/flight';
+import { useRestart } from '../../ui/Restart';
+import { loadSurvival, saveSurvival } from './checkpoint';
 import { usePlanning } from '../deployment';
 import { guide } from '../../ui/gameGuide';
 import { arsenal, recipe, strategy } from './loadout';
@@ -54,6 +56,9 @@ export function Survivor(props: MiniGameProps & { paused: boolean; best: number 
   const [difficulty, level] = useState(
     settings.difficulty === 'easy' ? 0 : settings.difficulty === 'hard' ? 2 : 1,
   );
+  const restart = useRestart();
+  const [previous, checkpoint] = useState(loadSurvival);
+  const [saved, savedOk] = useState(true);
   const [g, game] = useState<Survival | null>(null);
   const [panel, show] = useState<'roster' | 'help' | null>(null);
   const [planning, stop] = usePlanning();
@@ -67,7 +72,7 @@ export function Survivor(props: MiniGameProps & { paused: boolean; best: number 
   const [loaded, ready] = useState(false);
   const completed = useRef(false);
   const phase = g?.stage;
-  const active = !!g && phase === 'playing' && !planning && !paused && !panel;
+  const active = !!g && phase === 'playing' && !planning && !paused && !panel && !restart.asking;
   const quietSince = useRef(0);
   const event = (kind: Signals, value: number) => {
     const s = latest.current.settings,
@@ -98,14 +103,37 @@ export function Survivor(props: MiniGameProps & { paused: boolean; best: number 
       quietSince.current = now;
     }
   };
+  function returnToCamp() {
+    if (g && !g.finished) {
+      savedOk(saveSurvival(g));
+      checkpoint(g);
+    }
+    stop(false);
+    game(null);
+  }
+  function resume() {
+    if (!previous || !loaded) return;
+    completed.current = false;
+    previous.event = event;
+    chooseLeader(previous.leader);
+    level(previous.difficulty);
+    length(previous.duration);
+    stop(false);
+    show(null);
+    soundEngine.resumeIfNeeded();
+    soundEngine.playCardSnap();
+    checkpoint(null);
+    game(previous);
+  }
   function launch() {
+    checkpoint(null);
     stop(false);
     show(null);
     completed.current = false;
     soundEngine.resumeIfNeeded();
     soundEngine.playCardSnap();
     observe('survivor', id);
-    const next = new Survival(id, difficulty, duration, Math.random, event);
+    const next = new Survival(id, difficulty, duration, undefined, event);
     if (next.birdCount) observe('survivor', ...next.team.slice(0, next.birdCount));
     game(next);
   }
@@ -133,13 +161,33 @@ export function Survivor(props: MiniGameProps & { paused: boolean; best: number 
     };
   }, []);
   useEffect(() => {
+    if (!g) return;
+    const save = () => {
+      saveSurvival(g);
+    };
+    function background() {
+      if (document.hidden) save();
+    }
+    window.addEventListener('pagehide', save);
+    document.addEventListener('visibilitychange', background);
+    return () => {
+      window.removeEventListener('pagehide', save);
+      document.removeEventListener('visibilitychange', background);
+      save();
+    };
+  }, [g]);
+  useEffect(() => {
+    if (g) savedOk(saveSurvival(g));
+  }, [g, phase, active, g?.rerolls]);
+  useEffect(() => {
     if (!g || !loaded) return;
     const board = canvas.current!;
     const c = board.getContext('2d', { alpha: false })!;
     const reduced = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
     let raf = 0,
       now = performance.now(),
-      lastPanel = 0;
+      lastPanel = 0,
+      checkAt = g.time + 5;
     const draw = () => {
       const { w, h } = viewport.current;
       c.setTransform(board.width / w, 0, 0, board.height / h, 0, 0);
@@ -180,8 +228,13 @@ export function Survivor(props: MiniGameProps & { paused: boolean; best: number 
         dt -= d;
       }
       draw();
+      if (g.time >= checkAt && !g.finished) {
+        savedOk(saveSurvival(g));
+        checkAt = g.time + 5;
+      }
       if (g.finished && !completed.current) {
         completed.current = true;
+        saveSurvival(g);
         const won = g.stage === 'win';
         if (won) soundEngine.playWin();
         else soundEngine.playLose();
@@ -269,7 +322,8 @@ export function Survivor(props: MiniGameProps & { paused: boolean; best: number 
           ) : (
             <b>最高 {best.toLocaleString()}</b>
           )}
-          <Tool icon={BookOpen} label="超武图谱" onClick={() => show('help')} />
+          {g && phase === 'playing' && !planning && restart.button}
+          {!g && <Tool icon={BookOpen} label="超武图谱" onClick={() => show('help')} />}
           <Tool icon={Settings} label="设置" onClick={props.onOpenSettings} />
           {g && (
             <Tool
@@ -299,7 +353,7 @@ export function Survivor(props: MiniGameProps & { paused: boolean; best: number 
                   <b>{Math.ceil(g.boss.hp)}</b>
                 </div>
               )}
-              {g.notice > 0 && <strong>{g.banner}</strong>}
+              {!saved ? <strong>空间不足，本局暂未存档</strong> : g.notice > 0 && <strong>{g.banner}</strong>}
               {g.streak >= 6 && <em>×{g.streak} 连击</em>}
             </div>
             <div className="sv-equipment">
@@ -350,6 +404,7 @@ export function Survivor(props: MiniGameProps & { paused: boolean; best: number 
                     );
                   })}
                   <footer>
+                    {restart.button}
                     <button
                       disabled={!g.rerolls}
                       onClick={() => {
@@ -365,7 +420,7 @@ export function Survivor(props: MiniGameProps & { paused: boolean; best: number 
               </div>
             )}
             {planning && phase === 'playing' && !panel && (
-              <div className="sv-cover">
+              <div className="sv-cover" role="dialog" aria-modal aria-label="林间休整">
                 <section className="sv-rest">
                   <h2>林间休整</h2>
                   <p>
@@ -375,6 +430,8 @@ export function Survivor(props: MiniGameProps & { paused: boolean; best: number 
                     <BookOpen />
                     超武图谱
                   </button>
+                  {restart.button}
+                  <button onClick={returnToCamp}>返回营地 · 重新选队长</button>
                   <button className="sv-launch" data-dismiss onClick={() => stop(false)}>
                     <Play />
                     继续战斗
@@ -446,12 +503,32 @@ export function Survivor(props: MiniGameProps & { paused: boolean; best: number 
                   </button>
                 ))}
               </nav>
-              <button className="sv-launch" disabled={!loaded} onClick={launch}>
+              {previous && (
+                <button className="sv-resume" disabled={!loaded} onClick={resume}>
+                  <BirdIcon id={previous.leader} photoBadge={false} />
+                  <span>
+                    <b>继续守林 · {previous.art.name}</b>
+                    <small>
+                      Lv.{previous.level}　{timeLabel(previous.time)} / {timeLabel(previous.duration)}　击退{' '}
+                      {previous.kills}
+                    </small>
+                  </span>
+                  <ChevronRight />
+                </button>
+              )}
+              <button className="sv-launch" disabled={!loaded} onClick={previous ? restart.open : launch}>
                 <Play fill="currentColor" />
-                {loaded ? '飞入林海' : '准备中…'}
+                {loaded ? (previous ? '开新局' : '飞入林海') : '准备中…'}
               </button>
             </section>
           </div>
+        )}
+        {restart.sheet(
+          launch,
+          g
+            ? '本局进度将清空，保留当前队长、时长和难度，不计胜负。'
+            : '上次的守林进度将被本次开局替换，取消可继续原来的战斗。',
+          g ? '重开本局？' : '开始新一局？',
         )}
         {panel === 'help' && (
           <div className="sv-cover" role="dialog" aria-modal>

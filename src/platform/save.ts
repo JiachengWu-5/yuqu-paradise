@@ -22,12 +22,13 @@ export function saveJson(key: string, value: unknown): boolean {
   }
 }
 
-export function removeKey(key: string): void {
-  if(restoring)return;
+export function removeKey(key: string): boolean {
+  if(restoring)return false;
   try {
     localStorage.removeItem(key);
+    return true;
   } catch {
-    /* private mode / quota */
+    return false;
   }
 }
 

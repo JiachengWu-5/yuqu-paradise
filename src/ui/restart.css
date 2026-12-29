@@ -1,0 +1,93 @@
+.app-shell button.restart-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 0.24em;
+  color: inherit;
+  padding: 0 0.57em;
+  white-space: nowrap;
+  line-height: 1.15;
+  font-size: clamp(12px, 1.65vw, 18px);
+  min-height: clamp(32px, 8.4dvh, 46px);
+  font-weight: 800;
+  background: #f4f7d91f;
+  border: 1px solid #fff2d447;
+  border-radius: 0.78em;
+  touch-action: manipulation;
+}
+.app-shell .restart-key svg {
+  width: 1.14em;
+  height: 1.14em;
+}
+.app-shell .restart-key:active {
+  scale: 0.96;
+}
+.restart-shade {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 10000;
+  background: #061e20ad;
+  isolation: isolate;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  font-size: clamp(14px, min(2vw, 4.2dvh), 19px);
+  color: #183c32;
+}
+.restart-shade section {
+  box-sizing: border-box;
+  background: #fff8e7;
+  border-radius: 1.4em;
+  border: 2px solid #ffebbb;
+  width: min(100%, 26em);
+  padding: 1.42em 1.4em 1.1em;
+  max-height: 94dvh;
+  overflow-y: auto;
+  box-shadow: 0 1em 3em #061d2280;
+}
+.restart-shade header,
+.restart-shade footer {
+  display: flex;
+  align-items: center;
+  gap: 0.64em;
+}
+.restart-shade header svg {
+  width: 1.4em;
+  height: 1.4em;
+  color: #17634e;
+}
+.restart-shade h2 {
+  font-size: 1.34em;
+  margin: 0;
+}
+.restart-shade section > div {
+  margin: 1em 0 1.25em;
+  line-height: 1.6;
+  color: #39594f;
+}
+.restart-shade button {
+  flex: 1;
+  min-height: 2.95em;
+  padding: 0.45em;
+  border: 0;
+  border-radius: 0.86em;
+  font: inherit;
+  font-weight: 780;
+  background: #eae7d8;
+  color: #183f35;
+  touch-action: manipulation;
+}
+.restart-shade button:last-child {
+  color: white;
+  background: #10634f;
+}
+@media (max-width: 760px), (max-height: 348px) {
+  .app-shell .restart-key svg {
+    display: none;
+  }
+  .app-shell button.restart-key {
+    padding: 0 0.54em;
+  }
+}

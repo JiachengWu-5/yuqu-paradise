@@ -420,6 +420,46 @@ export class SoundEngine {
     osc.stop(t0 + duration + 0.02);
   }
 
+  /** Short non-musical transients. The midrange knock survives small phone speakers. */
+  playSkirmish(kind: 'talon'|'arrow'|'magic'|'enemy'|'shield'|'heal'|'pact'|'finisher'|'knockout'|'flock', camp = 0): void {
+    const c = this.getSfxContext();
+    if(!c)return;
+    const heavy = kind==='finisher'||kind==='knockout'||kind==='pact';
+    if(heavy){
+      const pact=kind!=='knockout';
+      this.tone(c,296,57,pact?.29:.2,'triangle',.32,.019);
+      this.playNoiseBurst(c,.17,'lowpass',1450,.88,.29,.014);
+      this.tone(c,910,210,.085,'sine',.1);
+      if (pact){
+        this.playNoiseBurst(c,.36,'bandpass',650+Math.max(0,camp)*240,1.8,.2,.068);
+        this.tone(c,640+Math.max(0,camp)*138,1840,.16,'sine',.076,.085);
+      } else {
+        this.tone(c,1250,1750,.105,'sine',.09,.047);
+      }
+    } else if(kind==='flock'){
+      this.playNoiseBurst(c,.2,'bandpass',1750,1.5,.19);
+      this.tone(c,340,128,.12,'triangle',.21,.02);
+      this.tone(c,865,1450,.15,'sine',.115,.07);
+    } else if (kind==='talon') {
+      this.playNoiseBurst(c,.115,'bandpass',2050,.84,.23);
+      this.tone(c,385,78,.132,'triangle',.285,.012);
+      this.tone(c,907,322,.058,'sine',.102,.017);
+    } else if(kind==='enemy'){
+      this.playNoiseBurst(c,.085,'bandpass',1020,1.5,.17);
+      this.tone(c,229,92,.12,'triangle',.215);
+    } else if(kind==='shield'){
+      this.tone(c,1080,642,.177,'triangle',.125);
+      this.tone(c,2270,1900,.102,'sine',.061);
+      this.playNoiseBurst(c,.08,'highpass',2460,1,.105);
+    } else if(kind==='heal'){
+      this.tone(c,525,1270,.188,'sine',.115);
+    } else {
+      const bow = kind==='arrow';
+      this.playNoiseBurst(c,.102,'highpass',2100,1.1,.134);
+      this.tone(c,bow?1640:1280,330,.104,bow?'sine':'triangle',.11);
+      this.tone(c,435,124,.11,'triangle',.22,.044);
+    }
+  }
   playWingStrike(hits: number[], flags: string[], rare: boolean): void {
     const ctx = this.getSfxContext();
     if (!ctx) return;

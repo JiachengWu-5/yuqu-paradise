@@ -31,10 +31,11 @@
     url('/art/garden.webp') center/cover;
 }
 :is(.ark-shell, .mw-shell) .game-bar {
+  container: field-bar / inline-size;
   flex: none;
   display: flex;
   align-items: center;
-  gap: clamp(4px, 0.8vw, 18px);
+  gap: clamp(4px, 0.68vw, 15px);
   min-height: var(--field-ctrl);
   font-size: var(--field-font);
   overflow-x: auto;
@@ -589,16 +590,6 @@
   0%, 80% {opacity: 1}
   100% {opacity: 0}
 }
-@media (min-width: 930px) {
-  :is(.ark-shell, .mw-shell) .game-bar .field-almanac span {
-    display: inline;
-  }
-}
-@media (min-width: 1100px) and (min-aspect-ratio: 19/10) {
-  :is(.ark-brand, .mw-brand) {
-    display: block;
-  }
-}
 @media (max-width: 760px), (max-aspect-ratio: 8/5) {
   :is(.ark-shell, .mw-shell) .game-bar {
     gap: 0.37em;
@@ -709,11 +700,6 @@
 :is(.ark-shell, .mw-shell) .game-bar .game-tools {
   margin-left: 0;
 }
-@media (min-width: 700px) {
-  :is(.ark-shell, .mw-shell) .game-bar .field-almanac span {
-    display: inline;
-  }
-}
 .field-panel .field-unit .bird-icon {
   height: 70%;
   top: 2%;
@@ -741,4 +727,41 @@
 .field-hand[data-compact='false'] .field-unit .field-cost {
   font-size: 0.96em;
   padding-inline: 0.55em;
+}
+
+/* Preserve the score, wave counter and controls at every width. The full
+   stage name is also available in the stage picker. */
+:is(.ark-shell, .mw-shell) .game-bar button.restart-key {
+  min-width: 3.3em;
+  min-height: var(--field-ctrl);
+  font-size: 1em;
+}
+@container field-bar (min-width: 1700px) {
+  :is(.ark-brand, .mw-brand) {display:block}
+  :is(.ark-shell, .mw-shell) .game-bar .field-almanac span { display:inline }
+}
+@container field-bar (max-width: 1699px) {
+  .ark-shell .game-bar .restart-key svg,
+  .mw-shell .game-bar .restart-key svg,
+  .mw-shell .game-bar .mw-wave-bar { display:none }
+  :is(.ark-shell, .mw-shell) .game-bar button:not(.game-tool) { padding-inline: .42em; }
+  :is(.ark-shell, .mw-shell) .game-bar .field-score { min-width:auto; }
+  .ark-shell .game-bar .field-stage span { max-width:5.2em; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; }
+}
+@container field-bar (max-width: 1399px) {
+  :is(.ark-shell, .mw-shell) .game-bar .plan-pause svg {display:none}
+  .ark-shell .game-bar .ark-ability-label { display:none; }
+}
+@container field-bar (max-width: 840px) {
+  .ark-shell .game-bar .field-stage span { display: none; }
+}
+@container field-bar (max-width: 580px) {
+  .mw-shell .game-bar .field-stage span,
+  .ark-shell .game-bar .field-stage svg,
+  .ark-shell .game-bar .field-stat:not(.health) svg,
+  .ark-shell .game-bar .ark-chip[aria-pressed] svg,
+  :is(.ark-shell, .mw-shell) .game-bar .game-tool.with-text svg { display:none }
+  :is(.ark-shell, .mw-shell) .game-bar .game-tool.with-text {padding:0 .25em; min-width: 3em}
+  :is(.ark-shell, .mw-shell) .game-bar .game-tools {gap:3px}
+  .ark-shell .game-bar .ark-chip { min-width: 2.85em; }
 }

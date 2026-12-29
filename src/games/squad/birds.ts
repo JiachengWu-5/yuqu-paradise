@@ -1,3 +1,4 @@
+import { saveJson } from '../../platform/save';
 import { birds, collections, findHabitat, speciesNames } from '../birds/species';
 export type BirdSkill = (typeof birds)[number]['key'];
 
@@ -71,9 +72,5 @@ export function recordBird(id: number) {
   const log = readGuide();
   if (!Number.isInteger(id) || !speciesNames[id]) return;
   log[id]++;
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(log));
-  } catch {
-    /* offline storage full */
-  }
+  saveJson(storageKey, log);
 }

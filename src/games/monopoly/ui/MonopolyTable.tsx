@@ -194,7 +194,7 @@ export function MonopolyTable(props: MiniGameProps & { paused: boolean }) {
             <Trees />
             {state.lake?'护湖保卫战':'湿地大亨'}
           </span>
-          <Tool icon={RotateCcw} label="重新开局" onClick={() => setRounds(state.maxTurns)} />
+          <Tool text icon={RotateCcw} label="重开" onClick={() => setRounds(state.maxTurns)} />
         </div>
         {!state.lake&&<button className="lake-entry" onClick={()=>setRounds(25)}>护湖保卫战 · 25 回合</button>}
         {state.players.map((p, i) => {

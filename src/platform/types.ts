@@ -69,6 +69,7 @@ export interface AppSettings {
   baseScore: number;
   powerMode: PowerMode;
   soundEnabled: boolean;
+  classicChess?: boolean;
   bgmEnabled: boolean;
   hapticsEnabled: boolean;
   hapticStrength?: 'soft' | 'normal' | 'strong';

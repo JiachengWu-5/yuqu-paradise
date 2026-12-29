@@ -1,5 +1,5 @@
 import { primeNote } from '../games/birds/Conservation';
-import { useEffect, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useEffect, useState, type CSSProperties } from 'react';
 import {
   BookOpen,
   ChevronRight,
@@ -12,26 +12,30 @@ import {
   Trophy,
   Zap,
 } from 'lucide-react';
-import { getLevelSpec } from '../games/xiangqi/engine/ai';
+import { getLevelSpec } from '../games/xiangqi/engine/levels';
 import { isNativeMobile, triggerHapticPattern } from '../platform/nativeBridge';
 import { soundEngine } from '../platform/soundEngine';
 import { isAnyCheatActive, type AppSettings, type GameId, type PlayerStats } from '../platform/types';
 import { Coins, Tool } from './Tools';
 import { Award, CalendarDays, Brain, Eye, ArrowLeft } from 'lucide-react';
-import { Club, type Page } from './Club';
+import type { Page } from './Club';
 import { awardProgress, earn, storeAwards, type Awards } from './honors';
 import { PhotoBackdrop, readWallpaper, setWallpaper } from '../games/watch/wallpaper';
 import { BirdIcon } from '../games/birds/BirdIcon';
 import { categories, games, type Category } from './games';
 import type { Study } from '../games/practice/progress';
 import type { Challenge } from '../platform/daily';
+
 export type { Category } from './games';
 import './lobby.css';
 import './shelves.css';
 
 import { guide, type RuleId } from './gameGuide';
 import { readJournal } from '../games/birds/journal';
-import { FieldGuide } from '../games/birds/FieldGuide';
+
+const Club = lazy(() => import('./Club').then(({ Club }) => ({ default: Club })));
+const FieldGuide = lazy(() => import('../games/birds/FieldGuide').then(({ FieldGuide }) => ({ default: FieldGuide })));
+
 export interface LobbyScreenProps {
   onPractice: (game: Study) => void;
   settings: AppSettings;
@@ -315,7 +319,8 @@ export function LobbyScreen({
           : visible.map(card)}
       </main>
       {club && (
-        <Club
+        <Suspense fallback={<div className="modal-backdrop" role="status">正在打开…</div>}>
+          <Club
           page={club}
           go={visit}
           close={() => visit(null)}
@@ -329,9 +334,11 @@ export function LobbyScreen({
           }}
           study={onPractice}
           start={(id, daily) => start(id, false, daily)}
-        />
+          />
+        </Suspense>
       )}
       {panel === 'birds' && (
+        <Suspense fallback={<div className="modal-backdrop" role="status">正在打开图鉴…</div>}>
         <FieldGuide
           log={journal}
           close={() => setPanel(null)}
@@ -340,6 +347,7 @@ export function LobbyScreen({
             onStartGame('watch', { focusBird: id });
           }}
         />
+        </Suspense>
       )}
       {panel && panel !== 'birds' && (
         <div role="dialog" className="modal-backdrop" aria-modal="true">

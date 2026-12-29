@@ -1,3 +1,4 @@
+import { saveJson } from '../../platform/save';
 export const references = [
   [
     '奥杜邦学会 · 负责任的鸟类摄影',
@@ -137,9 +138,5 @@ export function lastNote() {
 }
 export function rememberNote(index: number) {
   recentNote = index;
-  try {
-    localStorage.setItem(noteStore, String(index));
-  } catch {
-    /* Session only. */
-  }
+  saveJson(noteStore, index);
 }

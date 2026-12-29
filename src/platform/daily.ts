@@ -16,10 +16,25 @@ export function openingSeed(id: DailyGame, day = dayString()) {
   for (let k = 0; k < text.length; k++) hash = Math.imul(hash ^ text.charCodeAt(k), 16777619);
   return ((hash >>> 0) % 2147483646) + 1;
 }
+function stream(seed: number) {
+  const next = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  return { next, cursor: () => seed };
+}
 export function openingRng(id: DailyGame, challenge?: Challenge) {
-  if (!challenge) return Math.random;
-  let n = openingSeed(id, challenge.day);
-  return () => (n = (n * 48271) % 2147483647) / 2147483647;
+  return challenge ? stream(openingSeed(id, challenge.day)).next : Math.random;
+}
+// Keep the cursor on each board so undo, replay and React's double initialization
+// cannot consume a random draw belonging to another game or another move.
+export function withDailyDraw<T extends object>(
+  id: DailyGame,
+  challenge: Challenge | undefined,
+  build: (next: () => number) => T,
+  cursor?: number,
+): T & { dailyCursor?: number } {
+  if (!challenge) return build(Math.random);
+  const rng = stream(cursor ?? openingSeed(id, challenge.day));
+  const board = build(rng.next);
+  return { ...board, dailyCursor: rng.cursor() };
 }
 export function badge(d: Challenge) {
   return '每日 · ' + d.day.slice(5).replace('-', '/');
@@ -58,6 +73,17 @@ export function validDaily(data: unknown): data is RecordBook {
 export function readDaily() {
   return loadJson<RecordBook>(dailyKey, {}, validDaily);
 }
+export function recentDays(book: RecordBook, day: string) {
+  const cutoff = new Date(day + 'T00:00:00Z');
+  cutoff.setUTCDate(cutoff.getUTCDate() - 59);
+  if (!Number.isFinite(cutoff.getTime())) return book;
+  const first = cutoff.toISOString().slice(0, 10);
+  const days = Object.keys(book)
+    .filter((d) => d >= first)
+    .sort()
+    .slice(-60);
+  return Object.fromEntries(days.map((d) => [d, book[d]])) as RecordBook;
+}
 // Both trio boards count as one daily stamp. High scores belong to the actual board played.
 export function dailyScore(row: DayResult | undefined, hard: boolean) {
   if (!row?.easy && !row?.hard) return row;
@@ -85,5 +111,5 @@ export function recordDaily(
     result[level] = next(prev?.[level]);
   }
   page[id] = result;
-  if (validDaily(data)) saveJson(dailyKey, data);
+  if (validDaily(data)) saveJson(dailyKey, recentDays(data, day));
 }

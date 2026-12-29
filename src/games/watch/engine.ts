@@ -1,3 +1,4 @@
+import { saveJson } from '../../platform/save';
 import type { AppSettings } from '../../platform/types';
 import { clamp } from '../arcade/core';
 import { habitats, findHabitat, speciesNames } from '../birds/species';
@@ -287,7 +288,7 @@ export function collect(photos: Collection, p: Photo): Collection {
 }
 export function storePhotos(photos: Collection) {
   try {
-    localStorage.setItem(key, JSON.stringify(photos));
+    if (!saveJson(key, photos)) return false;
     invalidatePhotoCache();
     return true;
   } catch {

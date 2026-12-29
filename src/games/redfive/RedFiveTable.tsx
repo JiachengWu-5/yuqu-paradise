@@ -302,7 +302,7 @@ export default function RedFiveTable({
               setSelection([]);
             }}
           />
-          <Tool icon={RotateCcw} label="重开" onClick={() => setPanel('restart')} />
+          <Tool text icon={RotateCcw} label="重开" onClick={() => setPanel('restart')} />
           <Tool icon={BookOpen} label="规则" onClick={() => setPanel('guide')} />
           <Tool icon={Settings} label="设置" onClick={onOpenSettings} />
         </div>

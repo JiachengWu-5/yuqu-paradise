@@ -258,8 +258,10 @@
 }
 .rk-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  grid-template-rows: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  top: 24%;
+  height: 76%;
 }
 .rk-grid > span,
 .rk-shell .rk-grid button.rk-slot {
@@ -288,7 +290,7 @@
   background: #ffe28bba;
   box-shadow: inset 0 0 0 2.8px var(--deep);
 }
-.rk-grid .rk-slot > span:not(.rk-piece) {
+.rk-grid .rk-slot > span:not(.rk-piece, .rfm-pile) {
   font-size: 0.9em;
   opacity: 0.82;
   text-shadow: 0 1px #fff9;
@@ -842,7 +844,7 @@
   font-size: 0.95em;
 }
 .rk-shell[data-live='true'] .rk-fighter {
-  height: min(21cqh, 15cqw);
+  height: min(18.7cqh, 13.8cqw);
 }
 .rk-shell[data-live='true'] .rk-piece i:not(.bird-icon),
 .rk-shell[data-live='true'] .rk-piece b {
@@ -1058,14 +1060,14 @@
     opacity: 1;
   }
 }
-@media (min-height: 520px) {
+@media (min-height: 645px) {
   .rk-extra {
     display: block;
   }
   .rk-details,
   .rk-tally {
-    font-size: 1.1em;
-    line-height: 1.55;
+    font-size: min(1em, 2.92dvh);
+    line-height: 1.34;
   }
   .rk-plan {
     padding: 0.9em;
@@ -1134,5 +1136,757 @@
   }
   to {
     scale: 1;
+  }
+}
+
+/* Core selection and pre-purchase decisions */
+.rk-shell .game-bar {
+  gap: clamp(5px, 1.14vw, 19px);
+}
+/* Keep both actions anchored as the live score grows and the wave label changes. */
+.rk-shell .game-bar button[aria-label='切换战斗速度'] {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.rk-shell .game-bar .game-tools {
+  margin-left: 0;
+}
+.rk-shell .game-bar .rk-restart {
+  color: #fff2bf;
+}
+.rk-bonds button.rk-label {
+  font-weight: 840;
+  gap: 0.24em;
+  background: #ffe68f15;
+}
+.rk-label span {
+  overflow: hidden;
+}
+.rk-label svg:first-child {
+  fill: currentColor;
+}
+.rk-faction[data-lead='true'] .rk-mark {
+  box-shadow: 0 0 0 2px #f8c953;
+}
+.rk-plan .rk-intel[hidden] {
+  display: none;
+}
+.rk-plan .rk-captain {
+  width: 100%;
+  text-align: left;
+  flex: none;
+  background: #e9e6c9;
+  color: #123e33;
+  padding: 0.27em 0.35em;
+  justify-content: flex-start;
+}
+.rk-captain > span {
+  display: grid;
+  gap: 0.08em;
+  flex: 1;
+  white-space: normal;
+  min-width: 0;
+}
+.rk-captain b {
+  font-size: 0.98em;
+}
+@media (max-height: 285px), (max-width: 560px) {
+  .rk-captain > svg:last-child {
+    display: none;
+  }
+  .rk-shell .rk-plan .rk-captain {
+    padding: 0.18em;
+  }
+  .rk-details:not([data-bird]) .rk-shop-focus {
+    display: none;
+  }
+}
+@media (max-height: 260px) {
+  .rk-shell .rk-plan {
+    padding-block: 0.27em;
+    gap: 0.16em;
+  }
+  .rk-shell .rk-intel {
+    padding-block: 0.1em;
+  }
+}
+.rk-captain small {
+  font-size: 0.83em;
+  color: #466354;
+}
+.rk-captain .bird-icon,
+.rk-captain > svg:first-child {
+  width: 2.77em !important;
+  height: 2.77em !important;
+  color: #af7214;
+  fill: #ffd962;
+}
+.rk-details .rk-shop-focus {
+  font-size: 0.84em;
+  line-height: 1.2;
+}
+.rk-details .rk-effect {
+  font-size: 0.94em;
+}
+.rk-details .rk-appoint {
+  background: #f9e5a5;
+  color: #704315;
+  min-height: 2.15em;
+  flex: none;
+}
+.rk-appoint > svg:first-child {
+  fill: #d09324;
+}
+.rk-trade {
+  flex: none;
+}
+.rk-details .rk-prospect {
+  display: flex;
+  justify-content: space-between;
+  color: #22654a;
+  gap: 0.1em;
+  background: #d9ebce;
+  font-size: 0.82em;
+  padding: 0.34em;
+  border-radius: 0.42em;
+}
+.rk-plan .rk-purchase {
+  background: linear-gradient(#ffdf87, #f9b958);
+  color: #4e3315;
+  box-shadow:
+    inset 0 -2px #b48238,
+    0 1px 3px #3f2b1224;
+}
+.rk-offer:has([aria-pressed='true']) {
+  box-shadow:
+    0 0 0 2.6px #ffc95a,
+    0 0 10px #dfa3496b;
+  background: #fff5cb;
+  translate: 0 -2px;
+}
+.rk-offer .rk-check {
+  position: absolute;
+  right: 4%;
+  top: 22%;
+  background: #175c41;
+  color: white;
+  border-radius: 50%;
+  width: 1.34em;
+  height: 1.34em;
+  display: grid;
+  place-items: center;
+}
+.rk-check svg {
+  width: 1em;
+  height: 1em;
+}
+.rk-offer button[data-poor='true'] em {
+  background: #8c6561;
+  color: white;
+}
+.rk-modal .rk-actions button:first-child,
+.rk-modal .rk-modes button[aria-pressed='false'] {
+  background: #ebe8d2;
+  color: #27503c;
+}
+.rk-modal button.rk-relic-reset {
+  position: absolute;
+  right: 1.5em;
+  top: 1em;
+  flex-direction: row;
+  background: #eef0d7;
+  color: #2b4d43;
+  padding: 0.56em 0.84em;
+}
+.rk-core-sheet {
+  width: min(830px, 90vw);
+  max-height: 94dvh;
+  overflow: auto;
+  color: #183e33;
+  background: #fbf7e8;
+  box-shadow: 0 7px 28px #081e1c55;
+  border-radius: 1.32em;
+  padding: 1em 1.26em;
+  display: flex;
+  flex-direction: column;
+  gap: 0.72em;
+}
+.rk-core-sheet > * {
+  flex: none;
+}
+.rk-core-sheet header,
+.rk-core-sheet footer {
+  display: flex;
+  align-items: center;
+  gap: 0.58em;
+}
+.rk-core-sheet h2 {
+  font-size: 1.38em;
+  margin: 0;
+}
+.rk-core-sheet header > svg {
+  color: #965b0c;
+  fill: #ffd26b;
+}
+.rk-core-sheet header span,
+.rk-core-sheet footer span {
+  font-size: 0.96em;
+  color: #3f6455;
+}
+.rk-core-sheet header button {
+  margin-left: auto;
+  min-height: 2.3em;
+  min-width: 2.3em;
+  color: #1d513f;
+  background: #e7e8d4;
+}
+.rk-core-sheet header button svg {
+  width: 1.28em;
+}
+.rk-core-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.54em;
+}
+.rk-core-grid button {
+  position: relative;
+  justify-content: flex-start;
+  background: #fffefa;
+  color: #264133;
+  box-shadow:
+    inset 0 0 0 1px #d1d8bf,
+    0 1px 4px #1029170d;
+  padding: 0.45em 0.7em;
+  gap: 0.63em;
+  text-align: left;
+}
+.rk-core-grid button[aria-pressed='true'] {
+  background: #115e4c;
+  color: #fffde9;
+  box-shadow:
+    inset 0 0 0 2px #eed486,
+    0 2px 6px #1b4c3c26;
+}
+.rk-core-grid button > svg {
+  position: absolute;
+  top: 0.44em;
+  right: 0.5em;
+  height: 1.2em;
+  color: #b07924;
+  fill: #ffdf6e;
+}
+.rk-core-grid .bird-icon {
+  width: min(8vw, 14dvh);
+  filter: drop-shadow(0 2px 2px #40260839);
+}
+.rk-core-grid[data-many='true'] .bird-icon {
+  width: min(7vw, 10dvh);
+}
+.rk-core-grid button span {
+  display: grid;
+  gap: 0.12em;
+}
+.rk-core-grid button b {
+  font-size: 1.08em;
+}
+.rk-core-grid button small {
+  font-weight: 500;
+  opacity: 0.85;
+}
+.rk-core-grid button em {
+  color: #955821;
+  font-size: 0.89em;
+  font-style: normal;
+}
+.rk-core-grid button[aria-pressed='true'] em {
+  color: #ffe38c;
+}
+.rk-core-desc {
+  display: grid;
+  gap: 0.18em;
+  border-left: 0.34em solid;
+  border-radius: 0.4em;
+  background: #e9ecda;
+  padding: 0.56em 0.8em;
+}
+.rk-core-desc span {
+  font-size: 0.94em;
+}
+.rk-core-sheet footer button {
+  flex: none;
+  margin-left: auto;
+  padding: 0 1.24em;
+  min-height: 2.86em;
+  background: #105f4d;
+  color: #fff6cc;
+}
+.rk-core-sheet footer button svg {
+  height: 1.24em;
+  width: 1.24em;
+}
+.rk-crown {
+  position: absolute;
+  top: -5%;
+  left: -7%;
+  width: 1.38em;
+  height: 1.38em;
+  display: grid;
+  place-items: center;
+  background: #ffe190;
+  border: 1px solid #fff6ce;
+  color: #7a470c;
+  border-radius: 50%;
+  box-shadow: 0 1px 2px #492e1573;
+  z-index: 2;
+}
+.rk-crown svg {
+  height: 85%;
+  width: 85%;
+  fill: #ecad27;
+  stroke-width: 1.95;
+}
+.rk-piece[data-core='true']:before {
+  box-shadow:
+    0 0 0 2px #fffddc,
+    0 1px 0 4px #d9950d,
+    0 0 16px #ffd41e;
+}
+.rk-shell[data-live='true'] .rk-piece[data-core='true']:before {
+  animation: rk-crown 1.3s ease-in-out infinite alternate;
+}
+@keyframes rk-crown {
+  to {
+    box-shadow:
+      0 0 0 2px #f9ffcf,
+      0 1px 0 5px #fdb125,
+      0 0 26px #ffe342;
+  }
+}
+.rk-shell .rk-command-burst {
+  display: flex;
+  align-items: center;
+  gap: 0.34em;
+  color: #fff6db;
+  background: #142f35ed;
+  border: 1px solid var(--camp);
+  pointer-events: none;
+}
+.rk-command-burst svg {
+  width: 1.16em;
+  height: 1.16em;
+  fill: #eebe4c;
+  color: #ffec97;
+}
+.rk-shell[data-live='true'] .rk-main {
+  grid-template-columns: 15.4% minmax(0, 1fr) 20.5%;
+}
+.rk-shell .rk-rays {
+  z-index: 1;
+}
+.rk-shell .rk-num {
+  font-weight: 970;
+  font-size: 1.24em;
+  z-index: 2;
+  line-height: 1.12;
+  transform: none;
+  translate: -50% -50%;
+  transform-origin: 50% 50%;
+  /* Older Android WebViews stroke over the fill, obscuring small digits. */
+  text-shadow:
+    0 -0.074em #302320,
+    0.059em -0.059em #302320,
+    0.074em 0 #302320,
+    0.059em 0.059em #302320,
+    0 0.074em #302320,
+    -0.059em 0.059em #302320,
+    -0.074em 0 #302320,
+    -0.059em -0.059em #302320,
+    0 0.13em 0.12em #321b17ae;
+}
+.rk-shell .rk-num[data-strong='true'] {
+  font-size: 1.44em;
+}
+.rk-shell .rk-num[data-award='true'] {
+  color: #ffe788;
+  font-size: 1.36em;
+  background: #513112;
+  z-index: 3;
+  text-shadow: none;
+}
+.rk-shell .rk-fighter[data-hit='true']:not([data-frost='true']) {
+  filter: brightness(1.4) sepia(0.26) drop-shadow(0 0 4px #ffda72);
+}
+.rk-shell .rk-fighter[data-frost='true'] {
+  filter: drop-shadow(0 0 6px #8ed8ff) brightness(1.32) saturate(0.3);
+}
+.rk-live-core {
+  padding: 0.42em 0.38em;
+  border-radius: 0.63em;
+  background: #163f37;
+  color: white;
+  display: grid;
+  gap: 0.36em;
+}
+.rk-live-core > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.26em;
+}
+.rk-live-core .bird-icon {
+  width: 2.46em;
+}
+.rk-live-core span {
+  display: grid;
+  gap: 0.12em;
+}
+.rk-live-core small {
+  color: var(--camp);
+  font-size: 0.83em;
+}
+.rk-energy {
+  height: 0.38em;
+  border-radius: 0.5em;
+  background: #082821;
+  overflow: hidden;
+}
+.rk-live-core .rk-energy {
+  justify-content: flex-start;
+}
+.rk-energy i {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ffc456, #ffefa9);
+}
+.rk-command-tools button {
+  padding: 0;
+  flex: 1;
+  min-height: 2.28em;
+  color: #e7f1ce;
+  background: #335e4c;
+  border-radius: 0.42em;
+  font-size: 0.92em;
+}
+.rk-command-tools button[aria-pressed='true'] {
+  background: #d7e8bd;
+  color: #173d32;
+}
+.rk-command-tools button:last-child {
+  background: #ffcd6b;
+  color: #63400f;
+}
+.rk-command-tools button:last-child:disabled {
+  background: none;
+  color: #f8dc9e;
+  opacity: 1;
+}
+@media (max-height: 575px), (max-width: 950px) {
+  .rk-details .rk-effect {
+    display: none;
+  }
+  .rk-count {
+    display: flex;
+    gap: 0.4em;
+    align-items: baseline;
+    justify-content: center;
+  }
+  .rk-count b {
+    font-size: 1.43em;
+  }
+  .rk-tally > strong {
+    font-size: 1.1em;
+  }
+}
+@media (max-height: 365px), (max-width: 690px) {
+  .rk-shell .game-bar {
+    gap: 0.45em;
+  }
+  .rk-shell .game-bar .rk-restart svg,
+  .rk-shell .game-bar > strong,
+  .rk-bonds .rk-label svg:last-child {
+    display: none;
+  }
+  .rk-core-sheet {
+    padding: 0.76em 0.92em;
+    gap: 0.54em;
+  }
+  .rk-core-grid button {
+    padding: 0.35em 0.46em;
+    font-size: 0.94em;
+  }
+  .rk-shell .rk-card-tit b {
+    font-size: 0.94em;
+  }
+  .rk-core-grid button > svg {
+    display: none;
+  }
+  .rk-details .rk-appoint {
+    min-height: 2em;
+  }
+  .rk-shell .rk-kills {
+    display: none;
+  }
+  .rk-captain .bird-icon,
+  .rk-captain > svg:first-child {
+    width: 2em !important;
+    height: 2em !important;
+  }
+  .rk-live-core {
+    font-size: 0.89em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rk-shell[data-live='true'] .rk-piece[data-core='true']:before {
+    animation: none;
+  }
+}
+
+/* The lower three quarters stay fully available to the player's 7 × 3 flock. */
+.rk-shell[data-live='false'] .rk-board {
+  background-position: 50% 77%;
+  background-size: 100% 148%;
+}
+.rk-shell .rk-grid button.rk-slot[data-in-formation='true'] {
+  background: #88ffb562;
+  box-shadow: inset 0 0 0 1.2px #116651cc;
+}
+.rk-shell .rk-grid button.rk-slot[aria-pressed='true'] {
+  background: #ffe09bdb;
+  box-shadow: inset 0 0 0 2.6px #084b43;
+}
+.rk-shell .game-bar .rk-arrange:not(.btn) {
+  background: #ffdb89;
+  color: #543008;
+  font-weight: 850;
+}
+.rk-scout {
+  height: 24%;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65em;
+  padding: 0 0.32em;
+  pointer-events: none;
+  background: linear-gradient(#81410945, #9c632738);
+  font-size: clamp(10px, 6.3cqh, 17px);
+}
+.rk-scout > span {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100%;
+  gap: 0.08em;
+}
+.rk-scout .rk-invader {
+  height: min(98%, 9.5cqw);
+  filter: drop-shadow(0px 1px 1px #431e0c70);
+}
+.rk-scout small,
+.rk-scout b {
+  font-weight: 800;
+  white-space: nowrap;
+  color: #fff5c6;
+  background: #622e15df;
+  border-radius: 0.55em;
+  font-size: 1em;
+  padding: 0.25em 0.45em;
+  box-shadow: 0 1px 0 #ead58f9c;
+}
+.rk-scout b {
+  background: #0f5045;
+  display: flex;
+  gap: 0.16em;
+  align-items: center;
+}
+.rk-scout b[data-stack] {
+  background: #634694;
+}
+.rk-relay {
+  display: flex;
+  gap: 0.48em;
+  height: clamp(26px, 8.36dvh, 47px);
+  flex-shrink: 0;
+  position: relative;
+}
+.rk-relay > div {
+  background: #052e2ddd;
+  color: #fff5cf;
+  border-radius: 0.65em;
+  position: relative;
+  padding: 0.15em 0.48em 0.28em;
+  display: flex;
+  flex: 1;
+  gap: 0.34em;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.96em;
+  --mark: #96e5b2;
+  box-shadow: inset 0 0 0 1px #fff1;
+}
+.rk-relay > div[data-mode='stack'] {
+  --mark: #edc0ff;
+}
+.rk-relay > div[data-glow='true'] {
+  background: var(--mark);
+  color: #17362d;
+}
+.rk-relay .bird-icon {
+  height: 90%;
+  max-width: 2.54em;
+}
+.rk-relay > div > svg {
+  color: var(--mark);
+  width: 1.28em;
+  height: 1.28em;
+}
+.rk-relay > div[data-glow='true'] > svg {
+  color: inherit;
+}
+.rk-relay .rk-relay-charge {
+  position: absolute;
+  bottom: 0;
+  left: 6%;
+  width: 88%;
+  height: 0.18em;
+  background: #fff2;
+  border-radius: 4px;
+}
+.rk-relay-charge em {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--mark);
+}
+.rk-relay span {
+  font-weight: 760;
+  font-variant-numeric: tabular-nums;
+}
+.rk-shell .rk-command-burst {
+  top: 91%;
+  z-index: 4;
+  opacity: 1;
+  animation: none;
+}
+.rk-shell .game-bar {
+  gap: clamp(4px, 0.69vw, 18px);
+}
+@media (max-width: 1199px) {
+  .rk-shell .game-bar {
+    gap: 0.41em;
+  }
+  .rk-shell .game-bar .rk-restart svg {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .rk-shell .game-bar {
+    gap: 0.38em;
+  }
+  .rk-shell .game-bar .rk-arrange svg {
+    display: none;
+  }
+  .rk-shell .game-bar button:not(.btn, .btn-chip, .game-tool) {
+    padding-inline: 0.54em;
+  }
+  .rk-shell .rk-relay .bird-icon {
+    display: none;
+  }
+  .rk-shell .rk-scout {
+    gap: 0.36em;
+  }
+}
+@media (max-width: 640px) {
+  .rk-shell .game-bar .rk-wave {
+    font-size: 0.94em;
+    padding-inline: 0.47em;
+  }
+  .rk-shell .game-bar .rk-money {
+    font-size: 0.96em;
+  }
+  .rk-shell .game-bar .rk-score svg,
+  .rk-shell .game-bar .rk-money svg {
+    display: none;
+  }
+  .rk-shell .rk-score:before {
+    content: '分';
+    order: 2;
+  }
+  .rk-shell .game-bar .game-tools {
+    gap: 0.31em;
+  }
+}
+.rk-scout small em {
+  font-style: normal;
+  margin-right: 0.12em;
+}
+.rk-scout .rk-invader {
+  align-self: center;
+}
+.rk-shell .rk-scout[data-many='true'] {
+  font-size: clamp(10px, 5.6cqh, 16px);
+  gap: 0.37em;
+}
+.rk-scout[data-many='true'] .rk-invader {
+  height: min(96%, 7.7cqw);
+}
+.rk-scout[data-many='true'] small em {
+  display: none;
+}
+.rk-scout[data-many='true'] small {
+  padding-inline: 0.25em;
+}
+@container (max-width: 438px) {
+  .rk-scout:has(> span:nth-child(3)) small em {
+    display: none;
+  }
+  .rk-shell .rk-scout {
+    gap: 0.32em;
+  }
+  .rk-scout b svg {
+    display: none;
+  }
+}
+@media (max-width: 690px) {
+  .rk-bonds button.rk-faction {
+    padding-inline: 0.28em;
+    gap: 0.23em;
+    letter-spacing: 0;
+  }
+  .rk-shell .rk-bonds {
+    padding-inline: 0.28em;
+  }
+  .rk-shell .rk-faction .rk-mark {
+    width: 1.45em;
+    height: 1.57em;
+  }
+  .rk-shell .rk-faction small {
+    padding-inline: 0.23em;
+  }
+  .rk-shell .game-bar {
+    gap: 0.28em;
+  }
+  .rk-shell .game-bar .rk-wave {
+    font-size: 0.91em;
+    padding-inline: 0.4em;
+  }
+  .rk-shell .game-bar .game-tool.with-text svg {
+    display: none;
+  }
+  .rk-shell .game-bar .game-tool.with-text {
+    padding-inline: 0.2em;
+    min-width: 2.72em;
+  }
+  .rk-shell .game-bar .rk-money svg,
+  .rk-shell .game-bar .rk-score svg {
+    display: none;
+  }
+}
+@media (max-width: 585px) {
+  .rk-shell .game-bar button[aria-label='切换战斗速度'] svg {
+    display: none;
+  }
+  .rk-shell .game-bar button[aria-label='切换战斗速度'] {
+    min-width: 2.62em;
   }
 }

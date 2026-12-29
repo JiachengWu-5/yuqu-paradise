@@ -1,9 +1,4 @@
 import { gameIds, type GameId } from '../platform/types';
-import { readMigration } from '../games/squad/checkpoint';
-import { loadMeadowRun } from '../games/meadow/checkpoint';
-import { loadPlumpRun } from '../games/plump/checkpoint';
-import { loadArkRun } from '../games/arkbirds/checkpoint';
-
 export type ActiveGame = 'lobby' | GameId;
 
 export interface ExitContext {
@@ -38,7 +33,7 @@ export const GAME_REGISTRY: Record<GameId, GameMeta> = {
   flap: { id: 'flap', pause: true, resume: false },
   meadow: { id: 'meadow', pause: true, resume: true },
   plump: { id: 'plump', pause: true, resume: true },
-  survivor: { id: 'survivor', pause: true, resume: false },
+  survivor: { id: 'survivor', pause: true, resume: true },
   rookery: { id: 'rookery', pause: true, resume: true },
   chess: { id: 'chess', pause: true, resume: true },
   arkbirds: { id: 'arkbirds', pause: true, resume: true },
@@ -46,15 +41,24 @@ export const GAME_REGISTRY: Record<GameId, GameMeta> = {
 
 export const VALID_GAMES: ActiveGame[] = ['lobby', ...gameIds];
 
-export function liveExitContext(game: ActiveGame): ExitContext {
-  if (game === 'squad') return { squadCheckpoint: Boolean(readMigration()) };
-  if (game === 'meadow') return { runSave: Boolean(loadMeadowRun()) };
-  if (game === 'plump') return { runSave: Boolean(loadPlumpRun()) };
-  if (game === 'arkbirds') return { runSave: Boolean(loadArkRun()) };
+// Loading the lobby must not evaluate every battle engine. The matching
+// validator has already been downloaded with the active game when Back is pressed.
+export async function liveExitContext(game: ActiveGame, daily = false): Promise<ExitContext> {
+  if (game === 'survivor')
+    return { runSave: Boolean((await import('../games/survivor/checkpoint')).loadSurvival()) };
+  if (game === 'squad')
+    return { squadCheckpoint: Boolean((await import('../games/squad/checkpoint')).readMigration()) };
+  if (game === 'meadow')
+    return { runSave: Boolean((await import('../games/meadow/checkpoint')).loadMeadowRun()) };
+  if (game === 'plump')
+    return { runSave: Boolean((await import('../games/plump/checkpoint')).loadPlumpRun(daily)) };
+  if (game === 'arkbirds')
+    return { runSave: Boolean((await import('../games/arkbirds/checkpoint')).loadArkRun()) };
   return {};
 }
 
-export function exitCopy(game: ActiveGame, ctx: ExitContext = liveExitContext(game)): string {
+export function exitCopy(game: ActiveGame, ctx: ExitContext = {}): string {
+  if (game === 'survivor' && ctx.runSave) return '本局会留在本机，下次从「继续守林」接着玩。';
   if (game === 'rookery') return '重返时从本波布阵继续，保留商店与候补。';
   if (game === 'chess') return '棋谱会自动保留，重返时接着走。';
   if (game === 'watch') return '已保存的照片会留在相册里。';

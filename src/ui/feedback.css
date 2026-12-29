@@ -103,11 +103,19 @@
     1000 clamp(37px, 12.5dvh, 90px) / 1.25 'Microsoft YaHei',
     system-ui,
     sans-serif;
-  -webkit-text-stroke: 0.12em #361a31;
-  paint-order: stroke fill;
+  --stamp-side: #b35124;
+  --stamp-base: #281229;
   text-shadow:
-    0 0.09em #b35124,
-    0 0.14em #281229,
+    0 -0.045em #361a31,
+    0.036em -0.036em #361a31,
+    0.045em 0 #361a31,
+    0.036em 0.036em #361a31,
+    0 0.045em #361a31,
+    -0.036em 0.036em #361a31,
+    -0.045em 0 #361a31,
+    -0.036em -0.036em #361a31,
+    0 0.09em var(--stamp-side),
+    0 0.14em var(--stamp-base),
     0 0.2em 0.29em #05092299;
   color: #ffed95;
   letter-spacing: 0.06em;
@@ -115,10 +123,8 @@
 }
 .vfx-stamp.vfx-stamp-jade .vfx-stamp-title {
   color: #d5fff5;
-  text-shadow:
-    0 0.09em #08776c,
-    0 0.14em #061f31,
-    0 0.2em 0.29em #05092299;
+  --stamp-side: #08776c;
+  --stamp-base: #061f31;
 }
 .vfx-stamp .vfx-stamp-title.long,
 .in-place .vfx-stamp .vfx-stamp-title {

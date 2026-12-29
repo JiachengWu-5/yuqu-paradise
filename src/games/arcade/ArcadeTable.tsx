@@ -1,3 +1,4 @@
+import { useRestart } from '../../ui/Restart';
 import { observe } from '../birds/journal';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
@@ -69,6 +70,7 @@ function Round({
   restart,
 }: Props & { restart: () => void }) {
   const background = useBackground();
+  const replay = useRestart();
   const [panel, setPanel] = useState<'pause' | 'rules' | null>(null);
   const [choosingFlap, pickFlap] = useState(false);
   const cashed = useRef(false);
@@ -82,7 +84,7 @@ function Round({
   const { canvasRef, hud, ready, choose, start } = useArcadeCanvas({
     id: game,
     settings,
-    blocked: !!panel || background || paused,
+    blocked: replay.asking || !!panel || background || paused,
     create,
   });
   const result = hud?.result;
@@ -103,12 +105,12 @@ function Round({
   }, [background, hud?.stage]);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
-      if (event.code !== 'KeyP' || event.repeat || paused || result) return;
+      if (event.code !== 'KeyP' || event.repeat || paused || result || replay.asking) return;
       setPanel((open) => (open ? null : 'pause'));
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [paused, result]);
+  }, [paused, result, replay.asking]);
   const back = () => (hud?.stage === 'ready' || result ? onExitToLobby() : setPanel('pause'));
   const HelpIcon =
     game === 'tower' || game === 'flap' ? MousePointerClick : game === 'slice' ? Sparkles : MoveHorizontal;
@@ -135,6 +137,7 @@ function Round({
         </div>
         <Tool icon={BookOpen} label="玩法" onClick={() => setPanel('rules')} />
         <Tool icon={Settings} label="设置" onClick={onOpenSettings} />
+        {hud?.stage !== 'ready' && replay.button}
         <Tool icon={Pause} label="暂停" onClick={() => setPanel('pause')} />
       </header>
       <div
@@ -252,6 +255,7 @@ function Round({
           onReplay={restart}
         />
       )}
+      {replay.sheet(restart)}
       {panel && (
         <div
           className="modal-backdrop action-modal"
@@ -299,7 +303,7 @@ function Round({
                   玩法
                 </button>
               )}
-              <button type="button" className="btn" onClick={restart}>
+              <button type="button" className="btn" onClick={replay.open}>
                 <RotateCcw />
                 重新开始
               </button>

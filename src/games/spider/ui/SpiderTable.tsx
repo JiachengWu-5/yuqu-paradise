@@ -1,3 +1,4 @@
+import { useRestart } from '../../../ui/Restart';
 import { badge,openingRng,recordDaily,type Challenge } from '../../../platform/daily';
 import { GameStreak } from '../../../ui/GameStreak';
 import { observe } from '../../birds/journal';
@@ -52,6 +53,7 @@ export function SpiderTable(props: SpiderTableProps) {
   const [state, setState] = useState<SpiderState>(() => createSpiderState(1,1,openingRng('spider',daily)));
   const [selected, setSelected] = useState<Pick | null>(null);
   const [hint, setHint] = useState<SpiderHint | null>(null);
+  const replay = useRestart();
   const [modePicker, setModePicker] = useState(false);
   const [message, setMessage] = useState('');
   const [shaking, setShaking] = useState(-1);
@@ -327,7 +329,9 @@ export function SpiderTable(props: SpiderTableProps) {
   return (
     <div className="arc-layout safe-area spider-bg" style={vars}>
       <VfxOverlay event={vfx} />
+      {replay.sheet(() => newGame(), daily ? '回到今天相同的开局，今日最佳成绩会保留。' : '保留所选花色难度，重新发牌。本局不计胜负。')}
       <GameBar {...props}>
+        {replay.button}
         <b className="sp-title">
           <img alt="" src="./art/spider.webp" />
           {daily?badge(daily):'蜘蛛纸牌'}

@@ -1,3 +1,9 @@
+import { useRestart } from '../../../ui/Restart';
+import { TrainerModal } from '../../../ui/TrainerModal';
+import { useCardGameSession, type SessionProps } from '../../../ui/CardGameSession';
+import type { ReactNode } from 'react';
+import { useUnoGame } from '../hooks/useUnoGame';
+import type { UnoState } from '../engine/types';
 import {
   UNO_COLOR_LABELS,
   UNO_COLORS,
@@ -16,6 +22,7 @@ import { VfxOverlay, vfxShakeClass } from '../../../ui/VfxOverlay';
 
 export interface UnoTableProps {
   game: UseUnoGameReturn;
+  restartButton: ReactNode;
   settings: AppSettings;
   balance: number;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
@@ -36,6 +43,7 @@ export function UnoTable({
   settings,
   balance,
   onOpenRules,
+  restartButton,
   onOpenSettings,
   onOpenTrainer,
 }: UnoTableProps) {
@@ -90,6 +98,7 @@ export function UnoTable({
   return (
     <div className="mj-table-layout safe-area colors" style={{'--active':COLOR_HEX[state.activeColor]} as CSSProperties}>
       <GameBar settings={settings} onExitToLobby={game.resetToLobby} onOpenRules={onOpenRules} onOpenSettings={onOpenSettings} onOpenTrainer={onOpenTrainer}>
+        {restartButton}
         <b>经典 UNO</b>
         <span className="color-direction" key={state.direction}><Direction size={16}/>{state.direction===1?'顺时针':'逆时针'}</span>
         <Coins value={balance}/>
@@ -279,5 +288,36 @@ export function UnoTable({
         />
       )}
     </div>
+  );
+}
+
+export function UnoSession(props: SessionProps & { onMatchFinished: (s: UnoState) => void }) {
+  const replay = useRestart();
+  const game = useUnoGame(props.settings, props.onMatchFinished, props.paused || replay.asking);
+  const handleReset = useCardGameSession(game.startMatch, game.resetToLobby, props.onExitToLobby);
+  return (
+    <>
+      <UnoTable
+        restartButton={replay.button}
+        game={{ ...game, resetToLobby: handleReset }}
+        settings={props.settings}
+        balance={props.balance}
+        onUpdateSettings={props.onUpdateSettings}
+        onOpenRules={props.onOpenRules}
+        onOpenSettings={props.onOpenSettings}
+        onOpenTrainer={props.onOpenTrainer}
+      />
+      {props.trainerOpen && (
+        <TrainerModal
+          context="uno"
+          cheats={props.settings.cheats}
+          balance={props.balance}
+          onUpdateCheats={props.onUpdateCheats}
+          onSetBalance={props.onSetBalance}
+          onClose={props.onCloseTrainer}
+        />
+      )}
+      {replay.sheet(game.startMatch)}
+    </>
   );
 }

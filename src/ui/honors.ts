@@ -105,7 +105,7 @@ export function earn(
   const levels = studyIds.map((k) => practice[k].filter(Boolean).length);
   const more: [string, string, number, number][] = [
     ['六境巡护', '六个分区各赢一局', new Set(wins.map((g) => g.group)).size, 6],
-    ['踏遍山河', '完成全部游戏各一局', games.filter((g) => score(g.id)?.played).length, 24],
+    ['踏遍山河', '每款游戏各玩一局，胜负都算', games.filter((g) => score(g.id)?.played).length, 24],
     ['乘风而上', '任意游戏连续获胜', Math.max(0, ...games.map((g) => score(g.id)?.maxStreak ?? 0)), 5],
     ['百战归来', '全馆累计胜局', stats.gamesWon, 100],
     ['晨光初照', '赢得一次每日挑战', Math.max(0, ...days), 1],

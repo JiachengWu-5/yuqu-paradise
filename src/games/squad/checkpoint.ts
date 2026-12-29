@@ -1,3 +1,4 @@
+import { removeKey, saveJson } from '../../platform/save';
 import { toolChoices, validTools, type ToolSlot } from './mounts';
 import { validDeparture, challenges, type Departure, type StationPort } from './station';
 import { type Mods, type Perk, perks, type Stats, teamLimit, weapons } from './gear';
@@ -155,14 +156,6 @@ export function readMigration(): MigrationSave | null {
   }
 }
 export function writeMigration(s: MigrationSave | null) {
-  try {
-    if (s === null) localStorage.removeItem(key);
-    else {
-      if (!validMigration(s)) return false;
-      localStorage.setItem(key, JSON.stringify(s));
-    }
-    return true;
-  } catch {
-    return false;
-  }
+  if (s === null) return removeKey(key);
+  return validMigration(s) && saveJson(key, s);
 }

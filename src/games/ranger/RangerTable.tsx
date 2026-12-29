@@ -1,3 +1,4 @@
+import { useRestart } from '../../ui/Restart';
 import { feat } from '../../platform/milestones';
 import { HelpLayer, Explain, Glossary } from './EffectHelp';
 import { observe } from '../birds/journal';
@@ -229,6 +230,7 @@ export function RangerTable({
   onGameReward,
   onOpenSettings,
 }: MiniGameProps & { best: number }) {
+  const replay = useRestart();
   const [saved, setSaved] = useState(readRun);
   const [run, setRun] = useState<Run | null>(null);
   const [hero, selectHero] = useState(saved?.hero ?? 0);
@@ -294,6 +296,9 @@ export function RangerTable({
     observe('ranger', hero);
     paid.current = false;
     setFlash(null);
+    setFinalFrame(null);
+    project(null);
+    lock.current = 0;
     soundEngine.playCardSnap(4);
     commit(newJourney(hero, settings.difficulty));
   }
@@ -435,9 +440,11 @@ export function RangerTable({
           } as CSSProperties
         }
       >
+        {replay.sheet(begin, <>由{chosen.name}重新带队，重抽初始信物。这会覆盖本次远征的进度，保留图鉴与历史战绩。</>, '重开这次远征？')}
         <div className="rg-shell" inert={!!panel || !!selection || end || !!finalFrame}>
           <header className="rg-bar">
             <Back onClick={onExitToLobby} />
+            {run && replay.button}
             <strong>羽林远征</strong>
             {run ? (
               <>

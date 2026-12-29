@@ -64,10 +64,31 @@ def check_touch(page, game):
         page.locator(".roster-flock button").last.tap()
         page.locator(".roster-paper footer button").tap()
 
+    def restart(confirm="确认重开"):
+        named("重开").tap()
+        named(confirm).wait_for()
+        page.keyboard.press("Escape")
+        named(confirm).wait_for(state="hidden")
+        named("重开").tap()
+        named(confirm).tap()
+        named(confirm).wait_for(state="hidden")
+
     if game == "lobby":
         assert page.locator(".home-group").count() == 6
         assert all(group.locator(".cover-play").count() == 4 for group in page.locator(".home-group").all())
+        page.set_viewport_size({"width": 568, "height": 320})
+        for index, title in enumerate(("常玩", "每日挑战", "残局练习", "勋章墙")):
+            button = page.locator(".home-quick button").nth(index)
+            box = button.bounding_box()
+            assert 0 <= box["x"] <= 568 - box["width"] and box["width"] >= 40
+            button.tap()
+            panel = page.get_by_role("dialog", name="护鸟手册")
+            panel.wait_for()
+            assert title in panel.inner_text()
+            named("关闭").tap()
+        page.set_viewport_size({"width": 844, "height": 390})
         page.locator(".home-quick button").nth(1).tap()
+        page.wait_for_selector(".club-daily article")
         assert page.locator(".club-daily article").count() == 4
         named("勋章墙").tap()
         assert page.locator(".medal-wall button").count() == 36
@@ -93,18 +114,77 @@ def check_touch(page, game):
         page.locator(".sv-captain").tap()
         pick_last()
         assert "鹌鹑" in page.locator(".sv-captain").inner_text()
+        page.locator(".sv-launch").tap()
+        page.wait_for_timeout(650)
+        named("暂停").tap()
+        page.wait_for_selector(".sv-rest")
+        read = "JSON.parse(localStorage.getItem('yuqu.survivor.run.v1'))?.state?.time"
+        page.wait_for_function(read + " > 0")
+        elapsed = page.evaluate(read)
+        page.locator(".sv-rest button", has_text="返回营地").tap()
+        page.locator(".sv-resume").tap()
+        page.wait_for_selector(".sv-meter")
+        assert page.evaluate(read) >= elapsed
+        restart()
+        page.wait_for_selector(".sv-meter")
     elif game == "chess":
         named("开始对局").tap()
+        assert page.locator(".ch-board .ch-sculpture").count() == 32
+        named("切换棋子样式").tap()
+        assert page.locator(".ch-board .ch-sculpture").count() == 0
+        named("切换棋子样式").tap()
         for square in ("e2", "e4"):
             page.locator(f'[data-square="{square}"]').tap()
         page.wait_for_function("document.querySelector('.ch-history')?.innerText.includes('e4')")
+        named("重开对局").tap()
+        page.locator(".ch-new").tap()
+        assert "e4" not in page.locator(".ch-history").inner_text()
     elif game == "rookery":
-        page.locator(".rk-deck .rk-offer").first.locator("button").first.tap()
+        def read():
+            return page.evaluate("JSON.parse(localStorage.getItem('yuqu.rookery.1'))")
+
+        offers = page.locator(".rk-deck .rk-offer button")
+        before = read()
+        offers.first.tap()
+        page.locator(".rk-purchase").wait_for()
+        assert before == read(), "Inspecting the shop spent currency"
+        named("盟约核心").tap()
+        choices = page.locator(".rk-core-grid button")
+        assert choices.count() == 6
+        choices.nth(1).tap()
+        assert before == read()
+        page.locator(".rk-core-sheet footer button").tap()
+        page.wait_for_function("JSON.parse(localStorage.getItem('yuqu.rookery.1')).gold === 7")
+        state = read()
+        assert state["slots"][state["core"]]["bird"] == 2
+        offers.first.tap()
+        page.locator(".rk-purchase").tap()
+        assert read()["gold"] == 6
+        assert page.locator(".rk-grid .rk-slot").count() == 21
+        offers.first.tap()
+        page.locator(".rk-purchase").tap()
+        before = read()
+        named("组阵与叠放").tap()
+        named("排成人字阵").tap()
+        named("叠放").tap()
+        page.locator('[data-square-id="9"]').tap()
+        page.locator('[data-square-id="3"]').tap()
+        assert "双羽齐射" in page.locator(".rfm-role[data-role=stackCore]").inner_text()
+        assert read() == before, "A preview changed the stored lineup"
+        named("撤销").tap()
+        named("应用布阵").tap()
+        assert page.locator(".rk-grid .rk-slot[data-in-formation=true]").count() == 3
         page.locator(".rk-roll button").first.tap()
         page.locator(".rk-roll button").last.tap()
-        page.locator(".rk-go").tap()
+        page.locator(".rk-go:enabled").tap()
+        page.wait_for_selector(".rk-live-core")
+        named("自动释放核心技").tap()
+        named("释放核心技").wait_for()
+        page.wait_for_selector('.rk-rays[width]')
         page.locator(".rk-tally .plan-pause").tap()
         assert page.locator(".rk-shell").get_attribute("data-pause") == "true"
+        restart()
+        assert not any(read()["slots"]) and read()["gold"] == 8
     elif game in {"arkbirds", "meadow"}:
         ark = game == "arkbirds"
         canvas = page.locator("canvas")
@@ -157,6 +237,11 @@ def check_touch(page, game):
         named("继续战斗").press("Enter")
         named("战术暂停").click()
         assert named("继续战斗").is_visible()
+        restart()
+        assert named("开始战斗").is_visible()
+        assert page.evaluate("k=>!JSON.parse(localStorage.getItem(k))?.state?.elapsed", key)
+    elif game in {"doudizhu", "xiangqi", "uno", "spider", "lianliankan", "trio"}:
+        restart()
 
 
 def check(base: str, captures: Path | None, touch: bool = False) -> None:
@@ -179,7 +264,15 @@ def check(base: str, captures: Path | None, touch: bool = False) -> None:
         page = context.new_page()
         page.set_default_timeout(20000)
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.on("requestfailed", lambda request: errors.append((request.url, request.failure)))
+        pending = set()
+        page.on("request", lambda request: pending.add(request))
+        page.on("requestfinished", lambda request: pending.discard(request))
+
+        def failed(request):
+            pending.discard(request)
+            errors.append((page.url, request.url, request.failure))
+
+        page.on("requestfailed", failed)
         page.on("response", lambda response: errors.append((response.url, response.status))
                 if response.status >= 400 else None)
         page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
@@ -250,6 +343,13 @@ def check(base: str, captures: Path | None, touch: bool = False) -> None:
                 page.screenshot(path=captures / (game + ".png"))
             if touch:
                 check_touch(page, game)
+                # New birds can start loading an atlas during a tap. Allow the
+                # browser to decode the result before navigating to another game.
+                page.wait_for_timeout(160)
+                for _ in range(50):
+                    if not any(r.resource_type in {"image", "script", "stylesheet"} for r in pending):
+                        break
+                    page.wait_for_timeout(80)
             print("OK", game, flush=True)
         for retired in ["dressup", "bricks"]:
             page.goto(base + "?demo=" + retired)

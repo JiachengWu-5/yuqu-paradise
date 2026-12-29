@@ -1,3 +1,4 @@
+import { useRestart } from '../../ui/Restart';
 import { useEffect, useRef, useState } from 'react';
 import {
   Aperture,
@@ -152,7 +153,8 @@ export function WatchTable({
   const [receipt, feedback] = useState<Response | null>(null);
   const [panel, open] = useState<Panel>(null);
   const background = useBackground();
-  const stopped = !!panel || paused || background;
+  const replay = useRestart();
+  const stopped = !!panel || paused || background || replay.asking;
   const guard = useRef(false);
   const spot = findHabitat(selected);
   const site = habitats[spot];
@@ -230,8 +232,10 @@ export function WatchTable({
   const goBack = () => (tour && !complete ? open('pause') : onExitToLobby());
   return (
     <div className="wt safe-area">
+      {replay.sheet(() => { home(); depart(); }, '从头开始本次拍摄，保留已存入相册的照片。')}
       <header className="wt-top">
         <Back onClick={goBack} />
+        {tour && !complete && !receipt && replay.button}
         <h1>
           <Aperture />
           林间快门

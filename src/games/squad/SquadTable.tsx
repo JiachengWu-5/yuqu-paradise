@@ -1,3 +1,4 @@
+import { useRestart } from '../../ui/Restart';
 import {readLineups,rememberLineup,setShortcut} from '../birds/lineup';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
@@ -582,6 +583,7 @@ function Run({
   onExitToLobby,
   again,
 }: Props & { again: () => void }) {
+  const replay = useRestart();
   const bg = useBackground();
   const [resume] = useState(readMigration);
   const [camp, sync] = useState(stationPort.read);
@@ -598,7 +600,7 @@ function Run({
   } = useArcadeCanvas({
     id: 'squad',
     settings,
-    blocked: bg || paused || !!panel,
+    blocked: bg || paused || replay.asking || !!panel,
     create: (setup) =>
       new Squad(setup, recordBird, readGuide(), {
         save: resume,
@@ -614,7 +616,7 @@ function Run({
     if (!waiting && hud) observe('squad', hud.leader, hud.guide, ...hud.allies);
   }, [waiting, hud?.leader, hud?.guide, hud?.allies]);
   const draft = hud?.stage === 'choice';
-  const blocked = !!panel || !!result || paused;
+  const blocked = replay.asking || !!panel || !!result || paused;
   const paid = useRef(false);
   const reward = (result?.coins ?? 0) * settings.cheats.multiplierBoost;
   useEffect(() => {
@@ -631,20 +633,22 @@ function Run({
   }, [bg, hud?.stage]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.code === 'KeyP' && !e.repeat && !paused && !waiting && !result)
+      if (e.code === 'KeyP' && !e.repeat && !paused && !waiting && !result && !replay.asking)
         setPanel((p) => (p ? null : 'pause'));
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [paused, result, waiting]);
+  }, [paused, result, waiting, replay.asking]);
   const back = () => (waiting ? onExitToLobby() : setPanel('pause'));
   const closeGuide = () => setPanel(waiting ? null : 'pause');
   const mods = Object.keys(hud?.mods ?? {}) as Perk[];
   return (
     <div className={'sq-screen' + (waiting ? ' prepare' : '')}>
+      {replay.sheet(again, hud?.campaign ? '回到整备页，可重新选择阵容。保留护鸟站和最近的迁徙存档。' : '返回整备页，重新挑选队伍和难度。本局不计胜负，保留护鸟站进度。')}
       <div className="sq-layout" inert={blocked} aria-hidden={blocked ? true : undefined}>
         <header className="sq-head action-top">
           <Back onClick={back} />
+          {!waiting && replay.button}
           {waiting ? (
             <>
               <button
@@ -901,7 +905,7 @@ function Run({
                     大厅
                   </button>
                   {!waiting && (
-                    <button onClick={again}>
+                    <button onClick={replay.open}>
                       <RotateCcw />
                       重开
                     </button>

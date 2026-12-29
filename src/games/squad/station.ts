@@ -1,3 +1,4 @@
+import { saveJson } from '../../platform/save';
 import { speciesNames } from '../birds/species';
 import { signature, pinSlots } from './signals';
 import { readGuide } from './birds';
@@ -158,12 +159,7 @@ export const stationPort: StationPort = {
   },
   write(s) {
     if (!validStation(s)) return false;
-    try {
-      localStorage.setItem(stationKey, JSON.stringify(s));
-      return true;
-    } catch {
-      return false;
-    }
+    return saveJson(stationKey, s);
   },
 };
 export function depart(s: Station): Departure {

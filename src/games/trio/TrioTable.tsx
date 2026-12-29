@@ -1,4 +1,4 @@
-import { badge,openingRng,recordDaily } from '../../platform/daily';
+import { badge,withDailyDraw,recordDaily } from '../../platform/daily';
 import { observe } from '../birds/journal';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
@@ -29,7 +29,8 @@ type Flight = { key: number; id: number; triple: boolean; style: CSSProperties }
 const tips = ['选无遮挡的亮牌', '相同的三只一起放飞', '槽里最多暂留六只'];
 export function TrioTable(props: MiniGameProps & { best: number }) {
   const { daily,settings, best, onGameReward, onExitToLobby } = props;
-  const [board, setBoard] = useState(() => deal(daily?(daily.hard?'hard':'easy'):settings.difficulty,openingRng('trio',daily)));
+  const startBoard = (level: Level) => withDailyDraw('trio',daily,rng=>deal(level,rng));
+  const [board,setBoard] = useState(()=>startBoard(daily?(daily.hard?'hard':'easy'):settings.difficulty));
   const [note, notify] = useState('点击亮牌，集齐三只');
   const [shine, light] = useState(-1);
   const [denied, deny] = useState(-1);
@@ -80,7 +81,7 @@ export function TrioTable(props: MiniGameProps & { best: number }) {
     history.current = [];
     paid.current = false;
     notify('点击亮牌，集齐三只');
-    setBoard(deal(d,openingRng('trio',daily)));
+    setBoard(startBoard(d));
     setFlash(null);
     deny(-1);
     light(-1);
@@ -165,7 +166,7 @@ export function TrioTable(props: MiniGameProps & { best: number }) {
   function remix() {
     if (!board.shuffles) return;
     history.current.push(board);
-    setBoard(shuffleRemaining(board));
+    setBoard(withDailyDraw('trio',daily,rng=>shuffleRemaining(board,rng),board.dailyCursor));
     light(-1);
     deny(-1);
     notify('重排后仍有解');
@@ -288,9 +289,9 @@ export function TrioTable(props: MiniGameProps & { best: number }) {
               <Shuffle />
               洗牌 ×{board.shuffles}
             </button>
-            <button className="btn" onClick={() => request(level)}>
+            <button className="btn" data-restart onClick={() => confirm(level)}>
               <RefreshCw />
-              换一局
+              重开
             </button>
           </aside>
         </main>
@@ -307,7 +308,7 @@ export function TrioTable(props: MiniGameProps & { best: number }) {
         </div>
       ))}
       {(info || change) && (
-        <div className="modal-backdrop" role="dialog" aria-modal aria-label={info ? '玩法' : '换一局'}>
+        <div className="modal-backdrop" role="dialog" aria-modal aria-label={info ? '玩法' : '重开'}>
           <section className="modal-card tr-guide">
             <div className="modal-header">
               <h2 className="modal-title">{info ? '鸟了个鸟 · 七格放飞' : '重新发牌？'}</h2>
@@ -342,7 +343,7 @@ export function TrioTable(props: MiniGameProps & { best: number }) {
             <div className="modal-footer">
               <button className="btn btn-gold" onClick={() => (info ? close() : reset(change!))}>
                 <Check />
-                {info ? '知道了' : '重新发牌'}
+                {info ? '知道了' : '确认重开'}
               </button>
             </div>
           </section>

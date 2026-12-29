@@ -175,8 +175,9 @@ describe('羽林远征', () => {
   });
   it('offers fresh opening relics and saves the identical options before equipping', () => {
     storage();
-    const a = newJourney(0, 'easy'),
-      b = newJourney(0, 'easy');
+    // Same seed makes sure the previous-offer exclusion actually does the work.
+    const a = newJourney(0, 'easy', 1),
+      b = newJourney(0, 'easy', 1);
     expect(a.stage).toBe('opening');
     expect(new Set([...a.trinkets, ...b.trinkets])).toHaveLength(6);
     saveRun(a);
@@ -188,6 +189,20 @@ describe('羽林远征', () => {
       expect(route.pack.some((c) => c.bird === bondedBird(a.trinkets[i]))).toBe(true);
     }
     expect(depart(1, 'hard', 78)).toEqual(depart(1, 'hard', 78));
+  });
+  it('saves the rare heron opening and requires resolving its gift instead of ordinary gear', () => {
+    storage();
+    const rare = newJourney(0, 'easy', 35);
+    expect(rare.route?.event).toBe(24);
+    expect(saveRun(rare)).toBe(true);
+    const loaded = readRun()!;
+    expect(loaded).toEqual(rare);
+    expect(advance(loaded, { type: 'equip', i: 0 })).toBe(loaded);
+    const next = advance(loaded, { type: 'story', i: 1 });
+    expect(next.stage).toBe('path');
+    expect(next.route?.event).toBe(-1);
+    expect(next.gold).toBe(loaded.gold + 50);
+    expect(next.trinkets).toEqual([]);
   });
   it('rewards both thick flock and thin deck specializations', () => {
     const large = startRun(14, 'easy', 1),

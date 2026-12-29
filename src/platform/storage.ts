@@ -26,6 +26,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   baseScore: 20,
   powerMode: 'standard',
   soundEnabled: true,
+  classicChess: false,
   bgmEnabled: true,
   hapticsEnabled: true,
   hapticStrength: 'normal',

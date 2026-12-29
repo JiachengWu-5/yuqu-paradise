@@ -931,10 +931,10 @@
   .rf-bar > b small {
     display: none;
   }
-  .rf-tools .game-tool.with-text span {
+  .rf-tools .game-tool.with-text:not([aria-label="重开"]) span {
     display: none;
   }
-  .rf-tools .game-tool.with-text {
+  .rf-tools .game-tool.with-text:not([aria-label="重开"]) {
     width: var(--control);
     padding: 0;
     justify-content: center;

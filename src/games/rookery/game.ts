@@ -1,10 +1,24 @@
 import { birdArts } from '../birds/skills';
 import { findHabitat, habitats } from '../birds/species';
 export const rookeryKey = 'yuqu.rookery.1';
-export const ROUNDS = 12,
-  COLS = 6,
-  FIELD = 12,
-  BENCH = 6;
+import {
+  BENCH,
+  COLS,
+  FIELD,
+  SLOT_COUNT,
+  bench,
+  contiguous,
+  designations,
+  deployedIds,
+  fieldSlots,
+  isBench,
+  onField,
+  packSlots,
+  trackRoles,
+} from './board';
+import { parseJson, readRaw } from '../../platform/save';
+export { BENCH, COLS, FIELD } from './board';
+export const ROUNDS = 12;
 export const jobs = [
   { name: '重卫', hp: 168, power: 15, reach: 1.23, delay: 1, effect: '嘲讽邻敌并为自己加盾', icon: '盾' },
   { name: '游隼', hp: 96, power: 22, reach: 1.36, delay: 0.81, effect: '绕后突击，追击残血', icon: '袭' },
@@ -41,6 +55,17 @@ export const banners = [
 ] as const;
 export const bannerText = (count: number) =>
   count >= 6 ? '大盟约⁺' : count >= 4 ? '大盟约' : count >= 2 ? '小盟约' : '未缔约';
+// The core is a particular piece, not every copy of a species. Its habitat
+// supplies the command; the normal 2/4/6 pacts remain available to mixed flocks.
+export const commands = [
+  { name: '潮汐守望', effect: '全队加盾，水浪击退敌群', starter: 0 },
+  { name: '春风回响', effect: '全队回血并解除控制，伤势最重者获得护盾', starter: 2 },
+  { name: '落日爆羽', effect: '重击最强敌人，火羽溅射周围', starter: 5 },
+  { name: '百鸟和鸣', effect: '全队加速并提前发动下一次绝技', starter: 16 },
+  { name: '霜海凝时', effect: '冰封全场，对每个敌人造成伤害', starter: 19 },
+  { name: '疾风连斩', effect: '连续追击残血，击退后转向下一人', starter: 7 },
+] as const;
+
 export const sigils = [
   ['春水', '开战时全队加 22% 护盾'],
   ['余响', '首次绝技提前两击'],
@@ -95,6 +120,10 @@ export type Rookery = {
   points?: number;
   difficulty: number;
   focus: number;
+  core?: number;
+  flight?: number;
+  stackCore?: number;
+  autoCore?: boolean;
   slots: (Token | null)[];
   shop: number[];
   lock: boolean;
@@ -108,8 +137,9 @@ export const totalPoints = (s: Rookery) => s.points ?? s.victories * 500;
 export const rankFactor = (r: number) => [0, 1, 1.85, 3.25][r];
 export const strength = (bird: number, rank: number) =>
   rankFactor(rank) * (1 + 0.22 * (flock[bird].cost - 1));
+export const maxHealth = (job: number, scale: number) => Math.round(jobs[job].hp * scale * 1.8);
 export const capacity = (s: Rookery) => Math.min(9, s.level + (s.relics.includes(5) ? 1 : 0));
-export const deployed = (s: Rookery) => s.slots.slice(0, FIELD).filter((t): t is Token => !!t);
+export const deployed = (s: Rookery) => deployedIds(s).map((i) => s.slots[i]!);
 export const xpCost = (level: number) => 4 + (level - 3) * 2;
 export const price = (t: Token) => flock[t.bird].cost * [0, 1, 3, 8][t.rank];
 export const interest = (s: Rookery) => Math.min(4, Math.floor(s.gold / 5));
@@ -118,6 +148,57 @@ export function synergy(s: Rookery) {
   const ids = [...new Set(deployed(s).map((t) => t.bird))];
   return habitats.map((_, i) => ids.filter((id) => flock[id].habitat === i).length);
 }
+export function coreIndex(s: Rookery, preferredCamp = -1) {
+  if (s.core != null && onField(s.core) && s.slots[s.core]) return s.core;
+  // Also upgrades 3.6.0 saves, without changing pieces or the shop.
+  let best = -1,
+    score = -1;
+  for (const at of fieldSlots) {
+    const t = s.slots[at];
+    if (!t) continue;
+    const weight = t.rank * 10 + flock[t.bird].cost + (flock[t.bird].habitat === preferredCamp ? 100 : 0);
+    if (weight > score) {
+      score = weight;
+      best = at;
+    }
+  }
+  return best;
+}
+function track(s: Rookery) {
+  const refs = trackRoles(s);
+  refs[0] = s.slots[coreIndex(s)];
+  return refs;
+}
+function reposition(s: Rookery, refs: (Token | null | undefined)[]) {
+  packSlots(s, refs);
+  s.core = coreIndex(s, refs[0] ? flock[refs[0].bird].habitat : -1);
+}
+export function appoint(s: Rookery, at: number) {
+  if (s.offers.length || outcome(s) || !onField(at) || !s.slots[at]) return false;
+  s.core = at;
+  s.focus = -1;
+  return true;
+}
+export const commandTier = (different: number) => Math.min(3, Math.floor(different / 2));
+export const commandBonus = (different: number) => [0, 15, 35, 55][commandTier(different)];
+
+// Optional opening, priced exactly like the ordinary one-coin shop offers.
+// Filling the initial shop from the chosen camp is only possible on an empty start.
+export function hireStarter(s: Rookery, camp: number) {
+  if (s.round !== 1 || s.slots.some(Boolean) || s.offers.length || s.gold < 1 || !commands[camp]) return -1;
+  const id = commands[camp].starter;
+  s.shop[0] = id;
+  const at = buy(s, 0);
+  if (at < 0) return -1;
+  appoint(s, at);
+  s.lock = false;
+  deal(s, 'camp');
+  // At least one new species, so the lesser pact can always be reached.
+  const ally = flock.filter((b) => b.habitat === camp && b.id !== id && b.cost === 1);
+  s.shop[0] = ally[Math.floor(random(s) * ally.length)].id;
+  return at;
+}
+
 function random(s: Rookery) {
   s.seed = (Math.imul(s.seed, 1664525) + 1013904223) >>> 0;
   return s.seed / 4294967296;
@@ -125,9 +206,11 @@ function random(s: Rookery) {
 const pick = (s: Rookery, pool: number[]) => pool[Math.floor(random(s) * pool.length)];
 export function focusOf(s: Rookery) {
   if (s.focus >= 0) return s.focus;
+  const core = s.slots[coreIndex(s)];
+  if (core) return flock[core.bird].habitat;
   const count = synergy(s);
   const most = Math.max(...count);
-  const owned = [...deployed(s), ...s.slots.slice(FIELD).filter((t): t is Token => !!t)];
+  const owned = [...deployed(s), ...s.slots.slice(FIELD, FIELD + BENCH).filter((t): t is Token => !!t)];
   const first = owned.find((t) => count[flock[t.bird].habitat] === most);
   return first ? flock[first.bird].habitat : flock[s.shop.find((id) => id >= 0) ?? 0].habitat;
 }
@@ -180,7 +263,11 @@ export function startRookery(difficulty = 1, seed = Math.floor(Math.random() * 0
     victories: 0,
     difficulty,
     focus: -1,
-    slots: Array(FIELD + BENCH).fill(null),
+    core: -1,
+    flight: -1,
+    stackCore: -1,
+    autoCore: true,
+    slots: Array(SLOT_COUNT).fill(null),
     shop: [],
     lock: false,
     relics: [],
@@ -223,51 +310,75 @@ export function canBuy(s: Rookery, index: number) {
     !!flock[id] &&
     !s.offers.length &&
     s.gold >= flock[id].cost &&
-    (matches(s, id).length >= 2 || s.slots.slice(FIELD).includes(null) || deployed(s).length < capacity(s))
+    (matches(s, id).length >= 2 || bench.some((k) => !s.slots[k]) || deployed(s).length < capacity(s))
   );
 }
 export function buy(s: Rookery, index: number) {
   if (!canBuy(s, index)) return -1;
   const id = s.shop[index],
     def = flock[id];
+  const refs = track(s);
+  const prior = s.slots.slice();
+  const merged = new Set<Token>();
   s.gold -= def.cost;
   s.shop[index] = -1;
-  const back = def.job >= 2;
   let at = -1,
     rank = 1;
-  // A purchased third copy merges before checking for a free bench space.
+  // A third copy merges before checking bench space. A role assigned to either
+  // input follows the promoted bird, even in a second promotion on the same buy.
   while (rank < 3) {
     const found = matches(s, id, rank);
     if (found.length < 2) break;
-    if (at < 0 || found[0] < at) at = found[0];
-    for (const k of found) s.slots[k] = null;
+    const kept = found.sort((a, b) => Number(isBench(a)) - Number(isBench(b))).slice(0, 2);
+    if (at < 0 || (isBench(at) && kept.some(onField))) at = kept[0];
+    for (const i of kept) {
+      merged.add(s.slots[i]!);
+      s.slots[i] = null;
+    }
     rank++;
+  }
+  const carries = refs.find((t) => t && merged.has(t));
+  if (carries) {
+    const where = prior.indexOf(carries);
+    if (onField(where)) at = where;
   }
   if (at < 0) {
     if (deployed(s).length < capacity(s)) {
-      const order = [2, 3, 1, 4, 0, 5];
-      at = order
-        .concat(order.map((i) => i + COLS))
-        .map((i) => (back ? (i + COLS) % FIELD : i))
-        .find((i) => !s.slots[i])!;
-    } else at = s.slots.indexOf(null, FIELD);
+      const middle = [3, 2, 4, 1, 5, 0, 6];
+      const rows = def.job >= 2 ? [2, 1, 0] : [0, 1, 2];
+      const normal = rows.flatMap((r) => middle.map((i) => i + r * COLS));
+      // Give the very first recruits a visible flight path. A manually moved
+      // leader is never moved back to complete a preset.
+      const opening = deployed(s).length === 0 ? [3] : s.slots[3] ? [9, 11, 15, 19] : [];
+      at = [...opening, ...normal].find((i) => !s.slots[i])!;
+    } else at = bench.find((i) => !s.slots[i])!;
   }
   s.points = totalPoints(s) + promotionBonus(rank);
-  s.slots[at] = { bird: id, rank };
-  return at;
+  const added = { bird: id, rank };
+  s.slots[at] = added;
+  reposition(
+    s,
+    refs.map((t) => (t && merged.has(t) ? added : t)),
+  );
+  return s.slots.indexOf(added);
 }
 export function swap(s: Rookery, a: number, b: number) {
   if (!s.slots[a] || s.offers.length || a === b || !Number.isInteger(b) || b < 0 || b >= s.slots.length)
     return false;
-  if (b < FIELD && a >= FIELD && !s.slots[b] && deployed(s).length >= capacity(s)) return false;
+  if (!s.slots[b] && b >= FIELD + BENCH) return false;
+  if (onField(b) && isBench(a) && !s.slots[b] && deployed(s).length >= capacity(s)) return false;
+  const refs = track(s);
   [s.slots[a], s.slots[b]] = [s.slots[b], s.slots[a]];
+  reposition(s, refs);
   return true;
 }
 export function sell(s: Rookery, i: number) {
   const t = s.slots[i];
   if (!t || s.offers.length || s.slots.filter(Boolean).length === 1) return false;
+  const refs = track(s);
   s.gold += price(t);
   s.slots[i] = null;
+  reposition(s, refs);
   return true;
 }
 export function claim(s: Rookery, i: number) {
@@ -301,7 +412,7 @@ export function settleRound(s: Rookery, won: boolean, kills = 0) {
       );
   }
 }
-export function validRookery(v: unknown): v is Rookery {
+function validCurrent(v: unknown): v is Rookery {
   try {
     const s = v as Rookery;
     const ok = (x: number, min: number, max: number) => Number.isInteger(x) && x >= min && x <= max;
@@ -328,7 +439,13 @@ export function validRookery(v: unknown): v is Rookery {
       s.relics.length + Number(s.offers.length > 0) === Math.floor((s.round - 1) / 3) &&
       [...s.relics, ...s.offers].every((t, i, a) => ok(t, 0, 8) && a.indexOf(t) === i) &&
       Array.isArray(s.slots) &&
-      s.slots.length === FIELD + BENCH &&
+      s.slots.length === SLOT_COUNT &&
+      contiguous(s.slots) &&
+      designations.every((k) => {
+        const i = s[k];
+        return i === undefined || i === -1 || (onField(i) && !!s.slots[i]);
+      }) &&
+      (s.autoCore === undefined || typeof s.autoCore === 'boolean') &&
       s.slots.every((t) => t === null || (t && ok(t.bird, 0, 71) && ok(t.rank, 1, 3))) &&
       deployed(s).length <= capacity(s)
     );
@@ -336,11 +453,47 @@ export function validRookery(v: unknown): v is Rookery {
     return false;
   }
 }
-export function restoreRookery() {
-  try {
-    const s = JSON.parse(localStorage.getItem(rookeryKey) ?? 'null');
-    return validRookery(s) ? s : null;
-  } catch {
-    return null;
+// 3.6.0 used two rows of six with six reserve slots. Leave the original
+// front/back rows and all bench positions intact and insert an empty middle row.
+export function decodeRookery(v: unknown): Rookery | null {
+  let candidate = v;
+  if (v && typeof v === 'object' && 'slots' in v && Array.isArray(v.slots) && v.slots.length === 18) {
+    const old = v as Rookery;
+    const migrate = (i: number) => (i >= 12 ? FIELD + i - 12 : i < 6 ? i : i - 6 + 2 * COLS);
+    const slots = Array(SLOT_COUNT).fill(null);
+    old.slots.forEach((t, i) => {
+      slots[migrate(i)] = t;
+    });
+    const upgraded = { ...old, slots };
+    for (const k of designations) {
+      const i = old[k];
+      if (i == null || i === -1) continue;
+      if (!Number.isInteger(i) || i < 0 || i >= 12) return null;
+      upgraded[k] = migrate(i);
+    }
+    candidate = upgraded;
   }
+  if (!validCurrent(candidate)) return null;
+  return { ...candidate, core: coreIndex(candidate), autoCore: candidate.autoCore ?? true };
+}
+export const validRookery = (v: unknown) => !!decodeRookery(v);
+export const restoreRookery = () => decodeRookery(parseJson(readRaw(rookeryKey)));
+
+// Use the real merge and auto-placement rules for the shop preview. A shortfall
+// affects the purchase button, not the ability to read the card.
+export function offerPreview(s: Rookery, index: number) {
+  const id = s.shop[index],
+    card = flock[id];
+  if (!card || s.offers.length) return null;
+  const next = { ...s, slots: [...s.slots], shop: [...s.shop], gold: Math.max(card.cost, s.gold) };
+  const at = buy(next, index);
+  return {
+    at,
+    rank: at >= 0 ? next.slots[at]!.rank : 1,
+    before: synergy(s)[card.habitat],
+    after: synergy(next)[card.habitat],
+    missing: Math.max(0, card.cost - s.gold),
+    left: s.gold - card.cost,
+    core: at >= 0 && next.core === at,
+  };
 }

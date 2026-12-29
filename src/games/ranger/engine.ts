@@ -1,3 +1,4 @@
+import { removeKey, saveJson } from '../../platform/save';
 import { readPhotos } from '../watch/engine';
 import {
   newRoute,
@@ -384,7 +385,7 @@ export function depart(hero: number, d: Difficulty, seed?: number, previous: num
   return r;
 }
 const previousKey = 'qingyi.ranger.lastOffers';
-export function newJourney(hero: number, d: Difficulty) {
+export function newJourney(hero: number, d: Difficulty, seed?: number) {
   let previous: number[] = [];
   try {
     const ids = JSON.parse(localStorage.getItem(previousKey) ?? '[]');
@@ -392,12 +393,8 @@ export function newJourney(hero: number, d: Difficulty) {
   } catch {
     /* optional local history */
   }
-  const r = expedition(hero, d, undefined, previous);
-  try {
-    localStorage.setItem(previousKey, JSON.stringify(r.trinkets.map(bondedBird)));
-  } catch {
-    /* optional */
-  }
+  const r = expedition(hero, d, seed, previous);
+  saveJson(previousKey, r.trinkets.map(bondedBird));
   return r;
 }
 export const returnVisit = (r: Run, option: Choice) =>
@@ -1619,9 +1616,8 @@ export function restoreRun(value: unknown): Run | null {
 export function saveRun(r: Run | null) {
   try {
     if (r) recordBook(r);
-    if (!r || r.stage === 'lost' || r.stage === 'won') localStorage.removeItem(saveKey);
-    else localStorage.setItem(saveKey, JSON.stringify(r));
-    return true;
+    if (!r || r.stage === 'lost' || r.stage === 'won') return removeKey(saveKey);
+    return saveJson(saveKey, r);
   } catch {
     return false;
   }

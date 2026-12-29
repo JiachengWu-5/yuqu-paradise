@@ -1,17 +1,12 @@
 import { lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { getRole, type GameState } from './games/doudizhu/engine/types';
-import { useDouDizhuGame } from './games/doudizhu/hooks/useDouDizhuGame';
 import { RulesModal } from './games/doudizhu/ui/RulesModal';
 import { isAction } from './games/arcade/catalog';
 import type { MahjongState } from './games/mahjong/engine/types';
-import { useMahjongGame } from './games/mahjong/hooks/useMahjongGame';
 import { MahjongRulesModal } from './games/mahjong/ui/MahjongRulesModal';
-import { MahjongTutorialModal } from './games/mahjong/ui/MahjongTutorialModal';
 import type { UnoState } from './games/uno/engine/types';
-import { useUnoGame } from './games/uno/hooks/useUnoGame';
 import { UnoRulesModal } from './games/uno/ui/UnoRulesModal';
 import type { XqState } from './games/xiangqi/engine/types';
-import { useXiangqiGame } from './games/xiangqi/hooks/useXiangqiGame';
 import { XiangqiRulesModal } from './games/xiangqi/ui/XiangqiRulesModal';
 import { clearPatternTimers, setHapticStrength, initNativeMobile, setGameOrientation } from './platform/nativeBridge';
 import { powerManager } from './platform/powerManager';
@@ -34,11 +29,10 @@ import { rememberStart } from './platform/recent';
 import { SettingsModal } from './ui/SettingsModal';
 import { TrainerModal } from './ui/TrainerModal';
 import { readDemoParams, type ActiveGame } from './ui/demoParams';
-import { exitCopy } from './ui/gameRegistry';
-import { useCardGameSession } from './ui/CardGameSession';
+import { ExitDialog } from './ui/ExitDialog';
 
-const DouDizhuTable = lazy(() =>
-  import('./games/doudizhu/ui/DouDizhuTable').then((m) => ({ default: m.DouDizhuTable })),
+const DouDizhuSession = lazy(() =>
+  import('./games/doudizhu/ui/DouDizhuTable').then((m) => ({ default: m.DouDizhuSession })),
 );
 const RedFiveTable = lazy(() => import('./games/redfive/RedFiveTable'));
 const RangerTable = lazy(() =>
@@ -65,8 +59,8 @@ const LianliankanTable = lazy(() =>
   import('./games/lianliankan/ui/LianliankanTable').then((m) => ({ default: m.LianliankanTable })),
 );
 const LudoTable = lazy(() => import('./games/ludo/ui/LudoTable').then((m) => ({ default: m.LudoTable })));
-const MahjongTable = lazy(() =>
-  import('./games/mahjong/ui/MahjongTable').then((m) => ({ default: m.MahjongTable })),
+const MahjongSession = lazy(() =>
+  import('./games/mahjong/ui/MahjongTable').then((m) => ({ default: m.MahjongSession })),
 );
 const Match3Table = lazy(() =>
   import('./games/match3/ui/Match3Table').then((m) => ({ default: m.Match3Table })),
@@ -77,9 +71,9 @@ const MonopolyTable = lazy(() =>
 const SpiderTable = lazy(() =>
   import('./games/spider/ui/SpiderTable').then((m) => ({ default: m.SpiderTable })),
 );
-const UnoTable = lazy(() => import('./games/uno/ui/UnoTable').then((m) => ({ default: m.UnoTable })));
-const XiangqiTable = lazy(() =>
-  import('./games/xiangqi/ui/XiangqiTable').then((m) => ({ default: m.XiangqiTable })),
+const UnoSession = lazy(() => import('./games/uno/ui/UnoTable').then((m) => ({ default: m.UnoSession })));
+const XiangqiSession = lazy(() =>
+  import('./games/xiangqi/ui/XiangqiTable').then((m) => ({ default: m.XiangqiSession })),
 );
 
 function gameToBgm(g: ActiveGame): BgmTheme {
@@ -96,159 +90,6 @@ function gameToBgm(g: ActiveGame): BgmTheme {
   )
     return 'trail';
   return 'marsh';
-}
-
-interface SessionProps {
-  paused: boolean;
-  settings: AppSettings;
-  balance: number;
-  trainerOpen: boolean;
-  onCloseTrainer: () => void;
-  onUpdateSettings: (patch: Partial<AppSettings>) => void;
-  onUpdateCheats: (patch: Partial<CheatSettings>) => void;
-  onSetBalance: (newBalance: number) => void;
-  onExitToLobby: () => void;
-  onOpenRules: () => void;
-  onOpenSettings: () => void;
-  onOpenTrainer: () => void;
-}
-
-function DouDizhuSession(props: SessionProps & { onMatchFinished: (s: GameState) => void }) {
-  const game = useDouDizhuGame(props.settings, props.onMatchFinished, props.paused);
-  const handleReset = useCardGameSession(game.startMatch, game.resetToLobby, props.onExitToLobby);
-  return (
-    <>
-      <DouDizhuTable
-        game={{ ...game, resetToLobby: handleReset }}
-        settings={props.settings}
-        balance={props.balance}
-        onUpdateSettings={props.onUpdateSettings}
-        onOpenRules={props.onOpenRules}
-        onOpenSettings={props.onOpenSettings}
-        onOpenTrainer={props.onOpenTrainer}
-      />
-      {props.trainerOpen && (
-        <TrainerModal
-          context="doudizhu"
-          cheats={props.settings.cheats}
-          balance={props.balance}
-          onUpdateCheats={props.onUpdateCheats}
-          onSetBalance={props.onSetBalance}
-          onForceDdzLead={game.forcePlayerLead}
-          canForceDdzLead={game.state.phase === 'playing'}
-          onClose={props.onCloseTrainer}
-        />
-      )}
-    </>
-  );
-}
-
-function MahjongSession(
-  props: SessionProps & {
-    initialTutorial: boolean;
-    initialCoachOnly?: boolean;
-    onMatchFinished: (s: MahjongState) => void;
-  },
-) {
-  const [tutorialModalOpen, setTutorialModalOpen] = useState(
-    props.initialTutorial && !props.initialCoachOnly,
-  );
-  const game = useMahjongGame(
-    props.settings,
-    props.onMatchFinished,
-    props.initialTutorial || Boolean(props.initialCoachOnly),
-    props.paused || tutorialModalOpen,
-  );
-  const handleReset = useCardGameSession(game.startMatch, game.resetToLobby, props.onExitToLobby);
-  return (
-    <>
-      <MahjongTable
-        game={{ ...game, resetToLobby: handleReset }}
-        settings={props.settings}
-        balance={props.balance}
-        onUpdateSettings={props.onUpdateSettings}
-        onOpenRules={props.onOpenRules}
-        onOpenTutorial={() => setTutorialModalOpen(true)}
-        onOpenSettings={props.onOpenSettings}
-        onOpenTrainer={props.onOpenTrainer}
-      />
-      {tutorialModalOpen && (
-        <MahjongTutorialModal
-          onStartCoachGame={() => {
-            game.setTutorialMode(true);
-            setTutorialModalOpen(false);
-          }}
-          onClose={() => setTutorialModalOpen(false)}
-        />
-      )}
-      {props.trainerOpen && (
-        <TrainerModal
-          context="mahjong"
-          cheats={props.settings.cheats}
-          balance={props.balance}
-          onUpdateCheats={props.onUpdateCheats}
-          onSetBalance={props.onSetBalance}
-          onClose={props.onCloseTrainer}
-        />
-      )}
-    </>
-  );
-}
-
-function UnoSession(props: SessionProps & { onMatchFinished: (s: UnoState) => void }) {
-  const game = useUnoGame(props.settings, props.onMatchFinished, props.paused);
-  const handleReset = useCardGameSession(game.startMatch, game.resetToLobby, props.onExitToLobby);
-  return (
-    <>
-      <UnoTable
-        game={{ ...game, resetToLobby: handleReset }}
-        settings={props.settings}
-        balance={props.balance}
-        onUpdateSettings={props.onUpdateSettings}
-        onOpenRules={props.onOpenRules}
-        onOpenSettings={props.onOpenSettings}
-        onOpenTrainer={props.onOpenTrainer}
-      />
-      {props.trainerOpen && (
-        <TrainerModal
-          context="uno"
-          cheats={props.settings.cheats}
-          balance={props.balance}
-          onUpdateCheats={props.onUpdateCheats}
-          onSetBalance={props.onSetBalance}
-          onClose={props.onCloseTrainer}
-        />
-      )}
-    </>
-  );
-}
-
-function XiangqiSession(props: SessionProps & { onMatchFinished: (s: XqState) => void }) {
-  const game = useXiangqiGame(props.settings, props.onMatchFinished, props.paused);
-  const handleReset = useCardGameSession(game.startMatch, game.resetToLobby, props.onExitToLobby);
-  return (
-    <>
-      <XiangqiTable
-        game={{ ...game, resetToLobby: handleReset }}
-        settings={props.settings}
-        balance={props.balance}
-        onUpdateSettings={props.onUpdateSettings}
-        onOpenRules={props.onOpenRules}
-        onOpenSettings={props.onOpenSettings}
-        onOpenTrainer={props.onOpenTrainer}
-      />
-      {props.trainerOpen && (
-        <TrainerModal
-          context="xiangqi"
-          cheats={props.settings.cheats}
-          balance={props.balance}
-          onUpdateCheats={props.onUpdateCheats}
-          onSetBalance={props.onSetBalance}
-          onClose={props.onCloseTrainer}
-        />
-      )}
-    </>
-  );
 }
 
 export function App() {
@@ -722,7 +563,8 @@ export function App() {
         {activeGame === 'chess' && (
           <ChessTable settings={settings} paused={paused} onExitToLobby={exitLobby}
             onOpenSettings={()=>setSettingsOpen(true)} onOpenTrainer={()=>setTrainerOpen(true)}
-            reward={(won,draw,coins)=>handleArcadeReward('chess',won,coins,coins,undefined,draw)}/>
+            onStyleChange={classicChess=>updateSettings({classicChess})}
+            reward={(won,draw,score,coins)=>handleArcadeReward('chess',won,score,coins,undefined,draw)}/>
         )}
         {activeGame === 'arkbirds' && (
           <ArkTable
@@ -786,24 +628,7 @@ export function App() {
         )}
 
         {leaving && activeGame !== 'lobby' && (
-          <div className="modal-backdrop" role="dialog" aria-label="返回大厅" aria-modal>
-            <div className="modal-card prefs-confirm">
-              <div className="modal-header">
-                <h2 className="modal-title">返回大厅？</h2>
-              </div>
-              <div className="modal-body">
-                {exitCopy(activeGame)}
-              </div>
-              <div className="modal-footer">
-                <button className="btn" data-dismiss onClick={() => setLeaving(false)}>
-                  留下
-                </button>
-                <button className="btn btn-gold" onClick={exitLobby}>
-                  返回大厅
-                </button>
-              </div>
-            </div>
-          </div>
+          <ExitDialog game={activeGame} daily={!!daily} stay={() => setLeaving(false)} leave={exitLobby} />
         )}
         {isPortrait && activeGame !== 'squad' && activeGame !== 'survivor' && activeGame !== 'lobby' && !portraitDismissed && (
           <div className="portrait-overlay">

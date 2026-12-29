@@ -1,8 +1,10 @@
+import { saveJson } from '../../platform/save';
 import { speciesNames } from './species';
 import { readGuide } from '../squad/birds';
 
 export const sources = {
   survivor: '护林幸存者',
+  chess: '国际象棋',
   rookery: '百鸟布阵',
   squad: '护羽行动',
   ranger: '羽林远征',
@@ -56,9 +58,5 @@ export function observe(source: Sighting, ...ids: number[]) {
     log[id] = source;
   }
   if (changed)
-    try {
-      localStorage.setItem(key, JSON.stringify(log));
-    } catch {
-      /* Storage errors must never block a turn. */
-    }
+    saveJson(key, log);
 }

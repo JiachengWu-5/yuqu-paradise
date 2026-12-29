@@ -1,3 +1,11 @@
+import { useRestart } from '../../../ui/Restart';
+import { TrainerModal } from '../../../ui/TrainerModal';
+import { useCardGameSession, type SessionProps } from '../../../ui/CardGameSession';
+import type { ReactNode } from 'react';
+import { useMahjongGame } from '../hooks/useMahjongGame';
+import type { MahjongState } from '../engine/types';
+import { MahjongTutorialModal } from './MahjongTutorialModal';
+import { useState } from 'react';
 import { tileLabel } from '../engine/tiles';
 import { MJ_SEAT_NAMES, MJ_SEAT_WINDS, type Meld, type MjSeat } from '../engine/types';
 import type { UseMahjongGameReturn } from '../hooks/useMahjongGame';
@@ -11,6 +19,7 @@ import { VfxOverlay, vfxShakeClass } from '../../../ui/VfxOverlay';
 
 export interface MahjongTableProps {
   game: UseMahjongGameReturn;
+  restartButton: ReactNode;
   settings: AppSettings;
   balance: number;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
@@ -46,6 +55,7 @@ export function MahjongTable({
   balance,
   onOpenRules,
   onOpenTutorial,
+  restartButton,
   onOpenSettings,
   onOpenTrainer,
 }: MahjongTableProps) {
@@ -133,6 +143,7 @@ export function MahjongTable({
   return (
     <div className="mj-table-layout safe-area jade">
       <GameBar settings={settings} onExitToLobby={game.resetToLobby} onOpenRules={onOpenRules} onOpenSettings={onOpenSettings} onOpenTrainer={onOpenTrainer}>
+        {restartButton}
         <b className="mj-brand">经典麻将</b>
         <span className="mj-base">底分 <b>{state.baseScore}</b>{state.cheatMultiplier > 1 && ' ×' + state.cheatMultiplier}</span>
         <Coins value={balance}/>
@@ -340,5 +351,60 @@ export function MahjongTable({
         />
       )}
     </div>
+  );
+}
+
+export function MahjongSession(
+  props: SessionProps & {
+    initialTutorial: boolean;
+    initialCoachOnly?: boolean;
+    onMatchFinished: (s: MahjongState) => void;
+  },
+) {
+  const [tutorialModalOpen, setTutorialModalOpen] = useState(
+    props.initialTutorial && !props.initialCoachOnly,
+  );
+  const replay = useRestart();
+  const game = useMahjongGame(
+    props.settings,
+    props.onMatchFinished,
+    props.initialTutorial || Boolean(props.initialCoachOnly),
+    props.paused || replay.asking || tutorialModalOpen,
+  );
+  const handleReset = useCardGameSession(game.startMatch, game.resetToLobby, props.onExitToLobby);
+  return (
+    <>
+      <MahjongTable
+        restartButton={replay.button}
+        game={{ ...game, resetToLobby: handleReset }}
+        settings={props.settings}
+        balance={props.balance}
+        onUpdateSettings={props.onUpdateSettings}
+        onOpenRules={props.onOpenRules}
+        onOpenTutorial={() => setTutorialModalOpen(true)}
+        onOpenSettings={props.onOpenSettings}
+        onOpenTrainer={props.onOpenTrainer}
+      />
+      {tutorialModalOpen && (
+        <MahjongTutorialModal
+          onStartCoachGame={() => {
+            game.setTutorialMode(true);
+            setTutorialModalOpen(false);
+          }}
+          onClose={() => setTutorialModalOpen(false)}
+        />
+      )}
+      {props.trainerOpen && (
+        <TrainerModal
+          context="mahjong"
+          cheats={props.settings.cheats}
+          balance={props.balance}
+          onUpdateCheats={props.onUpdateCheats}
+          onSetBalance={props.onSetBalance}
+          onClose={props.onCloseTrainer}
+        />
+      )}
+      {replay.sheet(game.startMatch)}
+    </>
   );
 }

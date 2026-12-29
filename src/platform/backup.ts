@@ -14,6 +14,8 @@ import { restoreRun } from '../games/ranger/engine';
 import { key as redKey, restore, type RecordBook } from '../games/redfive/session';
 import { validMigration, type MigrationSave } from '../games/squad/checkpoint';
 import { stationKey, validStation, type Station } from '../games/squad/station';
+import {survivorKey} from '../games/survivor/key';
+import {validSurvival} from '../games/survivor/checkpoint';
 import { chessKey, restoreChess } from '../games/chess/game';
 import { rookeryKey, validRookery } from '../games/rookery/game';
 import { ARK_RUN_KEY, validArkRun } from '../games/arkbirds/checkpoint';
@@ -32,6 +34,7 @@ function validSettings(v: unknown) {
   const c = v.cheats;
   return (
     oneOf(v.difficulty, 'easy', 'medium', 'hard') &&
+    (v.classicChess === undefined || typeof v.classicChess === 'boolean') &&
     oneOf(v.scoringMode, 'classic', 'dual') &&
     oneOf(v.powerMode, 'standard', 'eco', 'oled-eco') &&
     oneOf(v.sortMode, 'rank', 'group') &&
@@ -105,6 +108,7 @@ const manifest: Record<string, [string, (v: unknown) => boolean]> = {
   [redKey]: ['四人红五', (v) => !!restore(v as RecordBook)],
   'yuqu.squad.migration.v1': ['迁徙路线', (v) => !!validMigration(v as MigrationSave)],
   [stationKey]: ['护羽基地', (v) => !!validStation(v as Station)],
+  [survivorKey]: ['护林幸存者',validSurvival],
   [chessKey]: ['国际象棋', (v) => !!restoreChess(v)],
   [rookeryKey]: ['百鸟布阵', validRookery],
   [ARK_RUN_KEY]: ['羽翼防线存档', validArkRun],

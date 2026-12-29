@@ -1,7 +1,7 @@
 {
-  "name": "羽趣乐园 · 21 款离线小游戏",
+  "name": "羽趣乐园 · 24 款离线小游戏",
   "short_name": "羽趣乐园",
-  "description": "和夜鹭、红耳鹎、八哥一起守护湿地。21 款离线游戏，涵盖棋牌、益智、桌游、观鸟与街机挑战。",
+  "description": "和夜鹭、红耳鹎、八哥一起守护湿地。24 款离线游戏，涵盖棋牌、益智、桌游、观鸟与街机挑战。",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "landscape",

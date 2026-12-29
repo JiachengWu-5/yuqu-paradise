@@ -1,3 +1,17 @@
+import { Layers3, ChevronsUp, Waypoints } from 'lucide-react';
+import { FormationDesk, FormationLines, FlockPile } from './FormationDesk';
+import {
+  ARENA_ROWS,
+  COLS,
+  cells,
+  formationNames,
+  isBench,
+  locationOf,
+  movePile,
+  onField,
+  pileAt,
+} from './board';
+import { removeKey, saveJson } from '../../platform/save';
 import { feat } from '../../platform/milestones';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
@@ -9,7 +23,7 @@ import {
   Shell,
   Trophy,
   Timer,
-  CircleHelp,
+  Crown,
   ArrowBigUp,
   Check,
   FastForward,
@@ -17,7 +31,6 @@ import {
   LockKeyhole,
   LockKeyholeOpen,
   RotateCcw,
-  BookOpen,
   Shield,
   X,
   ChevronRight,
@@ -33,12 +46,18 @@ import { soundEngine } from '../../platform/soundEngine';
 import { triggerHapticPattern } from '../../platform/nativeBridge';
 import { observe } from '../birds/journal';
 import { BirdIcon } from '../birds/BirdIcon';
-import { usePlanning, TacticalPause } from '../deployment';
+import { usePlanning, TacticalPause, FieldButton } from '../deployment';
 import {
+  commands,
+  coreIndex,
+  appoint,
+  hireStarter,
+  offerPreview,
   totalPoints,
   battlePoints,
   promotionBonus,
   strength,
+  maxHealth,
   banners,
   bannerText,
   buy,
@@ -79,8 +98,14 @@ import {
   stepArena,
   type Arena,
   type Fighter,
-  type Flash,
+  command,
+  canCommand,
+  captain,
+  relayState,
 } from './battle';
+import { Impacts } from './Impacts';
+import { combatLabels } from './combatLabels';
+import { CoreMenu } from './CoreMenu';
 import './rookery.css';
 
 const badges = [Waves, Trees, Leaf, Flower2, Shell, Wind];
@@ -95,11 +120,19 @@ function Sigil({ camp }: { camp: number }) {
 const difficulties = ['湖畔', '密林', '风暴'];
 const ranks = ['', '★', '★★', '★★★'];
 const shade = (i: number) => ({ '--camp': links[i][2] }) as CSSProperties;
-const place = (x: number, y: number) => ({ left: ((x + 0.5) * 100) / 6 + '%', top: (y + 0.5) * 25 + '%' });
-function ChessBird({ t }: { t: Token }) {
+const place = (x: number, y: number) => ({
+  left: ((x + 0.5) * 100) / COLS + '%',
+  top: ((y + 0.5) * 100) / ARENA_ROWS + '%',
+});
+function ChessBird({ t, core = false }: { t: Token; core?: boolean }) {
   const art = flock[t.bird];
   return (
-    <span className="rk-piece" style={shade(art.habitat)} data-rank={t.rank}>
+    <span className="rk-piece" style={shade(art.habitat)} data-rank={t.rank} data-core={core}>
+      {core && (
+        <em className="rk-crown">
+          <Crown />
+        </em>
+      )}
       <BirdIcon id={t.bird} photoBadge={false} />
       <b>{ranks[t.rank]}</b>
       <i>{jobs[art.job].icon}</i>
@@ -109,62 +142,102 @@ function ChessBird({ t }: { t: Token }) {
 // Movement and hit bursts use the simulation time, so a tactical pause also freezes the effects.
 function pose(t: Fighter, motion: boolean): CSSProperties {
   const kick = motion && t.strikes ? Math.max(0, 1 - (t.delay - t.cd) / 0.21) : 0;
-  const lunge = kick * (t.cast > 0 ? 17 : 10);
+  const lunge = kick * (t.cast > 0 ? 27 : 16);
+  const back = motion ? Math.min(1, t.flash / 0.16) : 0;
   return {
     ...place(t.x, t.y),
     '--flip': t.bird < 0 ? -t.facing : t.facing,
-    '--lunge': (lunge * t.ax).toFixed(2) + '% ' + (lunge * t.ay).toFixed(2) + '%',
+    '--lunge':
+      (lunge * t.ax + t.recoilX * back).toFixed(2) +
+      '% ' +
+      (lunge * t.ay + t.recoilY * back).toFixed(2) +
+      '%',
   } as CSSProperties;
 }
-function Impact({ f, motion }: { f: Flash; motion: boolean }) {
-  const age = 1 - f.ttl / f.duration;
-  const x = 50 + f.x * 100,
-    y = 50 + f.y * 100,
-    tx = 50 + f.tx * 100,
-    ty = 50 + f.ty * 100;
-  const spark = motion && (f.bonus || f.big) && age < 0.73;
-  if (age > 0.52 && !spark) return null;
-  const r = 11 + (f.bonus ? 51 : 36) * age;
+function Scout({ arena }: { arena: Arena }) {
+  const types = new Map<string, Fighter[]>();
+  for (const foe of arena.units.filter((t) => t.bird < 0)) {
+    const group = types.get(foe.name) ?? [];
+    group.push(foe);
+    types.set(foe.name, group);
+  }
+  const p = arena.layout;
   return (
-    <g>
-      {age < 0.52 && (
-        <line
-          x1={x}
-          y1={y}
-          x2={tx}
-          y2={ty}
-          stroke={f.color}
-          strokeWidth={f.big ? 6 : 3}
-          opacity={Math.max(0, 1 - age * 2)}
-        />
+    <div className="rk-scout" data-many={types.size > 3}>
+      {[...types].map(([name, group]) => (
+        <span key={name}>
+          <i
+            className="rk-invader"
+            data-boss={group[0].role === 4}
+            style={{
+              backgroundPosition:
+                (([0, 3, 1, 2, 5][group[0].role] % 4) * 100) / 3 +
+                '% ' +
+                (group[0].role === 4 ? 100 : 0) +
+                '%',
+            }}
+          />
+          <small aria-label={name + ' ' + group.length + ' 名'}>
+            <em>{name}</em>×{group.length}
+          </small>
+        </span>
+      ))}
+      {p.tier > 0 && (
+        <b>
+          <ChevronsUp />
+          {formationNames[p.kind]}
+          {p.tier > 1 ? '⁺' : ''}
+        </b>
       )}
-      {spark && (
-        <g
-          transform={'translate(' + tx + ' ' + ty + ')'}
-          opacity={Math.max(0, 1 - age * 1.37)}
-          stroke={f.color}
-          fill="none"
-        >
-          <circle r={r} strokeWidth={f.bonus ? 5 : 2} />
-          {f.bonus && (
-            <path
-              d="M0-44v-17 M0 44v17 M-44 0h-17 M44 0h17 M-31-31l-11-11 M31-31l11-11 M-31 31l-11 11 M31 31l11 11"
-              stroke="#fff8bc"
-              strokeWidth="6"
-              strokeLinecap="round"
-              transform={'scale(' + r / 40 + ')'}
-            />
-          )}
-        </g>
+      {p.group.length > 0 && (
+        <b data-stack>
+          <Layers3 />×{p.group.length}
+        </b>
       )}
-    </g>
+    </div>
   );
 }
-function BattleView({ a, live, motion }: { a: Arena; live: boolean; motion: boolean }) {
+function TeamMeters({ a }: { a: Arena }) {
+  const p = a.layout;
+  if (!p.tier && !p.group.length) return null;
+  return (
+    <div className="rk-relay">
+      {(['flight', 'stack'] as const).map((k) => {
+        const flight = k === 'flight',
+          meter = a[k];
+        const { leader: lead, status } = relayState(a, k);
+        if (!lead || !(flight ? p.tier : p.group.length)) return null;
+        const label = flight ? formationNames[p.kind] : p.group.length === 3 ? '三羽齐射' : '双羽齐射';
+        const event = !flight ? '协击' : p.kind === 'vee' ? '追击' : p.kind === 'line' ? '加速' : '补盾';
+        return (
+          <div
+            key={k}
+            data-mode={k}
+            data-glow={meter.flash > 0}
+            aria-label={flight ? '组阵蓄力' : '叠层蓄力'}
+          >
+            {flight ? <ChevronsUp /> : <Layers3 />}
+            <BirdIcon id={lead.bird} photoBadge={false} />
+            <b>{label}</b>
+            <span>
+              {meter.flash > 0
+                ? event + (meter.gain ? ' +' + meter.gain + '能量' : '')
+                : status || meter.count + ' / ' + meter.goal}
+            </span>
+            <i className="rk-relay-charge">
+              <em style={{ width: (meter.flash > 0.58 ? 100 : (meter.count / meter.goal) * 100) + '%' }} />
+            </i>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+function BattleView({ a, motion }: { a: Arena; motion: boolean }) {
   return (
     <>
       {a.units.map((t) =>
-        t.hp <= 0 || (!live && t.bird >= 0) ? null : (
+        t.hp <= 0 ? null : (
           <div
             className="rk-fighter"
             key={t.key}
@@ -172,7 +245,7 @@ function BattleView({ a, live, motion }: { a: Arena; live: boolean; motion: bool
             data-foe={t.bird < 0}
             data-hit={t.flash > 0}
             data-frost={t.stun > 0}
-            data-ward={live && t.ward > 0}
+            data-ward={t.ward > 0}
           >
             {t.bird < 0 ? (
               <span
@@ -184,7 +257,7 @@ function BattleView({ a, live, motion }: { a: Arena; live: boolean; motion: bool
                 }}
               />
             ) : (
-              <ChessBird t={t} />
+              <ChessBird t={t} core={a.core?.slot === t.key} />
             )}
             <small className="rk-foe-name">
               {t.stun > 0
@@ -193,46 +266,43 @@ function BattleView({ a, live, motion }: { a: Arena; live: boolean; motion: bool
                   ? '嘲讽'
                   : t.cast > 0 && t.bird >= 0
                     ? flock[t.bird].skill
-                    : t.bird < 0 && !live
-                      ? t.name
-                      : ''}
+                    : ''}
             </small>
-            {live && (
-              <div className="rk-vital">
-                <i style={{ width: (100 * t.hp) / t.max + '%' }} />
-                <b style={{ width: Math.min(100, (100 * t.ward) / t.max) + '%' }} />
-              </div>
-            )}
+            <div className="rk-vital">
+              <i style={{ width: (100 * t.hp) / t.max + '%' }} />
+              <b style={{ width: Math.min(100, (100 * t.ward) / t.max) + '%' }} />
+            </div>
           </div>
         ),
       )}
-      <svg className="rk-rays" viewBox="0 0 600 400" preserveAspectRatio="none">
-        {a.effects.map((f, i) => (
-          <Impact f={f} key={i} motion={motion} />
-        ))}
-      </svg>
-      {a.effects
-        .filter((f) => !f.bonus)
-        .slice(-12)
-        .concat(a.effects.filter((f) => f.bonus))
-        .map((f, i) => (
-          <b
-            key={i}
-            className="rk-num"
-            data-award={f.bonus}
-            style={{
-              ...place(f.tx, Math.max(-0.27, f.ty + (f.ttl / f.duration) * 0.66 - 0.77)),
-              color: f.color,
-              opacity: Math.min(1, (3 * f.ttl) / f.duration),
-            }}
-          >
-            {f.tag}
-          </b>
-        ))}
-      {a.announce > 0 && (
-        <strong className="rk-burst" key={a.banner}>
-          大盟约 · {a.banner}
+      <Impacts g={a} motion={motion} />
+      {combatLabels(a.effects).map((f) => (
+        <b
+          key={f.id}
+          data-strong={f.big}
+          className="rk-num"
+          data-award={f.bonus}
+          style={{
+            ...place(f.tx, f.ty),
+            scale: motion ? 1 + Math.max(0, f.ttl / f.duration - 0.7) * 1.3 : 1,
+            color: f.color,
+            opacity: Math.min(1, (3 * f.ttl) / f.duration),
+          }}
+        >
+          {f.tag}
+        </b>
+      ))}
+      {a.core && a.core.glow > 0 ? (
+        <strong className="rk-burst rk-command-burst" key={'cast' + a.core.used} style={shade(a.core.camp)}>
+          <Crown />
+          {captain(a)?.name} · {commands[a.core.camp].name}
         </strong>
+      ) : (
+        a.announce > 0 && (
+          <strong className="rk-burst" key={a.banner}>
+            大盟约 · {a.banner}
+          </strong>
+        )
       )}
     </>
   );
@@ -243,9 +313,24 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
   const [s, set] = useState(
     () => saved ?? startRookery(settings.difficulty === 'hard' ? 2 : settings.difficulty === 'easy' ? 0 : 1),
   );
-  const [panel, open] = useState<'help' | 'new' | 'pacts' | null>(null);
+  const [panel, open] = useState<'help' | 'new' | 'pacts' | 'core' | 'formation' | null>(null);
   const [pick, select] = useState<number>(-1);
-  const [info, inspect] = useState(-1);
+  const [quote, inspect] = useState(-1);
+  const [difficulty, chooseDifficulty] = useState(s.difficulty);
+  const info = s.shop[quote] ?? -1;
+  const forecast = useMemo(() => offerPreview(s, quote), [s, quote]);
+  const coreAt = coreIndex(s),
+    core = s.slots[coreAt];
+  // The confirmation and battle controls share a thumb position. Make the
+  // tap guard visible, and release it early after an intentional shop refresh.
+  const [justBought, markPurchase] = useState(0);
+  useEffect(() => {
+    if (!justBought) return;
+    const timer = window.setTimeout(() => markPurchase(0), 285);
+    return () => window.clearTimeout(timer);
+  }, [justBought]);
+  const calm =
+    settings.powerMode !== 'standard' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const [speed, fast] = useState(1);
   const [planning, stop] = usePlanning();
   const [battle, fight] = useState<Arena | null>(null);
@@ -273,23 +358,17 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
   const active = !end && !panel && !s.offers.length && !paused;
   useEffect(() => {
     if (end) {
-      try {
-        localStorage.removeItem(rookeryKey);
-      } catch {
-        /* private browsing */
-      }
+      removeKey(rookeryKey);
       victory && synergy(s).some((c) => c >= 4) && feat('assembly');
       if (!settled.current) {
         settled.current = true;
         onGameReward(victory, score, coins);
       }
-    } else
-      try {
-        localStorage.setItem(rookeryKey, JSON.stringify(s));
-      } catch {
-        /* session only */
-      }
+    }
   }, [s, end, coins, score, victory, onGameReward]);
+  useEffect(() => {
+    if (!end) saveJson(rookeryKey, s);
+  }, [s, end]);
   useEffect(() => {
     if (!battle || !active || planning) return;
     let request = 0,
@@ -300,8 +379,9 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
     const tick = (now: number) => {
       const dt = Math.min(0.08, (now - stamp) / 1000);
       stamp = now;
-      const casts = battle.casts,
-        hits = battle.hits,
+      const commands = battle.core?.used,
+        teamwork = battle.stack.casts + battle.flight.casts,
+        serial = battle.serial,
         kills = battle.kills,
         announce = battle.announce;
       let t = dt * speed;
@@ -310,21 +390,33 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
         stepArena(battle, d);
         t -= d;
       }
-      if (battle.announce > announce)
+      if (battle.core?.used !== commands) {
+        signalCommand(battle);
+        soundAt = now;
+      } else if (battle.announce > announce) {
         triggerHapticPattern('pact', settings.hapticsEnabled, settings.powerMode);
-      else if (battle.kills > kills && battle.kills % 4 === 0)
-        triggerHapticPattern('milestone', settings.hapticsEnabled, settings.powerMode);
-      if (battle.casts !== casts && now - soundAt > 130) {
-        soundEngine.playArcadeEffect('bird', battle.casts % 12);
+        soundEngine.playSkirmish('pact');
         soundAt = now;
-      } else if (battle.kills !== kills) {
-        soundEngine.playMatchPop(battle.kills);
+      } else if (teamwork < battle.stack.casts + battle.flight.casts) {
+        soundEngine.playSkirmish('flock');
+        triggerHapticPattern('tap', settings.hapticsEnabled, settings.powerMode);
         soundAt = now;
-      } else if (battle.hits !== hits && now - soundAt > 110) {
-        soundEngine.playArcadeEffect('hit');
+      } else if (battle.kills > kills && now - soundAt > 45) {
+        triggerHapticPattern('match_burst', settings.hapticsEnabled, settings.powerMode);
+        soundEngine.playSkirmish('knockout');
         soundAt = now;
+      } else if (battle.serial > serial && now - soundAt > 85) {
+        const strikes = battle.effects.filter((f) => f.id > serial);
+        const fx =
+          strikes.find((f) => f.big && f.camp >= 0) ?? strikes.find((f) => f.camp >= 0) ?? strikes[0];
+        if (fx) {
+          soundEngine.playSkirmish(fx.kind, fx.camp);
+          if (fx.big && fx.camp >= 0)
+            triggerHapticPattern('tap', settings.hapticsEnabled, settings.powerMode);
+          soundAt = now;
+        }
       }
-      if (now - last > 31) {
+      if (now - last > (calm ? 38 : 18)) {
         frame((v) => v + 1);
         last = now;
       }
@@ -352,14 +444,53 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
     };
     request = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(request);
-  }, [battle, active, planning, s, speed, settings.hapticsEnabled, settings.powerMode]);
+  }, [battle, active, planning, s, speed, settings.hapticsEnabled, settings.powerMode, calm]);
+  function signalCommand(g: Arena) {
+    const leader = captain(g);
+    if (!g.core || !leader) return;
+    soundEngine.playSkirmish('finisher', g.core.camp);
+    soundEngine.playPairCall(leader.bird);
+    triggerHapticPattern('pact', settings.hapticsEnabled, settings.powerMode);
+  }
   function apply(op: (next: Rookery) => void) {
     if (playing || paused || end) return;
     const next = JSON.parse(JSON.stringify(s)) as Rookery;
     op(next);
     set(next);
   }
+  function chooseCore(index: number, starter = false) {
+    if (playing || end || paused) return;
+    const next = JSON.parse(JSON.stringify(s)) as Rookery;
+    const at = starter ? hireStarter(next, index) : appoint(next, index) ? index : -1;
+    if (at < 0) return;
+    const bird = flock[next.slots[at]!.bird];
+    set(next);
+    select(-1);
+    inspect(-1);
+    open(null);
+    observe('rookery', bird.id);
+    soundEngine.playSkirmish('pact', bird.habitat);
+    soundEngine.playPairCall(bird.id);
+    triggerHapticPattern('pact', settings.hapticsEnabled, settings.powerMode);
+    tell(bird.name + ' · ' + commands[bird.habitat].name);
+  }
+  function newGame(d: number) {
+    soundEngine.stopCall();
+    settled.current = false;
+    markPurchase(0);
+    fight(null);
+    stop(false);
+    select(-1);
+    inspect(-1);
+    move(null);
+    touch.current = null;
+    set(startRookery(d));
+    open(null);
+    fast(1);
+    tell('先选核心，或点商店的鸟查看技能');
+  }
   function recruit(i: number) {
+    if (i !== quote || !canBuy(s, i)) return;
     apply((n) => {
       const at = buy(n, i);
       if (at < 0) {
@@ -371,7 +502,7 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
         flock[t.bird].name +
           (t.rank > 1
             ? ' 升至 ' + t.rank + ' 星  +' + promotionBonus(t.rank) + ' 分'
-            : at >= FIELD
+            : isBench(at)
               ? ' 加入候补'
               : ' 已上阵'),
       );
@@ -391,17 +522,19 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
         }
       }
       observe('rookery', t.bird);
-      select(at);
+      markPurchase((n) => n + 1);
+      select(-1);
       inspect(-1);
     });
   }
   function relocate(a: number, b: number) {
+    inspect(-1);
     if (a === b) {
       select(-1);
       return;
     }
     apply((n) => {
-      if (!swap(n, a, b)) {
+      if (!(onField(a) && onField(b) ? movePile(n, a, b) : swap(n, a, b))) {
         tell('上阵已满，交换棋子或扩编');
         return;
       }
@@ -421,17 +554,19 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
   }
   function slot(i: number) {
     const item = s.slots[i];
+    const ids = isBench(i) ? (item ? [i] : []) : pileAt(s, i);
     return (
       <button
         key={i}
         className="rk-slot"
         data-cell={i}
         data-occupied={!!item}
+        data-core={ids.includes(coreAt)}
+        data-layer-count={ids.length}
+        data-in-formation={preview.layout.cells.includes(i)}
         aria-pressed={i === pick}
         aria-label={
-          (i >= FIELD ? '候补' : i < 6 ? '前排' : '后排') +
-          ((i % 6) + 1) +
-          (item ? ' ' + flock[item.bird].name : ' 空格')
+          locationOf(i) + ' ' + (item ? ids.map((j) => flock[s.slots[j]!.bird].name).join('、') : '空格')
         }
         disabled={playing}
         onPointerDown={(e) => {
@@ -472,15 +607,15 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
         }}
       >
         {item ? (
-          <ChessBird t={item} />
+          <FlockPile s={s} slots={ids} layout={preview.layout} active={pick} />
         ) : (
-          <span>{i >= FIELD ? '＋' : i === 0 ? '前排' : i === 6 ? '后排' : '·'}</span>
+          <span>{isBench(i) ? '＋' : i % COLS === 0 ? locationOf(i).slice(0, 2) : '·'}</span>
         )}
       </button>
     );
   }
   function go() {
-    if (!active || playing) return;
+    if (!active || playing || justBought) return;
     if (!deployed(s).length) {
       tell(emptyMessage(s));
       return;
@@ -488,6 +623,7 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
     observe('rookery', ...deployed(s).map((t) => t.bird));
     tell('');
     triggerHapticPattern('pact', settings.hapticsEnabled, settings.powerMode);
+    soundEngine.resumeIfNeeded();
     soundEngine.playGateBreak(capacity(s));
     stop(false);
     select(-1);
@@ -497,6 +633,7 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
   function draw(mode: 'camp' | 'random') {
     apply((n) => {
       if (!refresh(n, mode)) return;
+      markPurchase(0);
       triggerHapticPattern(
         n.shop.some((id) => matches(n, id).length >= 2) ? 'merge' : 'tap',
         settings.hapticsEnabled,
@@ -519,13 +656,29 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
           team.reduce((a, t) => a + t.max, 0),
         ),
     );
-  const statScale = art ? strength(art.id, info === -1 && token ? token.rank : 1) : 1;
+  const statScale = art ? strength(art.id, info === -1 && token ? token.rank : (forecast?.rank ?? 1)) : 1;
+  const selectedStats =
+    token && info < 0 ? preview.units.find((t) => t.bird >= 0 && t.key === pick) : undefined;
+  const liveLeader = battle && captain(battle);
+  const readyToFire = !!battle && canCommand(battle);
   return (
     <main className="rk-shell safe-area" data-live={playing} data-pause={planning}>
       <GameBar {...props} onOpenRules={() => open('help')}>
-        <strong>百鸟布阵</strong>
+        {playing ? (
+          <strong>百鸟布阵</strong>
+        ) : (
+          <button
+            type="button"
+            className="rk-arrange"
+            aria-label="组阵与叠放"
+            onClick={() => open('formation')}
+          >
+            <Waypoints />
+            组阵 · 叠放
+          </button>
+        )}
         <b className="rk-wave">
-          {difficulties[s.difficulty]} · 第 {Math.min(ROUNDS, s.round)}/{ROUNDS} 波
+          {difficulties[s.difficulty]} · {Math.min(ROUNDS, s.round)}/{ROUNDS} 波
         </b>
         <span aria-label="营地耐久">
           <Shield />
@@ -547,17 +700,29 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
           <FastForward size={15} />
           {speed}×
         </button>
-        {!playing && (
-          <button onClick={() => open('new')} aria-label="重新开局">
-            <RotateCcw size={15} />
-          </button>
-        )}
+        <FieldButton
+          className="rk-restart"
+          data-restart
+          aria-label="重开"
+          onPress={() => {
+            chooseDifficulty(s.difficulty);
+            open('new');
+          }}
+        >
+          <RotateCcw />
+          重开
+        </FieldButton>
       </GameBar>
       <div className="rk-main">
         <aside className="rk-bonds">
-          <button className="rk-label" onClick={() => open('pacts')}>
-            <BookOpen />
-            阵营盟约
+          <button
+            className="rk-label"
+            aria-label="盟约核心"
+            disabled={!!s.slots.some(Boolean) && !core}
+            onClick={() => open(playing ? 'pacts' : 'core')}
+          >
+            <Crown />
+            <span>{core ? '盟约核心' : '自选核心'}</span>
             <ChevronRight />
           </button>
           {banners.map(([name], i) => (
@@ -565,6 +730,7 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
               key={i}
               className="rk-faction"
               data-awake={count[i] >= 2}
+              data-lead={!!core && flock[core.bird].habitat === i}
               aria-pressed={camp === i}
               disabled={playing}
               style={shade(i)}
@@ -598,15 +764,35 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
           </div>
         </aside>
         <section className="rk-stage">
-          <div className="rk-board">
-            <div className="rk-grid">
-              {Array.from({ length: 12 }, (_, i) => (
-                <span key={i} />
-              ))}
-              {Array.from({ length: 12 }, (_, i) => (playing ? <span key={'t' + i} /> : slot(i)))}
-            </div>
-            <BattleView a={battle ?? preview} live={playing} motion={settings.powerMode === 'standard'} />
+          <div
+            className="rk-board"
+            data-event={battle?.serial}
+            data-impact={battle && battle.impact > 0 ? 'heavy' : undefined}
+            style={
+              battle && !calm && battle.shake > 0
+                ? {
+                    translate:
+                      Math.sin(battle.time * 132) * battle.shake * 18 +
+                      'px ' +
+                      Math.cos(battle.time * 151) * battle.shake * 14 +
+                      'px',
+                  }
+                : undefined
+            }
+          >
+            {battle ? (
+              <BattleView a={battle} motion={!calm} />
+            ) : (
+              <>
+                <Scout arena={preview} />
+                <div className="rk-grid">
+                  <FormationLines layout={preview.layout} />
+                  {cells.map(slot)}
+                </div>
+              </>
+            )}
           </div>
+          {battle && <TeamMeters a={battle} />}
           {!playing && (
             <div className="rk-bench" aria-label="候补席">
               <small>候补</small>
@@ -649,15 +835,66 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
                 <b key={battle.kills}>+{battlePoints(battle.kills, battle.finished === 'won')}</b>
                 <small>本波得分</small>
               </div>
-              <p>
-                击退 {battle.kills} 人<br />
-                施展 {battle.casts} 次鸟技
+              {liveLeader && battle.core && (
+                <div className="rk-live-core" style={shade(battle.core.camp)}>
+                  <div>
+                    <BirdIcon id={liveLeader.bird} photoBadge={false} />
+                    <span>
+                      <small>核心 · {liveLeader.name}</small>
+                      <b>{commands[battle.core.camp].name}</b>
+                    </span>
+                  </div>
+                  <div
+                    className="rk-energy"
+                    aria-label="核心蓄能"
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.floor(battle.core.energy)}
+                  >
+                    <i style={{ width: battle.core.energy + '%' }} />
+                  </div>
+                  <div className="rk-command-tools">
+                    <FieldButton
+                      aria-pressed={battle.core.auto}
+                      aria-label="自动释放核心技"
+                      onPress={() => {
+                        const auto = !battle.core!.auto;
+                        battle.core!.auto = auto;
+                        set({ ...s, autoCore: auto });
+                        soundEngine.playSelectTick();
+                      }}
+                    >
+                      {battle.core.auto ? '自动' : '手动'}
+                    </FieldButton>
+                    <FieldButton
+                      disabled={!active || planning || !readyToFire || battle.core.auto}
+                      aria-label="释放核心技"
+                      onPress={() => {
+                        if (!active || planning || !command(battle)) return;
+                        signalCommand(battle);
+                        frame((v) => v + 1);
+                      }}
+                    >
+                      {liveLeader.hp <= 0
+                        ? '离场'
+                        : liveLeader.stun > 0
+                          ? '冰封'
+                          : readyToFire
+                            ? '释放'
+                            : Math.floor(battle.core.energy) + '%'}
+                    </FieldButton>
+                  </div>
+                </div>
+              )}
+              <p className="rk-kills">
+                击退 {battle.kills} · 鸟技 {battle.casts}
               </p>
               <TacticalPause stopped={planning} toggle={() => stop(!planning)} />
             </div>
           ) : (
             <>
-              <div className="rk-intel" data-danger={danger}>
+              <div className="rk-intel" data-danger={danger} hidden={!!art}>
                 <Swords />
                 {enemyPlan(s.round)}
               </div>
@@ -684,11 +921,42 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
                   <p>
                     <b>{art.skill}</b>　{art.desc}
                   </p>
+                  {forecast ? (
+                    <div className="rk-prospect">
+                      <b>
+                        {forecast.rank > 1
+                          ? '合成 ' + forecast.rank + ' 星'
+                          : forecast.at < 0
+                            ? '候补已满'
+                            : forecast.core
+                              ? '成为核心'
+                              : isBench(forecast.at)
+                                ? '进入候补'
+                                : '直接上阵'}
+                      </b>
+                      <span>
+                        {banners[art.habitat][0]} {forecast.before} → {forecast.after}
+                      </span>
+                    </div>
+                  ) : (
+                    token &&
+                    onField(pick) && (
+                      <button
+                        className="rk-appoint"
+                        onClick={() => (pick === coreAt ? open('core') : chooseCore(pick))}
+                      >
+                        <Crown />
+                        {pick === coreAt ? commands[art.habitat].name : '设为核心'}
+                        <ChevronRight />
+                      </button>
+                    )
+                  )}
                   <div className="rk-extra">
                     <b>攻击间隔</b>　
                     {(
+                      selectedStats?.delay ??
                       jobs[art.job].delay /
-                      (1 + 0.17 * Math.floor(count[3] / 2) + 0.2 * Number(s.relics.includes(8)))
+                        (1 + 0.17 * Math.floor(count[3] / 2) + 0.2 * Number(s.relics.includes(8)))
                     ).toFixed(2)}{' '}
                     秒<br />
                     <b>射程</b>　{jobs[art.job].reach} 格
@@ -696,11 +964,12 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
                   <div className="rk-trade">
                     <span>
                       <Shield />
-                      {Math.round(jobs[art.job].hp * statScale * 1.39)} <Swords />
+                      {maxHealth(art.job, statScale)} <Swords />
                       {Math.round(
-                        jobs[art.job].power *
-                          statScale *
-                          (1 + 0.16 * Math.floor(count[2] / 2) + 0.18 * Number(s.relics.includes(4))),
+                        selectedStats?.power ??
+                          jobs[art.job].power *
+                            statScale *
+                            (1 + 0.16 * Math.floor(count[2] / 2) + 0.18 * Number(s.relics.includes(4))),
                       )}
                     </span>
                     {token && info === -1 && (
@@ -724,32 +993,58 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
                 </div>
               ) : (
                 <div className="rk-details" style={shade(camp)}>
-                  <div className="rk-card-tit">
-                    <Sigil camp={camp} />
-                    <div>
-                      <b>{banners[camp][0]}</b>
+                  <button
+                    className="rk-captain"
+                    disabled={!!s.slots.some(Boolean) && !core}
+                    onClick={() => open('core')}
+                  >
+                    {core ? <BirdIcon id={core.bird} photoBadge={false} /> : <Crown />}
+                    <span>
+                      <b>{core ? flock[core.bird].name : '自选核心'}</b>
                       <small>
-                        {s.focus === -1 ? '自动' : '已锁定'} · 上阵 {count[camp]} 种
+                        {core
+                          ? commands[flock[core.bird].habitat].name
+                          : s.slots.some(Boolean)
+                            ? '先上阵一位伙伴'
+                            : '六选一 · 1羽币'}
                       </small>
-                    </div>
-                  </div>
+                    </span>
+                    <ChevronRight />
+                  </button>
+                  <p className="rk-shop-focus">
+                    <b>{banners[camp][0]}</b>　{s.focus === -1 ? '自动跟随' : '锁定补牌'} · {count[camp]} 种
+                  </p>
                   <p data-lit={count[camp] >= 2}>
-                    <b>2　小盟约</b>　{links[camp][1]}
+                    <b>2 小盟约</b> {links[camp][1]}
                   </p>
                   <p data-lit={count[camp] >= 4}>
-                    <b>4　大盟约</b>　{banners[camp][1]}
-                    <br />
-                    {banners[camp][2]}
+                    <b>4 大盟约</b> {banners[camp][1]}
+                    <span className="rk-effect">　{banners[camp][2]}</span>
                   </p>
                   <div className="rk-extra">
-                    <b>6　强化盟约</b>　每 3.5 秒触发
+                    <b>6 强化盟约</b> 每 3.5 秒触发
                   </div>
                 </div>
               )}
-              <button className="rk-go" onClick={go} disabled={!deployed(s).length}>
-                <Swords />
-                {deployed(s).length ? '开始战斗' : s.slots.some(Boolean) ? '拖候补上阵' : '点下方招募'}
-              </button>
+              {forecast && art ? (
+                <FieldButton
+                  className="rk-go rk-purchase"
+                  disabled={!canBuy(s, quote)}
+                  onPress={() => recruit(quote)}
+                >
+                  <Coins />
+                  {forecast.missing > 0
+                    ? '还差 ' + forecast.missing + ' 羽币'
+                    : forecast.at < 0
+                      ? '候补已满'
+                      : '确认招募 · ' + art.cost + ' 羽币'}
+                </FieldButton>
+              ) : (
+                <FieldButton className="rk-go" onPress={go} disabled={!deployed(s).length || !!justBought}>
+                  <Swords />
+                  {deployed(s).length ? '开始战斗' : s.slots.some(Boolean) ? '拖候补上阵' : '选下方鸟卡'}
+                </FieldButton>
+              )}
             </>
           )}
         </aside>
@@ -799,10 +1094,17 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
                   data-camp={b.habitat}
                   data-merge={matches(s, id).length >= 2}
                 >
-                  <button
-                    disabled={!canBuy(s, i) || playing}
-                    aria-label={'招募' + b.name}
-                    onClick={() => recruit(i)}
+                  <FieldButton
+                    data-price={b.cost}
+                    data-poor={!canBuy(s, i)}
+                    aria-label={'查看' + b.name + ' · ' + b.cost + ' 羽币'}
+                    aria-pressed={quote === i}
+                    onPress={() => {
+                      select(-1);
+                      inspect(quote === i ? -1 : i);
+                      tell('');
+                      soundEngine.playSelectTick();
+                    }}
                   >
                     <span>
                       {banners[b.habitat][0]} · {jobs[b.job].icon}
@@ -815,18 +1117,12 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
                     ) : matches(s, id).length === 1 ? (
                       <i className="rk-owned">已持</i>
                     ) : null}
-                  </button>
-                  <button
-                    className="rk-more"
-                    disabled={playing}
-                    aria-label={'查看' + b.name}
-                    onClick={() => {
-                      select(-1);
-                      inspect(info === id ? -1 : id);
-                    }}
-                  >
-                    <CircleHelp />
-                  </button>
+                    {quote === i && (
+                      <strong className="rk-check">
+                        <Check />
+                      </strong>
+                    )}
+                  </FieldButton>
                 </div>
               ) : (
                 <div key={i} className="rk-sold">
@@ -867,7 +1163,25 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
           <BirdIcon id={pointer.bird} />
         </span>
       )}
-      {(panel || s.offers.length > 0) && !end && (
+      {panel === 'formation' && (
+        <FormationDesk
+          s={s}
+          initial={pick}
+          close={() => open(null)}
+          tick={() => triggerHapticPattern('tap', settings.hapticsEnabled, settings.powerMode)}
+          save={(next) => {
+            set(next);
+            open(null);
+            select(-1);
+            inspect(-1);
+            tell('布阵已应用');
+            soundEngine.playSkirmish('pact');
+            triggerHapticPattern('pact', settings.hapticsEnabled, settings.powerMode);
+          }}
+        />
+      )}
+      {panel === 'core' && <CoreMenu s={s} close={() => open(null)} confirm={chooseCore} />}
+      {panel !== 'core' && panel !== 'formation' && (panel || s.offers.length > 0) && !end && (
         <div className="modal-backdrop" role="dialog" aria-modal>
           <article className="rk-modal">
             {panel && (
@@ -877,34 +1191,54 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
             )}
             {panel === 'new' ? (
               <>
-                <h2>重新布阵</h2>
-                <p>新局会替换当前进度。选择营地难度</p>
-                <div>
+                <h2>重开百鸟布阵？</h2>
+                <p>从第 1 波重新组队，当前第 {s.round} 波和商店会被替换。本局不计胜负。</p>
+                <div className="rk-modes">
                   {difficulties.map((d, i) => (
-                    <button
-                      key={d}
-                      onClick={() => {
-                        set(startRookery(i));
-                        select(-1);
-                        inspect(-1);
-                        open(null);
-                        tell('点卡招募，拖动换位');
-                      }}
-                    >
+                    <button key={d} aria-pressed={difficulty === i} onClick={() => chooseDifficulty(i)}>
                       {d}
                     </button>
                   ))}
+                </div>
+                <div className="rk-actions">
+                  <button onClick={() => open(null)}>继续本局</button>
+                  <button onClick={() => newGame(difficulty)}>确认重开</button>
                 </div>
               </>
             ) : panel === 'help' || panel === 'pacts' ? (
               <>
                 <h2>营地手册</h2>
                 <p>
+                  <b>盟约核心</b>　开局可花 1
+                  羽币选核心，或让第一只上阵鸟带队。点左上「盟约核心」可免费改派任意上阵鸟，核心升星后保留身份。换到候补或出售时由同盟高星伙伴优先接替。阵营
+                  D 自动跟随核心，点左侧阵营可改为锁定。
+                </p>
+                <p>
+                  核心开战时蓄能
+                  60%，随时间和攻击蓄能。满能量自动释放，也可切手动，等满能量点「释放」。核心离场时核心技停用。2
+                  / 4 / 6 种同盟鸟让核心威力提高 15 / 35 / 55%。
+                </p>
+                <p>
+                  <b>组阵核心</b>　点「组阵 ·
+                  叠放」试摆。选一只鸟领飞，再选阵型。人字阵需要斜后方左右各一只，每 6
+                  次普攻使双翼追击。站成一排，每 6 击全阵加速。前后护航只需两格，每 4 击补盾。双翼或横排延长到
+                  5 格、护航延长到 3 格，阵型强化。
+                </p>
+                <p>
+                  <b>叠层核心</b>　切到「叠放」，将两三只上阵鸟移到同格，分别加 8% 或 16%
+                  攻击。每只都占上阵名额。同格的鸟加成相同，叠层核心所在格每普攻 3
+                  次额外齐射，主攻鸟伤害更高。选中叠放格后点头像，能拆开或换人。
+                </p>
+                <p>
+                  三种核心可分别指派，也可由同一只鸟兼任。组阵和齐射各触发一次都给盟约核心补 8
+                  点能量。按「应用布阵」生效。回主棋盘后拖动叠放格可整组换位。
+                </p>
+                <p>
                   守 12 波，失守扣 2 耐久，掠夺车扣 3。最后一波必须取胜。每波限时 40
                   秒。中途退出可从本波布阵继续。
                 </p>
                 <p>
-                  羽币仅本局有效。点卡招募，满员进入候补。拖动或先后点两个格子换位。3
+                  羽币仅本局有效。点卡片只预览，在右侧确认招募。满员进入候补。拖动或先后点两个格子换位。3
                   张同星同名合成，最高三星。扩编花 4 羽币换 4 经验，每波另得 2 经验，4 级解锁三费，6
                   级解锁四费。
                 </p>
@@ -923,6 +1257,8 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
                 {banners.map(([name, ability, effect], i) => (
                   <p key={name}>
                     <b>{name}</b>　{links[i][1]}　<b>{ability}</b> · {effect}
+                    <br />
+                    <b>{commands[i].name}</b>　{commands[i].effect}
                   </p>
                 ))}
                 {s.relics.map((i) => (
@@ -931,6 +1267,16 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
               </>
             ) : (
               <>
+                <button
+                  className="rk-relic-reset"
+                  onClick={() => {
+                    chooseDifficulty(s.difficulty);
+                    open('new');
+                  }}
+                >
+                  <RotateCcw />
+                  重开
+                </button>
                 <h2>信物三选一</h2>
                 <p>永久生效至本局结束</p>
                 <div>
@@ -965,13 +1311,7 @@ export function RookeryTable(props: MiniGameProps & { paused: boolean; best: num
           coins={coins}
           summary={'守住 ' + s.victories + ' 波 · ' + difficulties[s.difficulty]}
           onExit={props.onExitToLobby}
-          onReplay={() => {
-            settled.current = false;
-            set(startRookery(s.difficulty));
-            select(-1);
-            inspect(-1);
-            tell('点卡招募 · 拖动换位');
-          }}
+          onReplay={() => newGame(s.difficulty)}
         />
       )}
     </main>
