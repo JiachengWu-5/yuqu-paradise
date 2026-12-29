@@ -93,6 +93,33 @@ def check_touch(page, game):
         named("勋章墙").tap()
         assert page.locator(".medal-wall button").count() == 36
         named("关闭").tap()
+    elif game == "redfive":
+        # Resume the final trick saved on 3.6.1, then verify the *next* deal.
+        named("大厅").tap()
+        page.wait_for_selector(".app-shell[data-game=lobby]")
+        book = (ROOT / "tests/fixtures/redfive-361-last-trick.json").read_text(encoding="utf8")
+        page.evaluate("raw => localStorage.setItem('yuqu.redfive.v2', raw)", book)
+        page.set_viewport_size({"width": 568, "height": 320})
+        page.locator(".cover-play[data-game=redfive]").tap()
+        named("继续牌局").wait_for()
+        page.wait_for_selector(".bird-opening", state="hidden")
+        # An implicit grid column can spill beyond the viewport even when
+        # scrollWidth matches clientWidth. Check the actual last button too.
+        for width, height in ((480, 270), (667, 375), (844, 479), (568, 320)):
+            page.set_viewport_size({"width": width, "height": height})
+            assert page.locator(".rf-bar").evaluate("""e => e.scrollWidth <= e.clientWidth &&
+                e.querySelector('.rf-tools button:last-child').getBoundingClientRect().right <= innerWidth
+            """), (width, height)
+        named("计分与回看").tap()
+        assert "守庄可升 3 级" in page.locator(".rf-piles").inner_text()
+        named("关闭").tap()
+        named("继续牌局").tap()
+        result = page.locator(".rf-next").inner_text()
+        assert "庄方捡 140 分，升 3 级" in result and "右家坐庄 · 打 9" in result
+        named("下一局").tap()
+        page.wait_for_selector(".rf-table[data-stage=deal], .rf-table[data-stage=bid]")
+        next_deal = page.evaluate("JSON.parse(localStorage.getItem('yuqu.redfive.v2'))")
+        assert next_deal["round"] == 10 and next_deal["starter"] == 3 and next_deal["levels"] == [6, 9]
     elif game == "blaster":
         named("选择僚鸟").tap()
         pick_last()

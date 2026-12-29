@@ -6,7 +6,15 @@ import { speciesNames } from '../birds/species';
 // The old personal-level / called-partner deal cannot be replayed with a
 // fixed partnership. Leave it intact and keep the new match under its own key.
 export const key = 'yuqu.redfive.v2';
-export type RecordBook = Deal & { legacyMoves?: number; oldCutsThrough?: number; log: number[][]; draft?: number[] };
+export type RecordBook = Deal & {
+  legacyMoves?: number;
+  oldCutsThrough?: number;
+  // Only settled books need this marker. Older unfinished games adopt the
+  // current rules when the last trick is confirmed, without altering history.
+  settledBy?: 'collected';
+  log: number[][];
+  draft?: number[];
+};
 export type Session = { table: Table; book: RecordBook };
 
 export function start(prev?: Table, random = Math.random): Session {
@@ -14,13 +22,30 @@ export function start(prev?: Table, random = Math.random): Session {
   const { crew, levels, round, starter } = table;
   return {
     table,
-    book: { deck: [...table.stock, ...table.kitty], crew, levels, round, starter, legacyMoves: 0, oldCutsThrough: 0, log: [] },
+    book: {
+      deck: [...table.stock, ...table.kitty],
+      crew,
+      levels,
+      round,
+      starter,
+      legacyMoves: 0,
+      oldCutsThrough: 0,
+      log: [],
+    },
   };
 }
 export function advance({ table, book }: Session, move: number[]): Session {
+  const next = act(table, move);
   return {
-    table: act(table, move),
-    book: { ...book, oldCutsThrough: book.oldCutsThrough ?? 0, legacyMoves: book.legacyMoves ?? 0, draft: undefined, log: [...book.log, move.slice()] },
+    table: next,
+    book: {
+      ...book,
+      ...(next.result ? { settledBy: 'collected' as const } : {}),
+      oldCutsThrough: book.oldCutsThrough ?? 0,
+      legacyMoves: book.legacyMoves ?? 0,
+      draft: undefined,
+      log: [...book.log, move.slice()],
+    },
   };
 }
 // Rebuild from the original deal and validated physical card selections.
@@ -31,6 +56,7 @@ export function restore(book: RecordBook): Session | null {
     const { deck, crew, levels: lv, round, starter, log } = book;
     if (
       ![deck, crew, lv, log].every(Array.isArray) ||
+      (book.settledBy !== undefined && book.settledBy !== 'collected') ||
       deck.length !== 108 ||
       !pack().every((id) => deck.includes(id)) ||
       crew.length !== 4 ||
@@ -57,8 +83,9 @@ export function restore(book: RecordBook): Session | null {
     if (oldCuts) book = { ...book, oldCutsThrough: oldCuts };
     for (const [index, move] of log.entries()) {
       if (!Array.isArray(move) || move.length > 25) return null;
-      table = act(table, move, index < legacy, index < oldCuts);
+      table = act(table, move, index < legacy, index < oldCuts, book.settledBy ?? 'previous');
     }
+    if (book.settledBy && !table.result) return null;
     // Drafts are visual selections, not committed moves. A bad draft
     // must not invalidate a valid saved deal.
     const draft = book.draft;

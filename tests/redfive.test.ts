@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
+  attackingBand,
+  defendingBand,
   bottomFactor,
   canCut,
   checkPlay,
@@ -42,7 +44,8 @@ import {
   type Rounds,
 } from '../src/games/redfive/game';
 import { handRows } from '../src/games/redfive/layout';
-import { advance, restore, start } from '../src/games/redfive/session';
+import { advance, restore, start, type RecordBook } from '../src/games/redfive/session';
+import lastTrick361 from './fixtures/redfive-361-last-trick.json';
 import { advice } from '../src/games/redfive/advice';
 
 const rule = { main: 2, level: 6 };
@@ -382,7 +385,7 @@ describe('Red five · captures, rotating banker and separate ladders', () => {
     const a=trick(moves(pair(53),[H(5),S(3)],pair(52),pair(S(2))),0);
     const b=trick(moves([H(5)+54],[S(4)],[S(7)],[H(5)]),0);
     for(const history of [[s],[a,trick(moves(pair(S(9)),[H(5)+54,C(7)],pair(S(7)),pair(D(8))),0)]]){
-      expect(settle(table({dealer:2,levels:[6,7],history}))).toMatchObject({nextDealer:2,promoted:[9,5],captures:[0,2]});
+      expect(settle(table({dealer:2,levels:[6,7],history}))).toMatchObject({nextDealer:2,promoted:[7,5],captures:[0,2]});
       expect(settle(table({dealer:2,levels:[6,2],history})).promoted[1]).toBe(14);
     }
     expect(catches(table({history:[b]}))).toEqual([0,1]);
@@ -395,26 +398,49 @@ describe('Red five · captures, rotating banker and separate ladders', () => {
     expect(t.turn).toBe(2);expect(t.notice).toContain('9→8');
     expect(t.levels).toEqual([6,9]);
     const done=act(t,[]);
-    expect(done.result).toMatchObject({nextDealer:0,promoted:[9,8],captures:[0,1]});
-    expect(newRound(done).levels).toEqual([9,8]);
+    expect(done.result).toMatchObject({nextDealer:0,promoted:[7,8],captures:[0,1]});
+    expect(newRound(done).levels).toEqual([7,8]);
   });
-  it('scores every band including ties at 80 and high multipliers', () => {
-    for (const [score, home, away] of [
-      [0, 3, 0],
-      [5, 2, 0],
-      [35, 2, 0],
-      [40, 1, 0],
-      [75, 1, 0],
-      [80, 0, 0],
-      [115, 0, 0],
-      [120, 0, 1],
-      [155, 0, 1],
-      [160, 0, 2],
-      [200, 0, 3],
-      [240, 0, 4],
-      [400, 0, 8],
+  it('uses the combined defenders’ pile only while retaining the bank, including a low-score floor', () => {
+    for (const [taken, award, next] of [
+      [0, 1, 120],
+      [75, 1, 120],
+      [79, 1, 120],
+      [80, 1, 120],
+      [100, 1, 120],
+      [115, 1, 120],
+      [119, 1, 120],
+      [120, 2, 140],
+      [139, 2, 140],
+      [140, 3, 160],
+      [159, 3, 160],
+      [160, 4, 180],
+      [179, 4, 180],
+      [180, 5, 200],
+      [200, 6, 220],
     ]) {
-      expect(levelGains(score)).toEqual([home, away]);
+      const away = Math.min(75, 200 - taken);
+      expect(defendingBand(taken, away)).toEqual({ award, next });
+      expect(levelGains(away, taken)).toEqual([award, 0]);
+    }
+    expect(levelGains(80, 120)).toEqual([0, 0]);
+    expect(levelGains(100, 100)).toEqual([0, 0]);
+  });
+  it('keeps the original attacking bands and makes bottom capture worth double', () => {
+    for (const [score, award] of [
+      [80, 0],
+      [115, 0],
+      [119, 0],
+      [120, 1],
+      [140, 1],
+      [155, 1],
+      [160, 2],
+      [200, 3],
+      [240, 4],
+      [400, 8],
+    ]) {
+      expect(levelGains(score, Math.max(0, 200 - score))).toEqual([0, award]);
+      expect(attackingBand(score)).toEqual({ award, next: 120 + 40 * award });
     }
     expect(bottomFactor([H(2)], rule)).toBe(2);
     expect(bottomFactor([C(3), C(11)], rule)).toBe(2);
@@ -451,8 +477,9 @@ describe('Red five · captures, rotating banker and separate ladders', () => {
       score: 25,
       nextDealer: 0,
       winnerSide: 0,
-      award: 2,
-      promoted: [8, 6],
+      homeTaken: 20,
+      award: 1,
+      promoted: [7, 6],
     });
   });
   it('at exactly 80 passes the bank clockwise. Below 80 even the same seat stays', () => {
@@ -483,13 +510,143 @@ describe('Red five · captures, rotating banker and separate ladders', () => {
         });
       }
   });
-  it('must personally defend A, 2 and K. Each team has to qualify independently', () => {
+  // Build the two physical point piles independently. Everything not picked up
+  // stays buried. The final trick carries no points, so only its winner changes.
+  function scored(dealer: number, home: number, away: number, awayTakesLast = false, rank = 6) {
+    const deck = pack()
+      .filter(points)
+      .sort((a, b) => points(b) - points(a));
+    const take = (total: number) => {
+      const cards: number[] = [];
+      while (total > 0) {
+        const next = deck.findIndex((c) => points(c) <= total);
+        if (next < 0) throw new Error('invalid test pile');
+        const [c] = deck.splice(next, 1);
+        total -= points(c);
+        cards.push(c);
+      }
+      return cards;
+    };
+    const homeCards = take(home),
+      awayCards = take(away);
+    const partner = (dealer + 2) % 4,
+      challenger = clockwise(dealer);
+    const distributed = (seat: number, cards: number[]) => trick([{ seat, cards }], seat);
+    return table({
+      level: rank,
+      levels: [rank, rank],
+      starter: dealer,
+      dealer,
+      buried: deck,
+      history: [
+        distributed(dealer, homeCards.slice(0, 4)),
+        distributed(partner, homeCards.slice(4)),
+        distributed(challenger, awayCards),
+        trick(moves([C(3)], [C(4)], [C(7)], [C(8)]), awayTakesLast ? challenger : dealer),
+      ],
+    });
+  }
+  it.each([0, 1, 2, 3])('counts both defenders and starts at the new rank for dealer %i', (dealer) => {
+    for (const [earned, away, award] of [
+      [75, 75, 1],
+      [80, 70, 1],
+      [100, 70, 1],
+      [115, 70, 1],
+      [120, 70, 2],
+      [135, 60, 2],
+      [140, 60, 3],
+      [155, 40, 3],
+      [160, 40, 4],
+      [180, 20, 5],
+      [200, 0, 6],
+    ]) {
+      const t = scored(dealer, earned, away, false, 2);
+      const r = settle(t);
+      expect(r).toMatchObject({ homeTaken: earned, score: away, nextDealer: dealer, gained: award, award });
+      expect(r.promoted[side(dealer)]).toBe(2 + award);
+      expect(r.promoted[1 - side(dealer)]).toBe(2);
+      expect(r.coins).toBe(side(dealer) === 0 ? 90 + award * 35 : 15);
+      const next = newRound({ ...t, phase: 'end', result: r });
+      expect(next).toMatchObject({ dealer, level: 2 + award, levels: r.promoted });
+    }
+  });
+  it('does not let a buried card, throw penalty or bank transfer change the defenders’ actual pile', () => {
+    const t = scored(0, 115, 70);
+    expect(settle(t)).toMatchObject({ homeTaken: 115, base: 15, bonus: 0, gained: 1 });
+    expect(settle(scored(0, 115, 70, true))).toMatchObject({
+      homeTaken: 115,
+      score: 100,
+      bonus: 30,
+      nextDealer: 1,
+      promoted: [6, 6],
+    });
+    expect(settle({ ...scored(0, 120, 70), penalties: [10, 0, 0, 0] })).toMatchObject({
+      homeTaken: 120,
+      score: 80,
+      nextDealer: 1,
+      promoted: [6, 6],
+    });
+    expect(settle({ ...scored(0, 120, 80), penalties: [0, 10, 0, 0] })).toMatchObject({
+      homeTaken: 120,
+      score: 70,
+      nextDealer: 0,
+      promoted: [8, 6],
+    });
+    for (const [away, steps] of [
+      [80, 0],
+      [100, 0],
+      [115, 0],
+      [120, 1],
+      [140, 1],
+      [160, 2],
+      [200, 3],
+    ]) {
+      expect(settle(scored(0, 200 - away, away, true, 2))).toMatchObject({
+        score: away,
+        nextDealer: 1,
+        promoted: [2, 2 + steps],
+        gained: steps,
+      });
+    }
+  });
+  it('stops at 2 when defending A, jumps from 2 and stops at K until a separate defense', () => {
+    for (const [level, resulting, gained, complete] of [
+      [14, 2, 1, false],
+      [2, 5, 3, false],
+      [10, 13, 3, false],
+      [11, 13, 2, false],
+      [12, 13, 1, false],
+      [13, 13, 1, true],
+    ] as const) {
+      const t = scored(0, 140, 60, false, level);
+      const result = settle(t);
+      expect(result).toMatchObject({ nextDealer: 0, promoted: [resulting, level], gained, complete });
+      if (!complete) expect(newRound({ ...t, phase: 'end', result }).level).toBe(resulting);
+    }
+  });
+  it('uses the new rule on unfinished 3.6.1 logs, but never re-scores a settled log', () => {
+    // The same legal deal, saved after the last trick on 3.6.1. This also
+    // drives the touch test, independent of future changes to AI move choices.
+    const s = restore(lastTrick361 as RecordBook)!;
+    expect(s.table).toMatchObject({ dealer: 3, phase: 'review', levels: [6, 6] });
+    const fresh = advance(s, []);
+    expect(fresh.table.result).toMatchObject({ homeTaken: 140, score: 60, gained: 3, promoted: [6, 9] });
+    expect(restore(fresh.book)?.table.result).toEqual(fresh.table.result);
+    const historical = restore({ ...fresh.book, settledBy: undefined })!;
+    expect(historical.table.result).toMatchObject({ score: 60, gained: 1, promoted: [6, 7] });
+    expect(start(historical.table).table.level).toBe(7);
+    expect(start(fresh.table).table.level).toBe(9);
+    expect(restore({ ...s.book, settledBy: 'collected' })).toBeNull();
+  });
+  it('must defend A and K. Both sides can jump from 2, but never over K', () => {
     expect(promote(14, 3, true)).toEqual({ level: 2, finished: false, gained: 1 });
     expect(promote(2, 3, true)).toEqual({ level: 5, finished: false, gained: 3 });
     expect(promote(11, 9, true)).toEqual({ level: 13, finished: false, gained: 2 });
     expect(promote(12, 3, false)).toEqual({ level: 13, finished: false, gained: 1 });
     expect(promote(13, 1, true)).toEqual({ level: 13, finished: true, gained: 1 });
-    for (const lv of [14, 2, 13]) {
+    expect(promote(2, 3, false)).toEqual({ level: 5, finished: false, gained: 3 });
+    expect(promote(2, 3, false, 'previous')).toEqual({ level: 2, finished: false, gained: 0 });
+    for (const lv of [14, 13]) {
       expect(promote(lv, 7, false)).toEqual({ level: lv, finished: false, gained: 0 });
       const t = table({
         levels: [6, lv],

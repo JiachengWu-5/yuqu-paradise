@@ -288,23 +288,48 @@ export function checkPlay(hand: number[], trick: Play[], ids: number[], r: Treat
   return '';
 }
 
-// Uncapped, two-deck scoring. Passing the 80 mark changes the banker
-// even if the capturing side has not earned its first 40-point step.
-export function levelGains(score: number): [number, number] {
-  if (score <= 0) return [3 + Math.ceil(-score / 40), 0];
-  if (score < 40) return [2, 0];
-  if (score < 80) return [1, 0];
-  return [0, Math.floor((score - 80) / 40)];
+export const takeoverScore = 80;
+export type Scoring = 'collected' | 'previous';
+
+// Use only the point cards won in tricks by the two defenders. The kitty
+// and failed throws affect the challengers' total, never this pile.
+export function defendingBand(taken: number, away: number) {
+  if (taken < takeoverScore && away >= takeoverScore) {
+    // Catching an opposing ♥5 can retain the bank even after conceding 80.
+    // The one-step minimum only applies when both scores are below 80.
+    return { award: 0, next: takeoverScore };
+  }
+  if (taken < 120) return { award: 1, next: 120 };
+  const extra = Math.floor((taken - 120) / 20);
+  return { award: 2 + extra, next: 140 + extra * 20 };
 }
-export const requiredLevel = (level: number) => level === 14 || level === 2 || level === 13;
-export function promote(old: number, win: number, defending: boolean) {
+export function attackingBand(score: number) {
+  const award = Math.max(0, Math.floor((score - takeoverScore) / 40));
+  return { award, next: score < takeoverScore ? takeoverScore : takeoverScore + (award + 1) * 40 };
+}
+
+// Determine who holds the bank first. Only that side can earn steps.
+export function levelGains(away: number, homeTaken: number, keep = away < takeoverScore): [number, number] {
+  return keep ? [defendingBand(homeTaken, away).award, 0] : [0, attackingBand(away).award];
+}
+
+// Completed logs from before 3.6.2 retain their settled ranks and reward.
+export function previousGains(score: number, keep: boolean) {
+  if (!keep) return attackingBand(score).award;
+  if (score <= 0) return 3 + Math.ceil(-score / 40);
+  return score < 40 ? 2 : score < takeoverScore ? 1 : 0;
+}
+
+export function promote(old: number, win: number, defending: boolean, scoring: Scoring = 'collected') {
   const pos = levels.indexOf(old);
-  // An away win earns the right to play a compulsory rank, never to skip it.
+  // A must be defended to reach 2. Once at 2, multi-step promotions are
+  // legal until K. K must be defended in a later hand to finish the match.
+  const mustDefend = old === 14 || old === 13 || (old === 2 && scoring === 'previous');
   let next = pos;
-  if (defending || !requiredLevel(old)) {
+  if (defending || !mustDefend) {
     for (let i = 0; i < win && next < levels.length; i++) {
       next++;
-      if (requiredLevel(levels[next])) break;
+      if (levels[next] === 2 || levels[next] === 13) break;
     }
   }
   return {

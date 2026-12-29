@@ -4,7 +4,10 @@ import { BookOpen, ChevronRight, History, Leaf, RotateCcw, Trophy, X } from 'luc
 import { speciesNames } from '../birds/species';
 import { BirdIcon } from '../birds/BirdIcon';
 import { guide } from '../../ui/gameGuide';
-import { face, highPlay, levelName, nameOf, order, seats, shape, suit, sum, terms } from './rules';
+import {
+  attackingBand, defendingBand, face, highPlay, levelName, nameOf, order, promote, seats, shape,
+  suit, sum, takeoverScore, terms,
+} from './rules';
 import { bidName, dealt, holder, capturedSide, catches, catchLevel, catchSummary, scores, side, sideName, team, values, type Table } from './game';
 import { Spread } from './Hand';
 
@@ -109,10 +112,24 @@ function WrittenCard({ id }: { id: number }) {
     </b>
   );
 }
+function bandHint(t: Table, isHome: boolean, homeTaken: number, away: number) {
+  const rank = t.levels[isHome ? side(t.dealer) : 1 - side(t.dealer)];
+  if (isHome && away >= takeoverScore) return '按目前分数换庄，原庄不升';
+  if (!isHome && away < takeoverScore) return '还差 ' + (takeoverScore - away) + ' 分接庄';
+  if (rank === 14) return isHome ? '打 A 守住只升到 2' : '接庄后须先打 A';
+  if (rank === 13) return isHome ? '守住 K 即通关' : '接庄后须先打 K';
+  const band = isHome ? defendingBand(homeTaken, away) : attackingBand(away);
+  const step = promote(rank, band.award, isHome);
+  const action = isHome ? '守庄' : '接庄';
+  if (step.level === 13) return action + '可升至 K，须打过 K';
+  const distance = band.next - (isHome ? homeTaken : away);
+  const rate = step.gained ? '可升 ' + step.gained + ' 级' : '不升级';
+  return action + rate + ' · 差 ' + distance + ' 分升 ' + (band.award + 1) + ' 级';
+}
 function Ledger({ t }: { t: Table }) {
-  const { piles, away, adjustment } = scores(t);
+  const { piles, homeTaken, away, adjustment } = scores(t);
   const r = t.result;
-  const penalty=catchSummary(t);
+  const penalty = catchSummary(t);
   return (
     <>
       <div className="rf-piles">
@@ -124,6 +141,9 @@ function Ledger({ t }: { t: Table }) {
               </span>
               <b>{sum(cards)} 分</b>
             </h4>
+            {!r && t.dealer >= 0 && !penalty && (
+              <small className="rf-pace">{bandHint(t, i === side(t.dealer), homeTaken, away)}</small>
+            )}
             <div>
               {cards.length ? (
                 order(cards, t).map((id) => <WrittenCard key={id} id={id} />)
@@ -144,10 +164,10 @@ function Ledger({ t }: { t: Table }) {
           {t.dealer < 0
             ? '首局先亮主的人坐庄。'
             : penalty
-              ? '抓红五 · '+penalty+'。'
-              : away < 80
-                ? '闲家还差 ' + (80 - away) + ' 分上台。'
-                : '闲家已满 80 分，距再升一级还差 ' + (40 - (away % 40)) + ' 分。'}{' '}
+              ? '抓红五 · ' + penalty + '。'
+              : away < takeoverScore
+                ? '闲家暂计 ' + away + ' 分，守庄按庄方捡分升级。'
+                : '闲家暂计 ' + away + ' 分，正常换庄时庄方不升级。'}{' '}
           {adjustment !== 0 && '甩牌调整 ' + (adjustment > 0 ? '+' : '') + adjustment + ' 分。'}5 算 5 分，10
           和 K 各 10 分。
         </p>
@@ -180,7 +200,8 @@ function Ledger({ t }: { t: Table }) {
             <h4>
               第 {t.history.length - index} 墩　{terms[shape(entry.plays[0].cards, t).form]}
               <strong>
-                {seats[entry.winner]}捡 {entry.value} 分{capturedSide(t,entry)!==null?' · 抓住'+sideName[1-side(entry.winner)]+'♥5':''}
+                {seats[entry.winner]}捡 {entry.value} 分
+                {capturedSide(t, entry) !== null ? ' · 抓住' + sideName[1 - side(entry.winner)] + '♥5' : ''}
               </strong>
             </h4>
             <div>
@@ -242,7 +263,23 @@ export function Overlay({
               {guide.redfive.rules.map((s, i) => (
                 <p key={s}>
                   <b>
-                    {['分队', '亮主', '扣底', '大小', '跟牌', '毙牌', '捡分', '抠底', '抓红五', '换庄', '升级'][i]}　
+                    {
+                      [
+                        '分队',
+                        '亮主',
+                        '扣底',
+                        '大小',
+                        '跟牌',
+                        '毙牌',
+                        '捡分',
+                        '抠底',
+                        '抓红五',
+                        '换庄',
+                        '守庄',
+                        '升级',
+                      ][i]
+                    }
+                    　
                   </b>
                   {s}
                 </p>
@@ -273,24 +310,38 @@ export function Overlay({
 function ResultExplanation({ t }: { t: Table }) {
   const r = t.result!;
   const s = r.winnerSide;
-  const current = levelName(t.levels[s]);
-  const next = levelName(r.promoted[s]);
+  const current = t.levels[s];
+  const keep = r.nextDealer === t.dealer;
+  if (r.scoring === 'previous') {
+    return (
+      <span>
+        保留旧版结算 ·{' '}
+        {r.complete
+          ? sideName[s] + '打过 K'
+          : r.gained
+            ? sideName[s] + '升 ' + r.gained + ' 级'
+            : '无队伍升级'}
+      </span>
+    );
+  }
   if (r.complete) return <span>{sideName[s]}坐庄打过 K，赢得整场</span>;
-  if(r.captures.some(Boolean)) return <span>{catchSummary(t,r.captures)}{r.gained>0?' · '+sideName[s]+'升'+r.gained+'级':''}</span>;
-  const reason =
-      r.award === 0
-        ? '满 80 分，换庄不升级'
-        : r.gained < r.award
-          ? '计分可升 ' + r.award + ' 级，' + next + ' 必打'
-          : r.score <= 0
-            ? '大光 · 升 3 级'
-            : r.score < 40
-              ? '小光 · 升 2 级'
-              : '升 ' + r.gained + ' 级';
+  if (r.captures.some(Boolean)) {
+    return (
+      <span>
+        {catchSummary(t, r.captures)}
+        {r.gained > 0 && ' · ' + sideName[s] + '升 ' + r.gained + ' 级'}
+      </span>
+    );
+  }
+  if (current === 14 || current === 13) {
+    return <span>{keep ? '守住 A，只升到 2' : '闲家接庄，须坐庄打过 ' + levelName(current)}</span>;
+  }
+  if (!keep && !r.award) return <span>闲家接庄，满 120 分才升级</span>;
+  if (keep && r.homeTaken < takeoverScore) return <span>双方均不足 80 分，庄方保底升 1 级</span>;
+  const reason = keep ? '庄方捡 ' + r.homeTaken : '闲家共 ' + r.score;
   return (
     <span>
-      {reason}
-      {r.award > r.gained && current === next ? '，本次停级' : ''}
+      {reason} 分，{r.gained < r.award ? '升到 K 后须坐庄打过 K' : '升 ' + r.gained + ' 级'}
     </span>
   );
 }
@@ -322,13 +373,13 @@ export function Final({
               ? sideName[winnerSide] + '打过 K'
               : r.captures.every(Boolean)
                 ? '互抓红五 · 顺时针换两席'
-              : r.forcedSwitch
-                ? '抓住庄方红五 · 换庄'
-              : r.captures.some(Boolean)
-                ? '抓住闲家红五 · 原庄继续'
-                : r.score >= 80
-                  ? '闲家上台 · 顺时针换庄'
-                  : '庄方守住 · 原庄继续'}
+                : r.forcedSwitch
+                  ? '抓住庄方红五 · 换庄'
+                  : r.captures.some(Boolean)
+                    ? '抓住闲家红五 · 原庄继续'
+                    : r.score >= takeoverScore
+                      ? '闲家上台 · 顺时针换庄'
+                      : '庄方守住 · 原庄继续'}
           </h3>
           <strong>
             {t.notice} · +{r.coins * multiplier} 积分
@@ -336,16 +387,23 @@ export function Final({
         </header>
         <div className="rf-scroll">
           <div className="rf-total">
-            <div>
-              闲家 <strong>{r.score}</strong> 分<span> / 80</span>
+            <div className="rf-bank-score">
+              庄方捡 <strong>{r.homeTaken}</strong> 分
+            </div>
+            <div className="rf-away-score">
+              闲家 <strong>{r.score}</strong> 分<span> / {takeoverScore}</span>
             </div>
             <GameStreak />
-            <div>
-              {r.taken} 牌分
-              {r.adjustment !== 0 && '（甩牌 ' + (r.adjustment > 0 ? '+' : '') + r.adjustment + '）'} ＋{' '}
-              {r.factor ? r.base + ' 底分 × ' + r.factor + ' = ' + r.score + ' 分' : '0 底分'}
-            </div>
           </div>
+          {(r.adjustment !== 0 || r.bonus !== 0) && (
+            <div className="rf-formula">
+              闲家牌分 {r.taken}
+              {r.adjustment !== 0 &&
+                (r.adjustment > 0 ? ' ＋ ' : ' − ') + Math.abs(r.adjustment) + ' 甩牌调整'}
+              {r.bonus > 0 && ' ＋ ' + r.base + ' 底分 × ' + r.factor}
+              {' ＝ ' + r.score + ' 分'}
+            </div>
+          )}
           <div className="rf-results">
             {piles.map((pile, i) => (
               <div key={i} className={winnerSide === i ? 'up' : ''}>
@@ -357,8 +415,8 @@ export function Final({
                   {sideName[i]} · {holder(t, i) ? '庄方' : '闲家'}
                 </span>
                 <span>捡 {sum(pile)} 分</span>
-                <b className={r.captures[i]?'rf-down':''}>
-                  {r.captures[i]>0&&'丢'+r.captures[i]+'张♥5 · '}
+                <b className={r.captures[i] ? 'rf-down' : ''}>
+                  {r.captures[i] > 0 && '丢' + r.captures[i] + '张♥5 · '}
                   {levelName(t.levels[i])} →{' '}
                   {complete && winnerSide === i ? '过 K' : levelName(r.promoted[i])}
                 </b>

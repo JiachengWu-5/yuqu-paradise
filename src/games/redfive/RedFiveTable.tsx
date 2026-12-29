@@ -19,7 +19,7 @@ import { soundEngine } from '../../platform/soundEngine';
 import { triggerHapticPattern } from '../../platform/nativeBridge';
 import { observe } from '../birds/journal';
 import { bidName, bidOptions, check, dealt, scores, type Table } from './game';
-import { colors, levelName, nameOf, obligations, seats, shape, suits, sum, terms, trump } from './rules';
+import { colors, levelName, nameOf, obligations, seats, shape, suits, sum, takeoverScore, terms, trump } from './rules';
 import { advice } from './advice';
 import { advance, read, save, start, type Session } from './session';
 import { Hand } from './Hand';
@@ -147,7 +147,7 @@ export default function RedFiveTable({
   const reason = check(t, selected);
   const guidanceText = guidance(t, selected, auto);
   const mark = bid ? bidName(t) : '';
-  const away = scores(t).away;
+  const { homeTaken, away } = scores(t);
   // Persist both committed actions and raised cards before the next paint.
   // Always restore in manual mode so that a resumed game waits for its player.
   useLayoutEffect(() => {
@@ -288,7 +288,18 @@ export default function RedFiveTable({
         </div>
         <button className="rf-ledger" aria-label="计分与回看" onClick={() => setPanel('ledger')}>
           <History />
-          {t.dealer < 0 ? '捡分记录' : '闲家 ' + (t.result?.score ?? away) + ' / 80'}
+          {t.dealer < 0 ? (
+            '捡分记录'
+          ) : (
+            <>
+              <span className="rf-bank-score">
+                庄 <b>{homeTaken}</b>
+              </span>
+              <span className="rf-away-score">
+                闲 <b>{t.result?.score ?? away}</b> / {takeoverScore}
+              </span>
+            </>
+          )}
         </button>
         <div className="rf-tools">
           <Tool

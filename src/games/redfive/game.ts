@@ -6,6 +6,9 @@ import {
   highPlay,
   kind,
   levelGains,
+  previousGains,
+  takeoverScore,
+  type Scoring,
   levelName,
   levels,
   minus,
@@ -42,6 +45,8 @@ export interface Trick {
 }
 export type Bid = Play & { at: number; action: '亮主' | '反主' | '加固' };
 export type Outcome = {
+  scoring: Scoring;
+  homeTaken: number;
   score: number;
   taken: number;
   adjustment: number;
@@ -268,7 +273,8 @@ export function scores(t: Table) {
   }
   const adjustment = t.penalties.reduce((a, n, i) => a + (holder(t, i) ? n : -n), 0);
   const taken = t.dealer < 0 ? 0 : sum(piles[1 - side(t.dealer)]);
-  return { own, piles, taken, adjustment, away: taken + adjustment };
+  const homeTaken = t.dealer < 0 ? 0 : sum(piles[side(t.dealer)]);
+  return { own, piles, homeTaken, taken, adjustment, away: taken + adjustment };
 }
 // Capture is decided by the whole trick. Winning your partner's ♥5 is safe.
 export function capturedSide(t: Table, entry: Trick) {
@@ -307,32 +313,43 @@ export function catchSummary(t:Table, count=catches(t)){
   if(both)return '我方 '+catchLevel(t,0,count[0])+'，对方 '+catchLevel(t,1,count[1])+' · 顺时针换两席';
   return (lost===home?'庄方':'闲家')+' '+catchLevel(t,lost,count[lost])+' · '+(lost===home?'顺时针换庄':'原庄继续');
 }
-export function settle(t: Table, legacy = false, oldCuts = false): Outcome {
+export function settle(
+  t: Table,
+  legacy = false,
+  oldCuts = false,
+  scoring: Scoring = legacy || oldCuts ? 'previous' : 'collected',
+): Outcome {
   const bottom = t.history.at(-1)!;
   const base = sum(t.buried);
   const factor = holder(t, bottom.winner) ? 0 : bottomFactor(bottom.plays[0].cards, t, legacy);
   const bonus = base * factor;
-  const { taken, adjustment } = scores(t);
+  const { taken, homeTaken, adjustment, piles } = scores(t);
   const score = taken + bonus + adjustment;
-  const captures: Rounds = legacy ? [0,0] : catches(t);
-  const home=side(t.dealer);
-  const mutual=!!captures[0]&&!!captures[1];
-  const forcedSwitch=captures[home]>0;
-  const keep=!forcedSwitch && (captures[1-home]>0 || score<80);
-  const nextDealer=mutual?clockwise(clockwise(t.dealer)):keep?t.dealer:clockwise(t.dealer);
+  const captures: Rounds = legacy ? [0, 0] : catches(t);
+  const home = side(t.dealer);
+  const mutual = !!captures[0] && !!captures[1];
+  const forcedSwitch = captures[home] > 0;
+  const keep = !forcedSwitch && (captures[1 - home] > 0 || score < takeoverScore);
+  const nextDealer = mutual ? clockwise(clockwise(t.dealer)) : keep ? t.dealer : clockwise(t.dealer);
   const winnerSide = side(nextDealer);
-  const award = mutual ? 0 : levelGains(legacy ? score : Math.max(0, score))[keep ? 0 : 1];
-  const { level, gained, finished: complete } = promote(t.levels[winnerSide], award, keep);
+  const award = mutual
+    ? 0
+    : scoring === 'previous'
+      ? previousGains(legacy ? score : Math.max(0, score), keep)
+      : levelGains(score, homeTaken, keep)[keep ? 0 : 1];
+  const { level, gained, finished: complete } = promote(t.levels[winnerSide], award, keep, scoring);
   const promoted: Rounds = [...t.levels];
   promoted[winnerSide] = level;
-  if (!oldCuts) captures.forEach((n,i)=>{
-    if(n) promoted[i] = lower(t.levels[i],n);
-  });
+  if (!oldCuts)
+    captures.forEach((n, i) => {
+      if (n) promoted[i] = lower(t.levels[i], n);
+    });
   const coins = winnerSide === 0 ? 90 + gained * 35 + (complete ? 180 : 0) : 15;
   const progress =
-    (levels.indexOf(promoted[0]) + 1 + (complete && winnerSide === 0 ? 1 : 0)) * 1000 +
-    sum(scores(t).piles[0]);
+    (levels.indexOf(promoted[0]) + 1 + (complete && winnerSide === 0 ? 1 : 0)) * 1000 + sum(piles[0]);
   return {
+    scoring,
+    homeTaken,
     score,
     base,
     factor,
@@ -416,7 +433,13 @@ function play(t: Table, cards: number[], legacy = false, oldCuts = false) {
   } else t.turn = clockwise(seat);
 }
 
-export function act(table: Table, move: number[], legacy = false, oldCuts = false): Table {
+export function act(
+  table: Table,
+  move: number[],
+  legacy = false,
+  oldCuts = false,
+  scoring?: Scoring,
+): Table {
   const problem = check(table, move);
   if (problem) throw new Error(problem);
   const t = { ...table, hands: table.hands.slice() };
@@ -440,7 +463,7 @@ export function act(table: Table, move: number[], legacy = false, oldCuts = fals
       break;
     case 'review':
       if (!t.hands[0].length) {
-        t.result = settle(t, legacy, oldCuts);
+        t.result = settle(t, legacy, oldCuts, scoring);
         t.phase = 'end';
         t.event = 'end';
         t.notice = t.result.winnerSide === 0 ? '我方获胜' : '对方获胜';

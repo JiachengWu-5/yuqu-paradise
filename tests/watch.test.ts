@@ -34,7 +34,8 @@ function localAlbum() {
 }
 function perch(frame: Frame, id: number, focus = 1, date = 100) {
   const bird = subjects(frame).find((b) => !b.flight && b.id === id)!;
-  return capture(frame, { x: bird.x, y: bird.y }, focus, date)!;
+  // Keep the 1% surprise shiny roll out of ordinary photo comparisons.
+  return capture(frame, { x: bird.x, y: bird.y }, focus, date, () => 0.5)!;
 }
 const still = () =>
   frameAt(
@@ -97,7 +98,7 @@ describe('林间快门', () => {
     const singer = perch({ ...f, light: 0 }, id);
     const flying = { ...f, flightTime: 0.5 };
     const { x, y } = subjects(flying)[3];
-    const shot = capture(flying, { x, y }, 1)!;
+    const shot = capture(flying, { x, y }, 1, 100, () => 0.5)!;
     expect([tap.stars, sharp.stars, singer.stars, shot.stars]).toEqual([3, 4, 5, 5]);
     expect([tap.focus, sharp.focus]).toEqual([0, 1]);
     expect(tap.points).toBeLessThan(sharp.points);
