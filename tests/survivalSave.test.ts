@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Survival } from '../src/games/survivor/game';
+import { draft, PASSIVE } from '../src/games/survivor/loadout';
 import { snapshot, validSurvival, restoreSurvival } from '../src/games/survivor/checkpoint';
 
 describe('护林幸存者续玩', () => {
@@ -59,8 +60,8 @@ describe('护林幸存者续玩', () => {
     const upgrade = g.opened;
     g.level = 7;
     g.levels[upgrade] = 4;
-    g.levels[upgrade + 6] = 2;
-    g.options = [{ ...g.options[0], id: upgrade }];
+    g.levels[upgrade + PASSIVE] = 2;
+    g.options = draft(g.levels, g.hp, g.random);
     const target = g.spawn(1, 25);
     g.choose(upgrade);
     expect(g.enemies).not.toContain(target);

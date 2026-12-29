@@ -147,7 +147,7 @@ export function SettingsModal({ settings, onUpdateSettings, onResetStats, onClos
           </div>
         </div>
         <div className="modal-footer prefs-footer">
-          <span>羽趣乐园 · 3.6.2</span>
+          <span>羽趣乐园 · 3.6.3</span>
           <button type="button" className="btn-chip prefs-backup" onClick={()=>showBackup(true)}>
             <Archive/> 本地存档
           </button>

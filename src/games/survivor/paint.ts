@@ -1,6 +1,9 @@
 import { birdFlight } from '../birds/flight';
+import { birdArts } from '../birds/skills';
+import { giftFor, supplies } from './rescue';
+import { drawField, drawShot, drawSupplies, drawTrace, vFormation } from './paintGear';
 import { disk, label, rect, sprite, TAU, type Paint, type Sprites } from '../arcade/core';
-import type { Survival, Pt } from './game';
+import { sweepOffsets, sweepWarning, type Survival, type Pt } from './game';
 
 export type Stick = { sx: number; sy: number; dx: number; dy: number; id: number };
 function ring(c: Paint, p: Pt, r: number, color: string, size: number) {
@@ -46,6 +49,10 @@ export function paint(
   const jolt = reduced ? 0 : Math.max(0, g.shake) * 9;
   c.translate(w / 2 - g.x + jolt * Math.sin(time * 88), h / 2 - g.y + jolt * Math.cos(time * 91));
   ground(c, g, assets, w, h);
+  for (const f of g.fields) {
+    if (Math.abs(f.x - g.x) < w / 2 + f.radius + 30 && Math.abs(f.y - g.y) < h / 2 + f.radius + 36)
+      drawField(c, g, f, assets, reduced);
+  }
   for (const p of g.pickups) {
     if (p.kind === 1) {
       disk(c, p.x, p.y, 10, '#ffe9b7');
@@ -60,29 +67,6 @@ export function paint(
     c.lineTo(p.x - 3.7, p.y);
     c.fill();
     disk(c, p.x - 1, p.y - 1, 1.5, '#fff9d2');
-  }
-  if (g.cage) {
-    const t = g.cage;
-    disk(c, t.x, t.y, 33, '#ffd76752');
-    ring(c, t, 30 + Math.sin(time * 5) * 4, '#ffdf80', 2);
-    sprite(c, assets, 'space-5', t.x, t.y, 55);
-    label(c, '救援', t.x, t.y - 33, 12, '#ffe698');
-    const dx = t.x - g.x,
-      dy = t.y - g.y;
-    const k = Math.max(Math.abs(dx) / (w * 0.4), Math.abs(dy) / (h * 0.34));
-    if (k > 1) {
-      c.save();
-      c.translate(g.x + dx / k, g.y + dy / k);
-      c.rotate(Math.atan2(dy, dx));
-      c.fillStyle = '#ffdf6a';
-      c.beginPath();
-      c.moveTo(10, 0);
-      c.lineTo(-6, -7);
-      c.lineTo(-3, 0);
-      c.lineTo(-6, 7);
-      c.fill();
-      c.restore();
-    }
   }
   for (const trap of g.traps) {
     const { x, y, radius: r } = trap;
@@ -108,6 +92,39 @@ export function paint(
     c.restore();
     label(c, '!', x, y, 17, '#fff0a9', '#b34419');
   }
+  if (g.sweep) {
+    const t = g.sweep;
+    const length = Math.hypot(w, h);
+    c.save();
+    c.translate(t.x, t.y);
+    c.rotate(t.a);
+    const cross = (g.y - t.y) * Math.cos(t.a) - (g.x - t.x) * Math.sin(t.a);
+    const warn = t.life < 0.46;
+    for (let i = 0; i < t.lanes; i++) {
+      c.save();
+      c.translate(sweepOffsets[i], cross);
+      c.fillStyle = warn ? '#f12e4a9a' : '#df394a55';
+      c.fillRect(-t.width, -length, t.width * 2, length * 2);
+      c.fillStyle = '#ffcca638';
+      c.fillRect(-t.width, -length, t.width * 2 * (1 - t.life / sweepWarning), length * 2);
+      for (const side of [-1, 1]) {
+        c.fillStyle = warn ? '#fff2bc' : '#ff6f6f';
+        c.fillRect(side * t.width - 1.5, -length, 3, length * 2);
+      }
+      c.strokeStyle = '#ffc998b2';
+      c.lineWidth = 2.1;
+      c.beginPath();
+      const offset = reduced ? 0 : (t.life * 80) % 41;
+      for (let y = -Math.ceil(length / 41) * 41 + offset; y < length; y += 41) {
+        c.moveTo(-12, y);
+        c.lineTo(0, y + 9);
+        c.lineTo(12, y);
+      }
+      c.stroke();
+      c.restore();
+    }
+    c.restore();
+  }
   for (const e of g.enemies) {
     const { x, y, radius: r } = e;
     if (Math.abs(x - g.x) > w * 0.5 + 55 || Math.abs(y - g.y) > h * 0.5 + 55) continue;
@@ -127,29 +144,22 @@ export function paint(
     }
   }
   for (const b of g.bolts) {
-    c.save();
-    c.translate(b.x, b.y);
-    c.rotate(Math.atan2(b.dy, b.dx));
-    const color = b.type === 4 ? '#ff844b' : b.type === 6 ? '#fff475' : b.type === 2 ? '#8cfc96' : '#fed66b';
-    c.fillStyle = color + '86';
-    c.beginPath();
-    c.moveTo(-26, 0);
-    c.lineTo(3, -b.radius);
-    c.lineTo(3, b.radius);
-    c.fill();
-    c.fillStyle = color;
-    c.beginPath();
-    c.ellipse(0, 0, b.radius * 1.8, b.radius * 0.79, b.type === 4 ? b.age * 15 : 0, 0, TAU);
-    c.fill();
-    c.fillStyle = '#fff';
-    c.fillRect(-11, -0.9, 18, 1.8);
-    c.restore();
+    if (Math.abs(b.x - g.x) <= w / 2 + 32 && Math.abs(b.y - g.y) <= h / 2 + 32) drawShot(c, b);
   }
-  if (g.birdCount) ring(c, g, 68 * g.range, '#c5ff9059', 1.5);
+  if (g.birdCount && !vFormation(g)) ring(c, g, 68 * g.range, '#c5ff9059', 1.5);
   for (let i = 0; i < g.birdCount; i++) {
     const p = g.companion(i);
     disk(c, p.x, p.y, 16, '#d4ff7c43');
-    birdFlight(c, assets, p.id, p.x, p.y, 43, time + i * 0.33, Math.sin(p.a) > 0);
+    birdFlight(
+      c,
+      assets,
+      p.id,
+      p.x,
+      p.y,
+      43,
+      time + i * 0.33,
+      vFormation(g) ? Math.cos(p.a) < 0 : Math.sin(p.a) > 0,
+    );
   }
   disk(c, g.x, g.y + 10, 17, '#061c2480');
   if (g.immune > 0 || g.shield > 0 || g.slow > 0) {
@@ -167,6 +177,14 @@ export function paint(
     c.globalAlpha = Math.min(1, (1 - progress) * 1.7);
     if (e.kind === 'text') {
       if (!reduced) label(c, e.tag, e.x, e.y - 10 - progress * 24, e.radius, e.color, '#183327');
+    } else if (
+      e.kind === 'beam' ||
+      e.kind === 'slash' ||
+      e.kind === 'swoop' ||
+      e.kind === 'stone' ||
+      e.kind === 'flock'
+    ) {
+      drawTrace(c, e, progress, assets, time);
     } else if (e.kind === 'arc') {
       c.strokeStyle = e.color;
       c.lineWidth = 2.4;
@@ -200,6 +218,35 @@ export function paint(
     }
   }
   c.restore();
+  drawSupplies(c, g, reduced);
+  if (g.cage) {
+    const t = g.cage;
+    const dx = t.x - g.x,
+      dy = t.y - g.y;
+    const k = Math.max(Math.abs(dx) / (w * 0.39), Math.abs(dy) / (h * 0.32));
+    if (k <= 1) {
+      disk(c, t.x, t.y, 27, '#153831df');
+      ring(c, t, 28 + Math.sin(time * 5) * 2, '#ffdf80', 2);
+      birdFlight(c, assets, t.bird, t.x, t.y, 48, time, dx > 0);
+      const [gift, , color] = supplies[giftFor(t.bird)];
+      rect(c, t.x - 30, t.y + 14, 60, 16, 7, color);
+      label(c, '救援 · ' + gift, t.x, t.y + 22, 10, '#152e25', '');
+      label(c, birdArts[t.bird].name, t.x, t.y - 35, 12, '#ffe698');
+    } else {
+      c.save();
+      c.translate(g.x + dx / k, g.y + dy / k);
+      c.rotate(Math.atan2(dy, dx));
+      c.fillStyle = '#ffdf6a';
+      c.beginPath();
+      c.moveTo(22, 0);
+      c.lineTo(12, -7);
+      c.lineTo(12, 7);
+      c.fill();
+      c.restore();
+      disk(c, g.x + dx / k, g.y + dy / k, 14, '#16362bdb');
+      birdFlight(c, assets, t.bird, g.x + dx / k, g.y + dy / k, 32, time, dx > 0);
+    }
+  }
   c.restore();
   if (stick) {
     const { sx, sy, dx, dy } = stick;

@@ -1,25 +1,7 @@
 import { readLineups, rememberLineup } from '../birds/lineup';
 import { feat } from '../../platform/milestones';
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
-import {
-  BookOpen,
-  ChevronRight,
-  Timer,
-  Feather,
-  Heart,
-  Shield,
-  Wind,
-  Orbit,
-  Zap,
-  Snowflake,
-  Disc3,
-  RefreshCw,
-  Shuffle,
-  Play,
-  X,
-  Settings,
-  Pause,
-} from 'lucide-react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { BookOpen, ChevronRight, Timer, Heart, Shuffle, Play, Settings, Pause } from 'lucide-react';
 import type { MiniGameProps } from '../../ui/MiniGame';
 import { MiniResult } from '../../ui/MiniResult';
 import { Back, Tool } from '../../ui/Tools';
@@ -33,15 +15,14 @@ import { profileSheets } from '../birds/flight';
 import { useRestart } from '../../ui/Restart';
 import { loadSurvival, saveSurvival } from './checkpoint';
 import { usePlanning } from '../deployment';
-import { guide } from '../../ui/gameGuide';
-import { arsenal, recipe, strategy } from './loadout';
+import { arsenal, openingFor, strategy, trait, COUNT, combos, linked, routeName } from './loadout';
+import { Draft, Equipment, Report, WeaponIcon, Workshop } from './Workshop';
 import { Survival, timeLabel, type Signals } from './game';
+import { meetings } from './rescue';
 import { paint, type Stick } from './paint';
 import './survivor.css';
 
-const icons = [Feather, Wind, Orbit, Zap, Disc3, Snowflake, Shield];
 const images = ['forest-floor', ...profileSheets, ...[1, 2, 3, 4, 5].map((i) => 'space-' + i)];
-const accent = (color: string) => ({ '--ink': color }) as CSSProperties;
 const payout = (g: Survival) =>
   Math.round((g.stage === 'win' ? 300 + g.difficulty * 150 : 0) + g.kills * 0.16 + g.rescued.length * 20);
 export function Survivor(props: MiniGameProps & { paused: boolean; best: number }) {
@@ -60,7 +41,9 @@ export function Survivor(props: MiniGameProps & { paused: boolean; best: number 
   const [previous, checkpoint] = useState(loadSurvival);
   const [saved, savedOk] = useState(true);
   const [g, game] = useState<Survival | null>(null);
-  const [panel, show] = useState<'roster' | 'help' | null>(null);
+  const [panel, show] = useState<'roster' | number | null>(null);
+  const [custom, arm] = useState<number | null>(null);
+  const opening = custom ?? openingFor(id);
   const [planning, stop] = usePlanning();
   const [, tick] = useState(0);
   const latest = useRef(props);
@@ -72,18 +55,27 @@ export function Survivor(props: MiniGameProps & { paused: boolean; best: number 
   const [loaded, ready] = useState(false);
   const completed = useRef(false);
   const phase = g?.stage;
-  const active = !!g && phase === 'playing' && !planning && !paused && !panel && !restart.asking;
+  const active = !!g && phase === 'playing' && !planning && !paused && panel === null && !restart.asking;
   const quietSince = useRef(0);
   const event = (kind: Signals, value: number) => {
     const s = latest.current.settings,
       now = performance.now();
     if (kind === 'arrival') {
       observe('survivor', value);
+      soundEngine.discover('rescue', value);
       soundEngine.playCoin();
       triggerHapticPattern('pact', s.hapticsEnabled, s.powerMode);
       return;
     }
-    if (kind === 'elite' || kind === 'super') {
+    if (kind === 'secret' || kind === 'link') {
+      soundEngine.playCombo();
+      if (kind === 'secret') soundEngine.playPairCall(value === 6 ? 2 : id);
+      triggerHapticPattern(kind === 'secret' ? 'cascade' : 'pact', s.hapticsEnabled, s.powerMode);
+    } else if (kind === 'loot') {
+      if (value === 1) soundEngine.playGateBreak(5);
+      else soundEngine.playArcadeEffect(value === 2 ? 'brick' : value === 5 ? 'bird' : 'bounce', value + 1);
+      triggerHapticPattern(value === 1 ? 'smash' : 'merge', s.hapticsEnabled, s.powerMode);
+    } else if (kind === 'elite' || kind === 'super') {
       soundEngine.playGateBreak(4);
       triggerHapticPattern('release', s.hapticsEnabled, s.powerMode);
     } else if (kind === 'level') {
@@ -98,7 +90,14 @@ export function Survivor(props: MiniGameProps & { paused: boolean; best: number 
     } else if (kind === 'wing') soundEngine.playArcadeEffect('bird', birdArts[value].base);
     else if (now - quietSince.current > 105) {
       if (kind === 'pop') soundEngine.playMatchPop(Math.min(9, value));
-      if (kind === 'strike') soundEngine.playArcadeEffect('fire', value);
+      if (kind === 'strike') {
+        const fx = [7, 8, 14, 17, 23].includes(value)
+          ? 'slice'
+          : [9, 16, 22].includes(value)
+            ? 'bounce'
+            : 'fire';
+        soundEngine.playArcadeEffect(fx, value % 8);
+      }
       if (kind === 'pick') soundEngine.playStepTick();
       quietSince.current = now;
     }
@@ -116,6 +115,7 @@ export function Survivor(props: MiniGameProps & { paused: boolean; best: number 
     completed.current = false;
     previous.event = event;
     chooseLeader(previous.leader);
+    arm(previous.opened);
     level(previous.difficulty);
     length(previous.duration);
     stop(false);
@@ -133,8 +133,8 @@ export function Survivor(props: MiniGameProps & { paused: boolean; best: number 
     soundEngine.resumeIfNeeded();
     soundEngine.playCardSnap();
     observe('survivor', id);
-    const next = new Survival(id, difficulty, duration, undefined, event);
-    if (next.birdCount) observe('survivor', ...next.team.slice(0, next.birdCount));
+    const next = new Survival(id, difficulty, duration, undefined, event, g?.opened ?? opening);
+    if (next.birdCount) observe('survivor', ...next.team.slice(1, next.birdCount + 1));
     game(next);
   }
   useEffect(() => {
@@ -178,7 +178,17 @@ export function Survivor(props: MiniGameProps & { paused: boolean; best: number 
   }, [g]);
   useEffect(() => {
     if (g) savedOk(saveSurvival(g));
-  }, [g, phase, active, g?.rerolls]);
+  }, [g, phase, active, g?.rerolls, g?.focus]);
+  // A super-weapon shockwave can beat the boss from the draft, between frames.
+  useEffect(() => {
+    if (!g?.finished || completed.current) return;
+    completed.current = true;
+    const won = g.stage === 'win';
+    if (won) soundEngine.playWin();
+    else soundEngine.playLose();
+    if (won && g.superCount >= 2) feat('ultimate');
+    latest.current.onGameReward(won, g.score, payout(g));
+  }, [g, phase]);
   useEffect(() => {
     if (!g || !loaded) return;
     const board = canvas.current!;
@@ -231,15 +241,6 @@ export function Survivor(props: MiniGameProps & { paused: boolean; best: number 
       if (g.time >= checkAt && !g.finished) {
         savedOk(saveSurvival(g));
         checkAt = g.time + 5;
-      }
-      if (g.finished && !completed.current) {
-        completed.current = true;
-        saveSurvival(g);
-        const won = g.stage === 'win';
-        if (won) soundEngine.playWin();
-        else soundEngine.playLose();
-        won && g.superCount >= 2 && feat('ultimate');
-        latest.current.onGameReward(won, g.score, payout(g));
       }
       if (t - lastPanel >= 80 || g.stage !== 'playing') {
         tick((k) => k + 1);
@@ -323,7 +324,7 @@ export function Survivor(props: MiniGameProps & { paused: boolean; best: number 
             <b>最高 {best.toLocaleString()}</b>
           )}
           {g && phase === 'playing' && !planning && restart.button}
-          {!g && <Tool icon={BookOpen} label="超武图谱" onClick={() => show('help')} />}
+          {!g && <Tool icon={BookOpen} label="超武图谱" onClick={() => show(opening)} />}
           <Tool icon={Settings} label="设置" onClick={props.onOpenSettings} />
           {g && (
             <Tool
@@ -353,82 +354,79 @@ export function Survivor(props: MiniGameProps & { paused: boolean; best: number 
                   <b>{Math.ceil(g.boss.hp)}</b>
                 </div>
               )}
-              {!saved ? <strong>空间不足，本局暂未存档</strong> : g.notice > 0 && <strong>{g.banner}</strong>}
+              {!saved ? (
+                <strong>空间不足，本局暂未存档</strong>
+              ) : g.rescueCombo ? (
+                <aside className="sv-combo" key={g.rescueCombo.until} data-trio={g.rescueCombo.area === 6}>
+                  <div>
+                    {g.rescueCombo.birds.map((bird) => (
+                      <BirdIcon key={bird} id={bird} photoBadge={false} />
+                    ))}
+                  </div>
+                  <div>
+                    <b>
+                      {meetings[g.rescueCombo.area][0]} ·{' '}
+                      {g.rescueCombo.area === 6 ? '三鸟合击 +1,888' : '双鸟合击'}
+                    </b>
+                    <small>
+                      {g.rescueCombo.area === 6
+                        ? '凝时 4 秒 · 急速 8 秒 · 全武器齐射'
+                        : meetings[g.rescueCombo.area][1]}
+                    </small>
+                  </div>
+                </aside>
+              ) : (
+                g.notice > 0 && <strong>{g.banner}</strong>
+              )}
               {g.streak >= 6 && <em>×{g.streak} 连击</em>}
             </div>
-            <div className="sv-equipment">
-              {g.levels.slice(0, 6).map((lv, i) => {
-                if (!lv) return null;
-                const Icon = icons[i];
-                return (
-                  <button key={i} style={accent(arsenal[i][6])} onClick={() => show('help')}>
-                    <Icon />
-                    {lv === 5 ? arsenal[i][2] : arsenal[i][0] + ' ' + lv}
-                  </button>
-                );
-              })}
-            </div>
-            {phase === 'choice' && !panel && (
-              <div className="sv-cover" role="dialog" aria-modal>
-                <section className="sv-draft">
-                  <header>
-                    <h2>林间补给 · Lv.{g.level}</h2>
-                    <button aria-label="合成图谱" onClick={() => show('help')}>
-                      <BookOpen />
-                    </button>
-                  </header>
-                  <p>武器四级 + 对应被动二级，可合成超武</p>
-                  {g.options.map((opt) => {
-                    const Icon = opt.id === 12 ? Heart : icons[opt.id % 6];
-                    return (
-                      <button
-                        key={opt.id}
-                        data-up={opt.type === '超武合成'}
-                        style={accent(opt.accent)}
-                        onClick={() => {
-                          g.choose(opt.id);
-                          tick((k) => k + 1);
-                          soundEngine.playCardSnap();
-                          if (opt.id === 2) observe('survivor', ...g.team.slice(0, g.birdCount));
-                        }}
-                      >
-                        <Icon />
-                        <span>
-                          <b>
-                            {opt.title} <em>{opt.type}</em>
-                          </b>
-                          <small>{opt.tip}</small>
-                        </span>
-                        <ChevronRight />
-                      </button>
-                    );
-                  })}
-                  <footer>
-                    {restart.button}
-                    <button
-                      disabled={!g.rerolls}
-                      onClick={() => {
-                        g.reroll();
-                        tick((k) => k + 1);
-                        soundEngine.playCardSnap();
-                      }}
-                    >
-                      <RefreshCw /> 换一批 · {g.rerolls}
-                    </button>
-                  </footer>
-                </section>
+            <div className="sv-status">
+              <div className="sv-buffs">
+                {g.sweep && <b data-rush>横网 {g.sweep.life.toFixed(1)}s</b>}
+                {g.pressure >= 0.31 && (
+                  <b data-rush>围攻 {g.pressure >= 0.76 ? 'Ⅲ' : g.pressure >= 0.54 ? 'Ⅱ' : 'Ⅰ'}</b>
+                )}
+                {g.freeze > 0 && <b>凝时 {Math.ceil(g.freeze)}s</b>}
+                {g.haste > 0 && <b>急速 {Math.ceil(g.haste)}s</b>}
+                {g.boost > 0 && <b>增伤 {Math.ceil(g.boost)}s</b>}
+                {g.double > 0 && <b>得分 ×2 · {Math.ceil(g.double)}s</b>}
               </div>
+              <Equipment g={g} open={show} />
+            </div>
+            {phase === 'choice' && panel === null && (
+              <Draft
+                g={g}
+                open={show}
+                restart={restart.button}
+                choose={(opt) => {
+                  g.choose(opt.id);
+                  tick((k) => k + 1);
+                  soundEngine.playCardSnap();
+                  if (opt.id % COUNT === 2 && g.birdCount)
+                    observe('survivor', ...g.team.slice(1, g.birdCount + 1));
+                }}
+                reroll={() => {
+                  g.reroll();
+                  tick((k) => k + 1);
+                  soundEngine.playCardSnap();
+                }}
+              />
             )}
-            {planning && phase === 'playing' && !panel && (
+            {planning && phase === 'playing' && panel === null && (
               <div className="sv-cover" role="dialog" aria-modal aria-label="林间休整">
                 <section className="sv-rest">
                   <h2>林间休整</h2>
                   <p>
-                    击退 {g.kills} · 解救 {g.rescued.length} · 超武 {g.superCount}
+                    击退 {g.kills} · 解救 {g.rescued.length} · 拾取 {g.lootCount} · 超武 {g.superCount}
                   </p>
-                  <button onClick={() => show('help')}>
+                  <Report g={g} />
+                  <div className="sv-rest-tags">
+                    {combos.map((pair, i) => linked(g.levels, i) && <b key={i}>{pair.name}</b>)}
+                    {g.focus >= 0 && <b>追踪 · {routeName(g.focus)}</b>}
+                  </div>
+                  <button onClick={() => show(g.focus < 0 ? g.opened : g.focus % COUNT)}>
                     <BookOpen />
-                    超武图谱
+                    超武图谱 · 救援记录
                   </button>
                   {restart.button}
                   <button onClick={returnToCamp}>返回营地 · 重新选队长</button>
@@ -446,6 +444,7 @@ export function Survivor(props: MiniGameProps & { paused: boolean; best: number 
                 score={g.score}
                 coins={payout(g)}
                 best={best}
+                illustration={<Report g={g} />}
                 summary={
                   timeLabel(g.time) +
                   ' · 击退 ' +
@@ -484,9 +483,20 @@ export function Survivor(props: MiniGameProps & { paused: boolean; best: number 
                   <b>
                     {birdArts[id].name} · {birdArts[id].skill}
                   </b>
-                  <small>{strategy(id)}</small>
+                  <small>{trait(id)}</small>
                   <em>切换队长 · 72 种</em>
                 </span>
+                <ChevronRight />
+              </button>
+              <button className="sv-starter" onClick={() => show(opening)}>
+                <WeaponIcon w={opening} />
+                <span>
+                  <b>
+                    {custom === null ? '推荐' : '自选'}起手 · {arsenal[opening].name}
+                  </b>
+                  <small>{arsenal[opening].action}</small>
+                </span>
+                <b>换武器</b>
                 <ChevronRight />
               </button>
               <nav>
@@ -530,30 +540,22 @@ export function Survivor(props: MiniGameProps & { paused: boolean; best: number 
             : '上次的守林进度将被本次开局替换，取消可继续原来的战斗。',
           g ? '重开本局？' : '开始新一局？',
         )}
-        {panel === 'help' && (
-          <div className="sv-cover" role="dialog" aria-modal>
-            <section className="sv-guide">
-              <header>
-                <h2>超武图谱</h2>
-                <button data-dismiss aria-label="关闭" onClick={() => show(null)}>
-                  <X />
-                </button>
-              </header>
-              {guide.survivor.rules.map((r) => (
-                <p key={r}>{r}</p>
-              ))}
-              {arsenal.map((a, i) => (
-                <div key={i}>
-                  <b style={{ color: a[6] }}>
-                    {a[2]}　
-                    {g && (g.levels[i] === 5 ? '已合成' : g.levels[i] + '/4　' + g.levels[i + 6] + '/2')}
-                  </b>
-                  <span>{recipe(i)}</span>
-                  <small>{a[5]}</small>
-                </div>
-              ))}
-            </section>
-          </div>
+        {typeof panel === 'number' && (
+          <Workshop
+            g={g}
+            initial={panel}
+            close={() => show(null)}
+            onTrack={(recipe) => {
+              g?.track(recipe);
+              soundEngine.playSelectTick();
+              tick((k) => k + 1);
+            }}
+            onStart={(w) => {
+              arm(w);
+              show(null);
+              soundEngine.playCardSnap();
+            }}
+          />
         )}
         {panel === 'roster' && (
           <Roster value={id} detail={strategy} onClose={() => show(null)} onPick={set} />

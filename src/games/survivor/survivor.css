@@ -146,8 +146,7 @@
   text-align: left;
 }
 .sv-shell button small,
-.sv-shell button em,
-.sv-shell .sv-guide small {
+.sv-shell button em {
   font-size: 0.82em;
   font-weight: 500;
   display: block;
@@ -236,29 +235,66 @@
   font-size: 1.13em;
   color: #ffc56b;
 }
-.sv-equipment {
-  position: absolute;
-  bottom: 1em;
-  left: 0;
-  width: 100%;
-  justify-content: center;
-  gap: 0.4em;
-  pointer-events: none;
+.sv-combo {
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+  padding: 0.36em 1.1em 0.36em 0.5em;
+  background: linear-gradient(105deg, #175749f2, #0c2e2ce8);
+  border: 1px solid #a8e9c984;
+  border-radius: 1.05em;
+  box-shadow: 0 4px 15px #06232755;
+  font-size: 0.92em;
+  color: #befbda;
 }
-.sv-equipment button {
-  flex-direction: column;
-  gap: 1px;
-  font-size: 0.73em;
-  padding: 0.5em 0.81em;
-  background: #092d2ac9;
-  color: var(--ink);
-  border-color: var(--ink);
-  pointer-events: auto;
-  min-width: 5.6em;
+.sv-combo[data-trio='true'] {
+  color: #ffde8a;
+  border-color: #ffe399;
+  background: linear-gradient(105deg, #885125f0, #402810f5 65%);
 }
-.sv-equipment button svg {
-  width: 1.6em;
-  height: 1.6em;
+.sv-combo > div:first-child {
+  display: flex;
+}
+.sv-combo .bird-icon {
+  width: 2.54em;
+  border-radius: 50%;
+  border: 1px solid #ffdf98;
+  background-color: #ffefc9;
+  margin-left: -0.3em;
+}
+.sv-combo .bird-icon:first-child {
+  margin-left: 0;
+}
+.sv-combo small {
+  display: block;
+  color: #fff7e7;
+  margin-top: 0.1em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sv-combo {
+    animation: sv-arrival 0.28s ease-out;
+  }
+}
+@keyframes sv-arrival {
+  from {
+    opacity: 0.25;
+    transform: translateY(-0.4em) scale(0.88);
+  }
+  70% {
+    transform: scale(1.04);
+  }
+}
+@media (max-height: 480px) {
+  .sv-combo {
+    padding-block: 0.15em;
+  }
+  .sv-combo .bird-icon {
+    width: 1.85em;
+  }
+  .sv-combo small {
+    display: none;
+  }
 }
 .sv-cover {
   position: absolute;
@@ -275,7 +311,9 @@
   background: linear-gradient(120deg, #235041, #0c2a2b);
   border: 1px solid #f9e4a277;
   padding: 1em;
+  min-height: 0;
   overflow-y: auto;
+  touch-action: pan-y;
   border-radius: 1.4em;
   box-shadow: 0 8px 30px #02141492;
   max-height: 92dvh;
@@ -284,58 +322,14 @@
   font-size: 1.35em;
   margin: 0.16em 0;
 }
-.sv-cover .sv-guide header {
-  position: sticky;
-  top: -1.05em;
-  background: #194035;
-  padding: 0.28em 0 0.45em;
-}
 .sv-cover p {
   line-height: 1.5;
   font-size: 0.86em;
   margin: 0.55em 0;
 }
-.sv-cover .sv-guide div {
-  display: flex;
-  flex-direction: column;
-  font-size: 0.88em;
-  border-top: 1px solid #ffe8af33;
-  padding: 0.53em 0.2em;
-  gap: 0.17em;
-}
-.sv-rest button,
-.sv-draft > button {
+.sv-rest button {
   width: 100%;
-  margin: 0.6em auto 0;
-}
-.sv-draft > button {
-  color: #143b34;
-  justify-content: flex-start;
-  text-align: left;
-  white-space: normal;
-  padding: 0.86em 0.66em;
-  background: #fff5d8;
-  border-left: 0.54em solid var(--ink);
-}
-.sv-draft > button > svg:first-child {
-  width: 1.82em;
-  height: 1.82em;
-}
-.sv-draft > button em {
-  display: inline-block;
-  background: #ead3a0;
-  padding: 1px 0.45em;
-  border-radius: 6px;
-  font-size: 0.78em;
-  font-weight: 800;
-}
-.sv-draft > button[data-up='true'] {
-  background: linear-gradient(110deg, #fff8be, #ffb459);
-  box-shadow: 0 0 14px #ffc35588;
-}
-.sv-draft footer button {
-  margin: 1em auto 0.1em;
-  font-size: 0.89em;
+  margin: 0.55em auto 0;
 }
 @media (orientation: landscape) {
   .sv-screen {
@@ -376,20 +370,8 @@
   .sv-meter {
     top: 3.7em;
   }
-  .sv-equipment {
-    justify-content: flex-end;
-    bottom: 5px;
-    right: 5px;
-    left: auto;
-  }
   .sv-cover section {
     width: min(86vw, 650px);
-  }
-  .sv-draft > button {
-    padding: 0.45em 0.72em;
-  }
-  .sv-draft footer button {
-    margin: 0.5em auto;
   }
 }
 @media (max-height: 650px) and (orientation: portrait) {
@@ -424,14 +406,6 @@
   font-size: inherit;
   min-height: 2.52em;
   color: #ffe2aa;
-}
-.sv-draft footer {
-  display: flex;
-  justify-content: center;
-  gap: 0.8em;
-}
-.sv-draft footer .restart-key {
-  font-size: 0.89em;
 }
 .sv-shell button.sv-resume {
   padding: 0.46em 0.95em;

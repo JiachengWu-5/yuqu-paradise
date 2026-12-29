@@ -141,19 +141,38 @@ def check_touch(page, game):
         page.locator(".sv-captain").tap()
         pick_last()
         assert "鹌鹑" in page.locator(".sv-captain").inner_text()
+        page.locator(".sv-starter").tap()
+        assert page.locator(".sv-selector button").count() == 24
+        named("道具").tap()
+        assert page.locator(".sv-items > div").count() == 9
+        named("武器").tap()
+        named("哨巢").tap()
+        assert page.locator(".sv-path").count() == 2
+        assert page.locator(".sv-link").count() == 3
+        named("用哨巢起手").tap()
         page.locator(".sv-launch").tap()
         page.wait_for_timeout(650)
         named("暂停").tap()
         page.wait_for_selector(".sv-rest")
-        read = "JSON.parse(localStorage.getItem('yuqu.survivor.run.v1'))?.state?.time"
+        state = "JSON.parse(localStorage.getItem('yuqu.survivor.run.v1'))?.state"
+        read = state + "?.time"
         page.wait_for_function(read + " > 0")
         elapsed = page.evaluate(read)
+        page.locator(".sv-rest button", has_text="超武图谱").tap()
+        page.locator(".sv-path", has_text="白鹭庇护").locator("button").tap()
+        named("关闭").tap()
+        assert page.locator(".sv-rest", has_text="追踪 · 白鹭庇护").count() == 1
+        page.wait_for_function(state + "?.focus >= 0")
+        tracked = page.evaluate(state + "?.focus")
         page.locator(".sv-rest button", has_text="返回营地").tap()
         page.locator(".sv-resume").tap()
         page.wait_for_selector(".sv-meter")
         assert page.evaluate(read) >= elapsed
+        assert page.evaluate(state + "?.focus") == tracked
         restart()
         page.wait_for_selector(".sv-meter")
+        assert "哨巢" in page.locator(".sv-equipment").inner_text()
+        page.wait_for_function(state + "?.focus === -1")
     elif game == "chess":
         named("开始对局").tap()
         assert page.locator(".ch-board .ch-sculpture").count() == 32

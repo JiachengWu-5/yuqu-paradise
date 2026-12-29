@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Survival } from '../src/games/survivor/game';
-import { arsenal, draft, strategy } from '../src/games/survivor/loadout';
+import { arsenal, draft, strategy, COUNT, PASSIVE } from '../src/games/survivor/loadout';
 import { birdArts } from '../src/games/birds/skills';
 describe('护林幸存者', () => {
   it('72 位队长都有可用武器，首轮三选一无重复', () => {
@@ -18,21 +18,21 @@ describe('护林幸存者', () => {
       expect(g.time).toBe(t);
       g.reroll();
       expect(g.rerolls).toBe(2);
-      g.choose(19);
+      g.choose(-1);
       expect(g.stage).toBe('choice');
       g.choose(g.options[0].id);
       expect(g.stage).toBe('playing');
     }
-    expect(weapons.size).toBe(6);
+    expect(weapons.size).toBe(COUNT);
   });
   it('四级主武器和两级被动必出对应超武，合成后退出池子', () => {
     arsenal.forEach((a, w) => {
       const g = new Survival(7);
       g.levels[w] = 4;
-      g.levels[w + 6] = 2;
+      g.levels[w + PASSIVE] = 2;
       g.options = draft(g.levels, g.hp, Math.random);
       g.stage = 'choice';
-      expect(g.options[0].title).toBe(a[2]);
+      expect(g.options[0].title).toBe(a.main[0]);
       g.choose(w);
       expect(g.levels[w]).toBe(5);
       expect(draft(g.levels, g.hp, Math.random).some((t) => t.id === w)).toBe(false);
