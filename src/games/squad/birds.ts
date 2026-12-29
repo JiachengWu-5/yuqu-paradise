@@ -1,4 +1,4 @@
-import { birds, collections, speciesNames } from '../birds/species';
+import { birds, collections, findHabitat, speciesNames } from '../birds/species';
 export type BirdSkill = (typeof birds)[number]['key'];
 
 export type Cage = { id: number; x: number; z: number; progress: number };
@@ -24,6 +24,11 @@ function shuffle(list: number[], random: () => number) {
 // One of each of the twelve skill partners can be freed at the gates.
 export function route(leader: number, random: () => number) {
   const ids = birds.map((_, id) => id);
+  if (leader >= 3) {
+    const h = findHabitat(leader);
+    return shuffle(ids, random).sort((a,b)=> Number(a===leader)-Number(b===leader) ||
+      Number(findHabitat(b)===h)-Number(findHabitat(a)===h));
+  }
   const partners = ids.slice(0, 3).filter((id) => id !== leader);
   return [...shuffle(partners, random), ...shuffle(ids.slice(3).concat(leader), random)];
 }

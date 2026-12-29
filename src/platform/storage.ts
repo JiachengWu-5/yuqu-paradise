@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   soundEnabled: true,
   bgmEnabled: true,
   hapticsEnabled: true,
+  hapticStrength: 'normal',
   showCardCounter: true,
   sortMode: 'rank',
   cheats: { ...DEFAULT_CHEATS },

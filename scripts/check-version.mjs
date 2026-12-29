@@ -7,7 +7,7 @@ export function checkProjectVersions({ packageJson, gradle, readme }) {
   const version = String(pkg.version ?? '');
   const gradleName = /versionName\s+"([^"]+)"/.exec(gradle)?.[1] ?? '';
   const gradleCode = Number(/versionCode\s+(\d+)/.exec(gradle)?.[1] ?? NaN);
-  const gameCount = 21;
+  const gameCount = 24;
 
   if (!/^\d+\.\d+\.\d+$/.test(version)) errors.push('package.json version is not semver');
   if (gradleName !== version) errors.push(`Gradle versionName ${gradleName} != package.json ${version}`);

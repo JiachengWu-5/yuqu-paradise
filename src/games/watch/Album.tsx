@@ -1,3 +1,4 @@
+import { canDecorate, readWallpaper, setWallpaper } from './wallpaper';
 import { useEffect, useRef, useState } from 'react';
 import { Camera, Download, MapPin, Star, X } from 'lucide-react';
 import { registerPlugin } from '@capacitor/core';
@@ -23,6 +24,13 @@ export function Rating({ n }: { n: number }) {
 export function Album({ photos, close }: { photos: Collection; close: () => void }) {
   const [index, pick] = useState(0);
   const current = photos[index];
+  const [background,change]=useState(readWallpaper);
+  const showing=!!current && background?.date===current.date && background?.bird===current.bird;
+  function decorate(){
+    const photo=showing?null:current;
+    if(!setWallpaper(photo)){setMessage('保存失败，请检查存储空间');return}
+    change(photo);setMessage(showing?'已恢复初始背景':'已设为大厅背景');
+  }
   const print = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   const [message, setMessage] = useState('');
@@ -33,7 +41,7 @@ export function Album({ photos, close }: { photos: Collection; close: () => void
     setReady(false);
     setMessage('');
     const { spot, ids } = current.frame;
-    void sceneImages(spot, ids)
+    void sceneImages(spot, ids,[current.frame.flyer])
       .then((images) => {
         if (!alive || !print.current) return;
         printPhoto(print.current, images, current);
@@ -114,7 +122,7 @@ export function Album({ photos, close }: { photos: Collection; close: () => void
               <div className="wt-select">
                 {photos.map((photo, i) => (
                   <button
-                    key={photo.bird}
+                    key={photo.bird} data-gold={canDecorate(photo)}
                     disabled={saving}
                     onClick={() => {
                       if (i !== index) {
@@ -139,10 +147,15 @@ export function Album({ photos, close }: { photos: Collection; close: () => void
                   </>
                 )}
               </p>
+              <div className="wt-photo-actions">
+              <button className="wt-cover" aria-pressed={showing} onClick={decorate} disabled={!ready||!canDecorate(current)}>
+                {showing?'恢复默认背景':canDecorate(current)?'设为大厅背景':'三星或 3 姿解锁'}
+              </button>
               <button className="wt-gold" onClick={save} disabled={!ready || saving}>
                 <Download />
                 {saving ? '正在保存…' : canSaveToGallery ? '存入手机相册' : '导出照片'}
               </button>
+              </div>
             </aside>
           </div>
         )}

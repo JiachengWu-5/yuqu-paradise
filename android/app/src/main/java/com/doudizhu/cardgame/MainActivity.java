@@ -12,6 +12,8 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override public void onCreate(Bundle savedInstanceState) {
         registerPlugin(StudioAlbum.class);
+        registerPlugin(YuquFiles.class);
+        registerPlugin(YuquTouch.class);
         StartupCard startup = new StartupCard();
         bridgeBuilder.addWebViewListener(startup);
         super.onCreate(savedInstanceState);

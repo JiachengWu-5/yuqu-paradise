@@ -1,6 +1,8 @@
+import {readLineups,rememberLineup,setShortcut} from '../birds/lineup';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   Bird,
+  Plus,
   ArrowLeftRight,
   BookOpen,
   BookMarked,
@@ -36,7 +38,10 @@ import { Squad, type SquadHud } from './Squad';
 import { PerkMark, PerkDescription } from './PerkMark';
 import { digits, perks, type Perk, weapons, zones } from './gear';
 import { BirdIcon } from '../birds/BirdIcon';
-import { birds, leaders, speciesNames } from '../birds/species';
+import { Roster } from '../birds/Roster';
+import { observe } from '../birds/journal';
+import { leaderInfo, tactics, habitatSkills } from './tactics';
+import { birds, speciesNames } from '../birds/species';
 import { convoyPools, readGuide, recordBird } from './birds';
 import { useBirdVoice, VoiceLabel } from '../birds/BirdVoice';
 import { birdArts } from '../birds/skills';
@@ -96,7 +101,22 @@ function Loadout({
   guide: () => void;
 }) {
   const current = weapons[gun],
-    leader = birds[lead];
+    leader = birdArts[lead];
+  const [picking,setPicking]=useState<number|null>(null);
+  const [picks,setPicks]=useState(()=>readLineups().squad);
+  const activeSlot=Math.max(0,picks.slots.indexOf(lead));
+  function chooseLeader(i:number,id:number){
+    const next=setShortcut(picks,i,id);
+    setPicks(next);rememberLineup('squad',next);
+    select('bird-'+id);
+  }
+  function choosePlan(value:string){
+    if(value.startsWith('guide-')){
+      const next={...picks,guide:Number(value.slice(6))};
+      setPicks(next);rememberLineup('squad',next)
+    }
+    select(value);
+  }
   const [overwrite, confirm] = useState(false);
   const [arsenal, setArsenal] = useState(false);
   const close = () => setArsenal(false);
@@ -115,7 +135,7 @@ function Loadout({
         </div>
       </div>
       <div className="sq-load">
-        {hud && <FlightPlan hud={hud} choose={select} />}
+        {hud && <FlightPlan hud={hud} choose={choosePlan} />}
         {resume && hud?.campaign && (
           <button
             className="sq-resume"
@@ -135,32 +155,38 @@ function Loadout({
         )}
         <header>
           <b>
-            <Bird /> 选择领队伙伴
+            <button className="sq-all-leads" disabled={!ready} onClick={()=>setPicking(activeSlot)}><Bird /> 自选领队 · 72 种 ›</button>
           </b>
           <button className="sq-link" onClick={guide}>
             <BookMarked /> 鸟友图鉴 <ChevronRight />
           </button>
         </header>
-        <div className="sq-companions">
-          {leaders.map((bird, i) => (
-            <button
-              key={bird.name}
+        {picking!==null && <Roster title={picks.slots[picking]===null?'添加常用领队':'自选领队'} value={picks.slots[picking]??lead}
+          detail={n=>leaderInfo(n)+(n===picks.guide?' · 与领队互换位置':'')}
+          onPick={n=>chooseLeader(picking,n)} onClose={()=>setPicking(null)}/>}
+        <div className="sq-companions" aria-label="常用领队">
+          {picks.slots.map((id,i)=>{
+            if(id===null)return <button key={'empty'+i} className="sq-add-captain" disabled={!ready} aria-label={'添加常用领队 '+(i+1)} onClick={()=>setPicking(i)}>
+              <Plus/><b>自选</b><small>常用位 {i+1}</small>
+            </button>;
+            const bird=birdArts[id];
+            return <button key={id}
               aria-label={bird.name}
               disabled={!ready}
               style={tint(bird.color)}
-              aria-pressed={lead === i}
-              onClick={() => select('bird-' + i)}
+              aria-pressed={lead === id}
+              onClick={() => lead===id?setPicking(i):chooseLeader(i,id)}
             >
-              <BirdIcon id={i} />
+              <BirdIcon id={id} />
               <b>{bird.name}</b>
-              <small>{bird.tag}</small>
-              {lead === i && <Check strokeWidth={3} />}
+              <small>{tactics[bird.base]}</small>
+              {lead === id && <Check strokeWidth={3} />}
             </button>
-          ))}
+          })}
         </div>
         <div key={lead} className="sq-trait" style={tint(leader.color)}>
           <strong>{leader.skill}</strong>
-          {leader.tip}
+          {leader.accent ? leader.tag : birds[lead].tip}
         </div>
         <button className="sq-current" onClick={() => setArsenal(true)} aria-label="更换装备">
           <Armament id={gun} />
@@ -515,7 +541,7 @@ function Draft({ hud, choose, open }: { hud: SquadHud; choose: (id: string) => v
                 <strong>{item.title}</strong>
                 <span>
                   {rank >= 0
-                    ? '鸟技 · ' + birds[rank].skill
+                    ? '鸟技 · ' + birdArts[rank].skill
                     : arm >= 0
                       ? hud.tools.some((t) => t.gun === arm)
                         ? '副装升级'
@@ -578,12 +604,15 @@ function Run({
         save: resume,
         commit: writeMigration,
         station: stationPort,
-      }),
+      }, readLineups().squad),
   });
   const hud = raw as SquadHud | null;
   const result = hud?.result;
   const saved = hud ? [...hud.freed, ...hud.released] : [];
   const waiting = !hud || hud.stage === 'ready';
+  useEffect(() => {
+    if (!waiting && hud) observe('squad', hud.leader, hud.guide, ...hud.allies);
+  }, [waiting, hud?.leader, hud?.guide, hud?.allies]);
   const draft = hud?.stage === 'choice';
   const blocked = !!panel || !!result || paused;
   const paid = useRef(false);
@@ -680,9 +709,9 @@ function Run({
         )}
         <div className="sq-lane" role="application" aria-label="左右拖动小队" inert={waiting || draft}>
           <canvas ref={canvasRef} aria-label="护羽行动栈道" />
-          {!waiting && (hud.volley > 1 || hud.reserve) && (
+          {!waiting && (hud.volley > 1 || hud.reserve || hud.escort || hud.detour>0) && (
             <div className="sq-pressure">
-              {hud.reserve && <b>{hud.reserve}</b>}
+              {hud.escort ? <b>护送幼鸟 · 保持无伤</b> : hud.detour>0 ? <b>拆笼 −20% · {hud.detour.toFixed(1)}s</b> : hud.reserve && <b>{hud.reserve}</b>}
               {hud.volley > 1 && (
                 <strong>
                   ×{hud.volley} 齐射　{hud.volleyLeft.toFixed(1)}s
@@ -715,6 +744,7 @@ function Run({
               </div>
             </div>
           )}
+          {!waiting && hud.link>=0 && <div className="sq-link-clock">{habitatSkills[hud.link][0]} · {Math.ceil(hud.nextLink)}s</div>}
           {!waiting && hud.aura && (
             <div className="sq-harmony" key={hud.aura}>
               {hud.aura}

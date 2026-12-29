@@ -350,43 +350,13 @@ html[data-power='oled-eco'] .action-top {
   gap: 1.34vw;
   white-space: nowrap;
 }
-.flap-flock button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.51em;
-  border-radius: 0.97em;
-  border: 1px solid #fff8e788;
-  background: #113d3bed;
-  box-shadow: 0 3px 0 #113b375c;
-  font-size: var(--normal);
-  padding: 0.49em 0.89em 0.49em 0.66em;
-  width: clamp(108px, 17vw, 235px);
+.flap-flock button.flap-select {
+  display:flex;align-items:center;justify-content:space-between;gap:.9em;
+  padding:.48em .88em .48em .66em; border-radius:1em;border:1px solid #ffdf9f;
+  background:#fff8e8;color:#133e35;box-shadow:0 3px 0 #113b375c;
+  font-size:var(--normal);text-align:left;
 }
-.flap-flock button[aria-pressed='true'] {
-  background: #ffdf9f;
-  color: #42210c;
-  border-color: #fffbc7;
-  box-shadow: 0 3px 8px #092c3154;
-}
-.flap-flock .bird-icon {
-  width: clamp(38px, 11.8dvh, 77px);
-  filter: drop-shadow(0 2px 1px #1c0b2444);
-}
-.flap-flock b,
-.flap-flock small {
-  display: block;
-  text-align: left;
-}
-.flap-flock small {
-  margin-top: 0.32em;
-  font-weight: 700;
-  opacity: 0.84;
-}
-@media (max-width: 600px) {
-  .flap-flock button {
-    min-width: 0;
-    width: 26vw;
-    padding: 0.47em 0.4em;
-  }
-}
+.flap-select .bird-icon { width:clamp(37px,10.7dvh,77px) }
+.flap-select small{display:block;color:#315f53;margin-top:.25em;font-size:.86em}
+.flap-select strong{display:flex;align-items:center;gap:.27em;background:#165d50;color:#fffcec;border-radius:.76em;padding:.64em .74em;font-size:.94em}
+.flap-select strong svg{width:1.16em;height:1.16em}

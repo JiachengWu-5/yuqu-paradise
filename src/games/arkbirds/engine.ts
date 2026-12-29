@@ -492,10 +492,42 @@ export function canDeploy(state: ArkState, defId: string, col: number, row: numb
   if ((state.redeployCd[defId] ?? 0) > 0) return false;
   if (state.ops.some((o) => o.defId === defId)) return false;
   if (state.ops.some((o) => o.col === col && o.row === row)) return false;
+  return opFits(state, def, col, row);
+}
+function opFits(state:ArkState,def:(typeof OPERATORS)[number],col:number,row:number){
+  if(!Number.isInteger(col)||!Number.isInteger(row))return false;
   const tile = tileAt(state.map, col, row);
   if (tile === 'H') return def.place === 'high' || def.place === 'both';
   if (tile === '.') return def.place === 'ground' || def.place === 'both';
   return false;
+}
+
+// A tactical move changes the square, never the operator's HP, SP or ability clocks.
+export function canMoveOp(state:ArkState,uid:number,col:number,row:number){
+  const op=state.ops.find(o=>o.uid===uid);
+  return state.status==='playing' && !!op && !state.ops.some(o=>o.col===col&&o.row===row) &&
+    opFits(state,OP_MAP[op.defId],col,row);
+}
+function deploymentRipple(state: ArkState, op: { col: number; row: number }) {
+  state.effects.push({
+    x1: op.col + 0.5,
+    y1: op.row + 0.5,
+    x2: op.col + 0.5,
+    y2: op.row + 0.5,
+    color: '#ffe073',
+    life: 0,
+    maxLife: 0.35,
+    kind: 'ring',
+  });
+}
+
+export function moveOp(state:ArkState,uid:number,col:number,row:number){
+  if(!canMoveOp(state,uid,col,row))return false;
+  const op=state.ops.find(o=>o.uid===uid)!;
+  for(const foe of state.enemies)if(foe.blockedBy===uid)foe.blockedBy=null;
+  op.col=col;op.row=row;
+  deploymentRipple(state, op);
+  return true;
 }
 
 export function deployOp(
@@ -529,6 +561,7 @@ export function deployOp(
     stunPulse: 0,
   };
   state.ops.push(op);
+  deploymentRipple(state, op);
   if (!state.usedBirds.includes(def.birdId)) state.usedBirds.push(def.birdId);
   return op;
 }
@@ -538,16 +571,7 @@ export function configureOpRange(state: ArkState, uid: number, dir: Dir, rangeMo
   if (!op) return false;
   op.dir = dir;
   op.rangeMode = rangeMode;
-  state.effects.push({
-    x1: op.col + 0.5,
-    y1: op.row + 0.5,
-    x2: op.col + 0.5,
-    y2: op.row + 0.5,
-    color: '#ffe073',
-    life: 0,
-    maxLife: 0.35,
-    kind: 'ring',
-  });
+  deploymentRipple(state, op);
   return true;
 }
 
@@ -661,7 +685,9 @@ function damageEnemy(state: ArkState, e: ArkEnemy, raw: number, type: 'phys' | '
   e.hitFlash = 0.09;
   if (e.hp <= 0) {
     state.defeated++;
-    state.score += e.kind === 'boss' ? 1500 : e.kind === 'armored' ? 150 : 80;
+    const points=e.kind==='boss'?1500:e.kind==='armored'?150:80;
+    state.score+=points;
+    state.floats.push({x:Math.min(MAP_COLS-.52,Math.max(.52,e.x)),y:Math.max(.84,e.y-.22),text:'+'+points,color:'#ffdf81',life:0,maxLife:.8});
     for (const op of state.ops) if (e.blockedBy === op.uid) e.blockedBy = null;
   }
 }
@@ -681,8 +707,21 @@ export function displaceEnemy(state: ArkState, e: ArkEnemy, op: PlacedOp, deltaT
     state.defeated++;
     state.pits++;
     state.score += 240;
-    state.floats.push({ x: e.x, y: e.y - 0.2, text: '落水!', color: '#7ce8ff', life: 0, maxLife: 1.0 });
+    state.floats.push({ x: e.x, y: e.y - 0.2, text: '落水 +240', color: '#7ce8ff', life: 0, maxLife: 1.0 });
     state.effects.push({ x1: e.x, y1: e.y, x2: e.x, y2: e.y, color: '#6ae0ff', life: 0, maxLife: 0.5, kind: 'splash' });
+  }
+}
+
+// Run the last burst and score text to completion in planning mode.
+export function advanceArkFeedback(state: ArkState, dt: number) {
+  for (let i = state.effects.length - 1; i >= 0; i--) {
+    state.effects[i].life += dt;
+    if (state.effects[i].life >= state.effects[i].maxLife) state.effects.splice(i, 1);
+  }
+  for (let i = state.floats.length - 1; i >= 0; i--) {
+    state.floats[i].life += dt;
+    state.floats[i].y -= 0.4 * dt;
+    if (state.floats[i].life >= state.floats[i].maxLife) state.floats.splice(i, 1);
   }
 }
 
@@ -873,15 +912,7 @@ export function stepArk(state: ArkState, dt: number) {
   }
 
   state.enemies = state.enemies.filter((e) => e.hp > 0);
-  for (let i = state.effects.length - 1; i >= 0; i--) {
-    state.effects[i].life += dt;
-    if (state.effects[i].life >= state.effects[i].maxLife) state.effects.splice(i, 1);
-  }
-  for (let i = state.floats.length - 1; i >= 0; i--) {
-    state.floats[i].life += dt;
-    state.floats[i].y -= 0.4 * dt;
-    if (state.floats[i].life >= state.floats[i].maxLife) state.floats.splice(i, 1);
-  }
+  advanceArkFeedback(state, dt);
 
   const allSent = state.waveSent.every((n, idx) => n >= state.map.waves[idx].count);
   if (allSent && state.enemies.length === 0 && state.life > 0) {

@@ -1,0 +1,41 @@
+.plan-pause {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.3em;
+  border: 1px solid #9dd6bc88;
+  border-radius: 10px;
+  padding: 0 0.78em;
+  min-height: 32px;
+  background: #275449;
+  color: #fffbeb;
+  font-size: 0.9em;
+  font-weight: 800;
+}
+.plan-pause[aria-pressed='true'] {
+  background: #ffda82;
+  color: #583811;
+}
+:is(.ark-dock, .mw-cards) button {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.deploy-ghost {
+  position: fixed;
+  pointer-events: none;
+  z-index: 1000;
+  transform: translate(-50%, -116%);
+  border-radius: 50%;
+  padding: 3px;
+  background: #fff8dded;
+  box-shadow: 0 3px 16px #091d245e;
+  border: 2px solid #f18b68;
+}
+.deploy-ghost[data-valid='true'] {
+  border-color: #42e99c;
+  background: #cbffe9;
+}
+.deploy-ghost .bird-icon {
+  width: clamp(32px, 12dvh, 60px);
+}

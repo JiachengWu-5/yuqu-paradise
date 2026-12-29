@@ -1,4 +1,5 @@
-import { birds } from '../birds/species';
+import { birdArts } from '../birds/skills';
+import { profileSheets } from '../birds/flight';
 import {
   ArcadeScene,
   clamp,
@@ -13,7 +14,18 @@ import {
 } from './core';
 
 export const flightTarget = 15;
-export const styles = ['缓降', '高跳', '羽毛双倍'];
+export const styles = ['缓降', '高跳', '羽毛双倍', '吸引金羽', '穿网加分', '滑翔'];
+export const flightHelp = [
+  '下坠慢，容易保持高度',
+  '振翅更高，适合跨越高低差',
+  '每次收集金羽得分翻倍',
+  '拾取范围扩大近六成，擦边也能收集',
+  '穿过一道障碍额外得 5 分',
+  '限制下坠速度，低空更稳',
+];
+export const traitOf = (id: number) =>
+  id < 3 ? id : [0, 1, 2, 4, 3, 5, 0, 5, 2, 1, 3, 4][birdArts[id].base];
+
 export type Gap = {
   x: number;
   center: number;
@@ -138,16 +150,20 @@ export class Flap extends ArcadeScene {
   get speed() {
     return [204, 230, 249][this.difficulty] + Math.min(85, this.through * 2.5);
   }
+  get trait() {
+    return traitOf(this.lead);
+  }
   get gravity() {
-    return this.lead === 0 ? 1035 : 1220;
+    return this.trait === 0 ? 1035 : 1220;
   }
   get hud() {
     return { ...super.hud, lead: this.lead };
   }
-  constructor(config: ArcadeSetup) {
+  constructor(config: ArcadeSetup, lead = 0) {
     super(config);
+    if (birdArts[lead]) this.lead = lead;
     this.status = '穿越 0 / ' + flightTarget;
-    this.detail = birds[this.lead].name + ' · ' + styles[this.lead];
+    this.detail = birdArts[this.lead].name + ' · ' + styles[this.trait];
     this.seedRoute();
   }
   fitPreview(width: number) {
@@ -185,10 +201,10 @@ export class Flap extends ArcadeScene {
     });
   }
   select(id: string) {
-    if (this.stage !== 'ready' || !/^bird-[0-2]$/.test(id)) return;
+    if (this.stage !== 'ready' || !/^bird-\d{1,2}$/.test(id) || !birdArts[+id.slice(5)]) return;
     this.lead = Number(id.slice(5));
-    this.detail = birds[this.lead].name + ' · ' + styles[this.lead];
-    this.sound('bird', this.lead);
+    this.detail = birdArts[this.lead].name + ' · ' + styles[this.trait];
+    this.sound('bird', birdArts[this.lead].base);
   }
   onStart() {
     this.flap();
@@ -197,7 +213,7 @@ export class Flap extends ArcadeScene {
     if (this.time - this.since < 0.088 || this.dead || this.settling) return;
     this.since = this.time;
     this.flapAge = 0;
-    this.vy = [-304, -381, -338][this.lead];
+    this.vy = [-304, -381, -338, -338, -338, -338][this.trait];
     this.sound('flap', 1);
     this.burst(this.x - 17, this.y + 8, '#fff6ae', 6, 91, 'drop');
     this.ring(this.x - 10, this.y + 12, '#fff9bd', 24);
@@ -230,7 +246,7 @@ export class Flap extends ArcadeScene {
     this.flapAge += dt;
     const travel = this.speed * dt;
     this.distance += travel;
-    this.vy = Math.min(571, this.vy + dt * this.gravity);
+    this.vy = Math.min(this.trait === 5 ? 294 : 571, this.vy + dt * this.gravity);
     this.y += dt * this.vy;
     if (this.y <= radius || this.y >= runway - radius) {
       this.crash(this.y <= radius ? '飞得太高了' : '落到水面');
@@ -246,11 +262,11 @@ export class Flap extends ArcadeScene {
         this.crash(gate.net ? '撞到捕鸟网' : '碰到树干');
         return;
       }
-      if (gate.feather && dx * dx + dy * dy < 34 * 34) {
+      if (gate.feather && dx * dx + dy * dy < (this.trait === 3 ? 54 : 34) ** 2) {
         gate.feather = false;
         this.feathers++;
         this.streak(this.combo + 1);
-        const bonus = (this.lead === 2 ? 2 : 1) * (10 + Math.min(10, this.combo * 2));
+        const bonus = (this.trait === 2 ? 2 : 1) * (10 + Math.min(10, this.combo * 2));
         this.score += bonus;
         this.encounter(this.lead);
         this.sound('pop', Math.min(7, this.combo));
@@ -263,7 +279,9 @@ export class Flap extends ArcadeScene {
         if (gate.feather) this.streak(0);
         this.through++;
         this.encounter(this.lead);
-        this.score += 25;
+        const points = this.trait === 4 ? 30 : 25;
+        this.score += points;
+        this.text('+' + points, this.x - 43, this.y - 29, '#e1ffbd', 16);
         this.progress = Math.min(1, this.through / flightTarget);
         this.status = '穿越 ' + this.through + (this.through < flightTarget ? ' / ' + flightTarget : ' 道');
         this.detail = '金羽 ' + this.feathers + ' · 连收 ' + this.combo;
@@ -327,10 +345,10 @@ export class Flap extends ArcadeScene {
     c.save();
     c.translate(this.x, this.y);
     c.rotate(clamp(this.vy * 0.00102, -0.44, 0.79));
-    const img = assets.get('birdside');
-    if (img) {
-      const frame = this.stage === 'ready' ? 2 : Math.floor(Math.min(0.31, this.flapAge) * 43) % 14;
-      c.drawImage(img, 196 * frame, this.lead * 196, 196, 196, -47, -46, 94, 94);
+    const sheet = assets.get(profileSheets[Math.floor(this.lead / 12)]);
+    if (sheet?.naturalWidth) {
+      const frame = this.stage === 'ready' ? 1 : Math.min(9, Math.floor(this.flapAge * 31));
+      c.drawImage(sheet, 104 * frame, 104 * (this.lead % 12), 104, 104, -47, -46, 94, 94);
     } else disk(c, 0, 0, radius, '#ffdf56');
     c.restore();
     if (this.stage === 'playing') {

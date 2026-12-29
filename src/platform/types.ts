@@ -29,6 +29,9 @@ export const gameIds = [
   'meadow',
   'plump',
   'arkbirds',
+  'chess',
+  'rookery',
+  'survivor',
 ] as const;
 export type GameId = (typeof gameIds)[number];
 
@@ -68,6 +71,7 @@ export interface AppSettings {
   soundEnabled: boolean;
   bgmEnabled: boolean;
   hapticsEnabled: boolean;
+  hapticStrength?: 'soft' | 'normal' | 'strong';
   showCardCounter: boolean;
   sortMode: 'rank' | 'group';
   cheats: CheatSettings;

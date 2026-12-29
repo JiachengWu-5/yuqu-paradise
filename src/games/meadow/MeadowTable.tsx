@@ -1,6 +1,9 @@
+import { feat } from '../../platform/milestones';
+import { intruder, terrainCache, lifeBar, perch, lightCell } from '../fieldArt';
+import { TacticalPause, useBoardDrag, useDeployment, usePlanning, useResumeNotice } from '../deployment';
 import { boardPointer } from '../boardPointer';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, FastForward, MapPin, Shield, Shovel, Sun, Swords, Timer, Trophy } from 'lucide-react';
+import { BookOpen, ChevronDown, FastForward, Sprout, Shovel, Sun, Swords, Timer, Trophy } from 'lucide-react';
 import type { MiniGameProps } from '../../ui/MiniGame';
 import { GameBar } from '../../ui/Tools';
 import { MiniResult } from '../../ui/MiniResult';
@@ -20,19 +23,23 @@ import {
   MEADOW_STAGES,
   awakenBird,
   canPlaceBird,
+  canMoveBird,
+  moveBird,
   collectDewAt,
   createMeadowState,
   meadowCheat,
   placeBird,
   removeBird,
   stepMeadow,
+  advanceMeadowFeedback,
   type BirdDef,
   type MeadowState,
 } from './engine';
 import './meadow.css';
+import '../field.css';
 
 const LOGICAL_W = 900;
-const LOGICAL_H = 420;
+const LOGICAL_H = 480;
 const LOGICAL = logicalCanvasSize(LOGICAL_W, LOGICAL_H);
 
 const CAT_RING: Record<BirdDef['category'], string> = {
@@ -98,7 +105,11 @@ export function MeadowTable({
   onGameReward,
   cheatSignalRef,
 }: MiniGameProps & { best: number; paused?: boolean }) {
-  const restored = loadMeadowRun();
+  const [restored] = useState(loadMeadowRun);
+  const [planning, setPlanning] = usePlanning(true);
+  const reposition = useBoardDrag();
+  const { bind, proxy, dragging } = useDeployment();
+  const [page, setPage] = useState(0);
   const [stageIdx, setStageIdx] = useState(() => restored?.stage.index ?? 0);
   const [cleared, setCleared] = useState<number[]>(loadCleared);
   const [selectedId, setSelectedId] = useState<string | null>(() =>
@@ -112,7 +123,7 @@ export function MeadowTable({
   const [picker, setPicker] = useState(false);
   const [almanac, setAlmanac] = useState(false);
   const [almanacTab, setAlmanacTab] = useState<'birds' | 'enemies'>('birds');
-  const [resumeOffer, setResumeOffer] = useState(() => restored);
+  const [resumeOffer, dismissResume] = useResumeNotice(!!restored);
   const [initial] = useState(() => restored ?? createMeadowState(0));
   const stateRef = useRef<MeadowState>(initial);
   const [hud, setHud] = useState(() => {
@@ -131,7 +142,8 @@ export function MeadowTable({
     };
   });
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const bgRef = useRef<Map<string, HTMLImageElement>>(new Map());
+  const bgRef = useRef<HTMLImageElement | null>(null);
+  const terrain = useRef(terrainCache());
   const sheetsRef = useRef<Map<number, HTMLImageElement>>(new Map());
   const rivalsImgRef = useRef<HTMLImageElement | null>(null);
   const hoverCellRef = useRef<{ row: number; col: number } | null>(null);
@@ -139,15 +151,16 @@ export function MeadowTable({
   const shovelRef = useRef(false);
   const awakenRef = useRef(false);
   const paidRef = useRef(false);
-  const pausedRef = useRef(Boolean(paused) || picker || almanac);
-  pausedRef.current = Boolean(paused) || picker || almanac;
+  const lastSound = useRef(-500);
+  const pausedRef = useRef(Boolean(paused) || planning || picker || almanac);
+  pausedRef.current = Boolean(paused) || planning || picker || almanac;
   const speedRef = useRef(speed);
   speedRef.current = speed;
 
   const activeStage = MEADOW_STAGES[stageIdx];
   const currentCardId = activeStage.conveyor
     ? conveyorIdx != null
-      ? hud.conveyor[conveyorIdx] ?? null
+      ? (hud.conveyor[conveyorIdx] ?? null)
       : null
     : selectedId;
   activeBirdIdRef.current = currentCardId;
@@ -186,6 +199,10 @@ export function MeadowTable({
 
   const startStage = useCallback(
     (idx: number) => {
+      setPlanning(true);
+      setPage(0);
+      setHoverCardId(null);
+      hoverCellRef.current = null;
       paidRef.current = false;
       setStageIdx(idx);
       setPicker(false);
@@ -193,7 +210,7 @@ export function MeadowTable({
       setAwakenMode(false);
       setConveyorIdx(null);
       clearMeadowRun();
-      setResumeOffer(null);
+      dismissResume();
       const next = createMeadowState(idx);
       stateRef.current = next;
       setSelectedId(next.stage.conveyor ? null : next.stage.unlocked[0]);
@@ -209,13 +226,11 @@ export function MeadowTable({
       img.src = `./art/birds-${i}.webp`;
       sheetsRef.current.set(i, img);
     }
-    for (const bg of ['garden', 'dusk', 'lotus', 'canopy', 'field-maple']) {
-      const img = new Image();
-      img.src = `./art/${bg}.webp`;
-      bgRef.current.set(bg, img);
-    }
+    const base = new Image();
+    base.src = './art/meadow-turf.webp';
+    bgRef.current = base;
     const r = new Image();
-    r.src = './art/rivals.webp';
+    r.src = './art/intruders.webp';
     rivalsImgRef.current = r;
   }, []);
 
@@ -254,9 +269,6 @@ export function MeadowTable({
       const sy = (Math.floor(birdId / 3) % 2) * sh;
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.beginPath();
-      ctx.arc(x, y, size * 0.48, 0, Math.PI * 2);
-      ctx.clip();
       ctx.drawImage(sheet, sx, sy, sw, sh, x - size * 0.52, y - size * 0.52, size * 1.04, size * 1.04);
       ctx.restore();
     };
@@ -310,9 +322,21 @@ export function MeadowTable({
       last = now;
       const s = stateRef.current;
 
+      if (pausedRef.current && s.status === 'playing') advanceMeadowFeedback(s, rawDt);
       if (!pausedRef.current && s.status === 'playing') {
         const dt = rawDt * speedRef.current;
+        const before = s.score;
         substep(dt, SIM_STEP, (slice) => stepMeadow(s, slice));
+        const earned = s.score - before;
+        if (earned > 0 && s.status === 'playing' && now - lastSound.current > 175) {
+          soundEngine.playMatchPop(earned >= 180 ? 5 : 2);
+          triggerHapticPattern(
+            earned >= 1000 ? 'fever' : earned >= 180 ? 'milestone' : 'tap',
+            settings.hapticsEnabled,
+            settings.powerMode,
+          );
+          lastSound.current = now;
+        }
         for (const bid of s.rescuedEvents.splice(0)) observe('meadow', bid);
         if (s.status !== 'playing' && !paidRef.current) {
           paidRef.current = true;
@@ -329,6 +353,7 @@ export function MeadowTable({
             soundEngine.playLose();
           }
           const coins = (won ? 120 + s.cagesSaved * 25 : 20) * settings.cheats.multiplierBoost;
+          won && s.cartReady.every(Boolean) && feat('clean');
           onGameReward(won, s.score, coins);
           clearMeadowRun();
           syncHud();
@@ -357,54 +382,34 @@ export function MeadowTable({
       const cellW = LOGICAL_W / COLS;
       const cellH = LOGICAL_H / rows;
 
-      // Backdrop
-      const bgImg = bgRef.current.get(s.stage.bg);
-      if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
-        ctx.drawImage(bgImg, 0, 0, LOGICAL_W, LOGICAL_H);
-      }
-      ctx.fillStyle = s.stage.env === 'night' ? 'rgba(9, 22, 34, 0.56)' : 'rgba(18, 48, 28, 0.24)';
-      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
-
-      // Checkerboard botanical lawn & water lanes
-      for (let r = 0; r < rows; r++) {
-        const isWater = s.stage.waterRows.includes(r);
-        for (let c = 0; c < COLS; c++) {
-          const even = (r + c) % 2 === 0;
-          ctx.fillStyle = isWater
-            ? even
-              ? 'rgba(30, 138, 160, 0.58)'
-              : 'rgba(20, 114, 138, 0.58)'
-            : s.stage.env === 'night'
-              ? even
-                ? 'rgba(28, 72, 58, 0.46)'
-                : 'rgba(19, 54, 44, 0.46)'
-              : even
-                ? 'rgba(104, 186, 78, 0.34)'
-                : 'rgba(78, 158, 66, 0.34)';
-          ctx.fillRect(c * cellW, r * cellH, cellW, cellH);
-          ctx.strokeStyle = isWater ? 'rgba(198, 246, 255, 0.16)' : 'rgba(246, 242, 198, 0.16)';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(c * cellW + 0.5, r * cellH + 0.5, cellW - 1, cellH - 1);
-
-          if (isWater && (r + c) % 2 === 0) {
-            ctx.strokeStyle = 'rgba(220, 252, 255, 0.26)';
-            ctx.beginPath();
-            const wy = (r + 0.5) * cellH + Math.sin(now * 0.0028 + c) * 3;
-            ctx.moveTo(c * cellW + 18, wy);
-            ctx.quadraticCurveTo(c * cellW + cellW / 2, wy - 4, (c + 1) * cellW - 18, wy);
-            ctx.stroke();
-          }
-        }
-      }
+      terrain.current(ctx, s.stage, bgRef.current ?? undefined, LOGICAL_W, LOGICAL_H);
 
       // Placement range preview & ghost sprite
-      const hc = hoverCellRef.current;
-      const previewId = activeBirdIdRef.current;
-      if (hc && s.status === 'playing' && !shovelRef.current && previewId && BIRD_DEF_MAP[previewId]) {
+      const shifting = reposition.drag.current;
+      const moving = shifting?.aim ? s.plants.find((b) => b.uid === shifting.uid) : undefined;
+      const hc = shifting?.aim ?? hoverCellRef.current;
+      const previewId = moving?.defId ?? activeBirdIdRef.current;
+      if (
+        hc &&
+        hc.row >= 0 &&
+        hc.row < rows &&
+        hc.col >= 0 &&
+        hc.col < COLS &&
+        s.status === 'playing' &&
+        !shovelRef.current &&
+        !awakenRef.current &&
+        previewId &&
+        BIRD_DEF_MAP[previewId]
+      ) {
         const def = BIRD_DEF_MAP[previewId];
-        const ok = s.stage.conveyor ? true : canPlaceBird(s, previewId, hc.row, hc.col);
+        const fits = (r: number, col: number) =>
+          moving ? canMoveBird(s, moving.uid, r, col) : canPlaceBird(s, previewId, r, col);
+        const ok = fits(hc.row, hc.col);
+        for (let r = 0; r < rows; r++)
+          for (let col = 0; col < COLS; col++)
+            lightCell(ctx, col * cellW, r * cellH, cellW, cellH, fits(r, col));
         const cells = previewCells(def, hc.row, hc.col, rows);
-        ctx.fillStyle = ok ? 'rgba(255, 224, 102, 0.22)' : 'rgba(255, 104, 88, 0.2)';
+        ctx.fillStyle = ok ? 'rgba(255, 218, 82, 0.55)' : 'rgba(255, 104, 88, 0.2)';
         for (const [rr, cc] of cells) {
           ctx.fillRect(cc * cellW + 2, rr * cellH + 2, cellW - 4, cellH - 4);
         }
@@ -421,10 +426,23 @@ export function MeadowTable({
         );
         if (!ok) {
           ctx.fillStyle = '#ffdbd5';
-          ctx.font = 'bold 11px sans-serif';
+          ctx.font = 'bold 16px sans-serif';
           ctx.textAlign = 'center';
           const isWater = s.stage.waterRows.includes(hc.row);
-          const msg = s.dew < def.cost ? '露珠不足' : (s.cooldowns[def.id] ?? 0) > 0 ? '冷却中' : def.carrier ? '仅限水路' : isWater && !def.amphibious ? '需先放池鹭' : '已有飞鸟';
+          const msg = moving
+            ? '不可换位'
+            : s.dew < def.cost
+              ? '露珠不足'
+              : (s.cooldowns[def.id] ?? 0) > 0
+                ? '冷却中'
+                : def.carrier
+                  ? '仅限水路'
+                  : isWater && !def.amphibious
+                    ? '需先放池鹭'
+                    : '已有飞鸟';
+          ctx.strokeStyle = '#682d1f';
+          ctx.lineWidth = 4;
+          ctx.strokeText(msg, (hc.col + 0.5) * cellW, (hc.row + 0.88) * cellH);
           ctx.fillText(msg, (hc.col + 0.5) * cellW, (hc.row + 0.88) * cellH);
         }
       } else if (hc && shovelRef.current) {
@@ -442,9 +460,10 @@ export function MeadowTable({
 
       // Planted birds
       for (const p of s.plants) {
+        if (p.uid === moving?.uid && hc && canMoveBird(s, p.uid, hc.row, hc.col)) continue;
         const def = BIRD_DEF_MAP[p.defId];
         const px = (p.col + 0.5) * cellW - p.recoil * 6;
-        const py = (p.row + 0.5) * cellH + Math.sin(now * 0.005 + p.uid) * 2.2;
+        const py = (p.row + 0.5) * cellH + Math.sin(s.elapsed * 5 + p.uid) * 2.2;
         const size = def.carrier ? cellH * 0.84 : cellH * 0.72;
 
         if (def.aura) {
@@ -472,15 +491,8 @@ export function MeadowTable({
           ctx.fill();
         }
 
-        // Category rim medallion
         const by = p.onCarrier ? py - 7 : py;
-        ctx.fillStyle = '#fff9e6';
-        ctx.beginPath();
-        ctx.arc(px, by, size * 0.49, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = CAT_RING[def.category];
-        ctx.lineWidth = 2.6;
-        ctx.stroke();
+        if (!def.carrier) perch(ctx, px, by + size * 0.36, size, CAT_RING[def.category]);
 
         // Dew producer ready ring
         if (def.produces) {
@@ -488,11 +500,19 @@ export function MeadowTable({
           ctx.strokeStyle = '#ffe066';
           ctx.lineWidth = 3.2;
           ctx.beginPath();
-          ctx.arc(px, by, size * 0.54, -Math.PI / 2, -Math.PI / 2 + pct * Math.PI * 2);
+          ctx.ellipse(
+            px,
+            by + size * 0.32,
+            size * 0.43,
+            size * 0.137,
+            0,
+            -Math.PI / 2,
+            -Math.PI / 2 + pct * Math.PI * 2,
+          );
           ctx.stroke();
         }
 
-        drawBirdSprite(ctx, def.birdId, px, by, size * 0.94);
+        drawBirdSprite(ctx, def.birdId, px, by - size * 0.08, size * 1.13);
 
         if (p.stunTimer > 0) {
           ctx.fillStyle = '#e1c5ff';
@@ -517,47 +537,11 @@ export function MeadowTable({
         ctx.save();
         if (e.kind === 'stealth') ctx.globalAlpha = 0.48;
         if (e.hitFlash > 0) ctx.filter = 'brightness(1.9)';
-        if (e.kind === 'cage') {
-          ctx.fillStyle = '#5c4b37';
-          ctx.strokeStyle = '#ffd573';
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.roundRect(ex - 20, ey - 22, 40, 44, 8);
-          ctx.fill();
-          ctx.stroke();
-          ctx.strokeStyle = '#d9ccb2';
-          for (let bar = -10; bar <= 10; bar += 10) {
-            ctx.beginPath();
-            ctx.moveTo(ex + bar, ey - 20);
-            ctx.lineTo(ex + bar, ey + 20);
-            ctx.stroke();
-          }
-          drawBirdSprite(ctx, 1, ex, ey + 2, 24);
-        } else if (e.kind === 'van' || e.kind === 'boss') {
-          const w = e.kind === 'boss' ? 88 : 66;
-          const h = e.kind === 'boss' ? 58 : 44;
-          ctx.fillStyle = e.kind === 'boss' ? '#5c1f24' : '#4a4e57';
-          ctx.strokeStyle = '#ffd369';
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.roundRect(ex - w / 2, ey - h / 2, w, h, 8);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = '#ffe599';
-          ctx.font = 'bold 12px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText(e.kind === 'boss' ? '巨型捕车' : '运笼车', ex, ey + 4);
-        } else if (riv && riv.complete && riv.naturalWidth > 0) {
-          const artIdx = e.kind === 'bucket' ? 1 : e.kind === 'pole' ? 2 : e.kind === 'speaker' ? 3 : 0;
-          const sw = riv.naturalWidth / 3;
-          const sh = riv.naturalHeight / 2;
-          ctx.drawImage(riv, (artIdx % 3) * sw, Math.floor(artIdx / 3) * sh, sw, sh, ex - 24, ey - 28, 48, 56);
-          if (e.armor > 0) {
-            ctx.strokeStyle = '#b9d8ff';
-            ctx.lineWidth = 3;
-            ctx.strokeRect(ex - 16, ey - 28, 32, 16);
-          }
-        }
+        const frame = { basic: 0, bucket: 1, pole: 2, speaker: 3, van: 5, boss: 5, cage: 7, stealth: 2 }[
+          e.kind
+        ];
+        const scale = e.kind === 'boss' ? 1.07 : e.kind === 'van' ? 0.94 : e.kind === 'cage' ? 0.76 : 0.71;
+        intruder(ctx, riv, frame, ex, ey, cellH * scale, s.elapsed);
         ctx.restore();
 
         if (e.slowTimer > 0) {
@@ -569,10 +553,14 @@ export function MeadowTable({
         const totalHp = e.hp + e.armor;
         const totalMax = e.maxHp + (e.kind === 'bucket' ? 520 : 0);
         const bw = e.kind === 'boss' ? 76 : 42;
-        ctx.fillStyle = 'rgba(0,0,0,0.6)';
-        ctx.fillRect(ex - bw / 2, ey - 33, bw, 5);
-        ctx.fillStyle = e.kind === 'cage' ? '#ffe073' : '#ff6b5a';
-        ctx.fillRect(ex - bw / 2, ey - 33, bw * Math.max(0, Math.min(1, totalHp / totalMax)), 5);
+        lifeBar(
+          ctx,
+          ex,
+          Math.max(2, ey - cellH * 0.47),
+          bw,
+          totalHp / totalMax,
+          e.kind === 'cage' ? '#ffe073' : e.armor ? '#86cefe' : '#ff7560',
+        );
       }
 
       // Projectiles
@@ -630,7 +618,7 @@ export function MeadowTable({
       ctx.textAlign = 'center';
       for (const f of s.floats) {
         ctx.globalAlpha = 1 - f.life / f.maxLife;
-        ctx.font = '900 15px sans-serif';
+        ctx.font = '900 20px sans-serif';
         ctx.strokeStyle = '#182b24';
         ctx.lineWidth = 3;
         ctx.strokeText(f.text, f.x * cellW, f.y * cellH);
@@ -658,6 +646,7 @@ export function MeadowTable({
     const s = stateRef.current;
     const row = Math.floor(gy);
     const col = Math.floor(gx);
+    if (reposition.slide(e, { row, col })) return;
     hoverCellRef.current = row >= 0 && row < s.stage.rows && col >= 0 && col < COLS ? { row, col } : null;
     if (collectDewAt(s, gx, gy, 0.78) > 0) {
       soundEngine.playSelectTick();
@@ -665,7 +654,42 @@ export function MeadowTable({
     }
   };
 
+  const tileFrom = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const { gx, gy } = toGrid(e);
+    return { row: Math.floor(gy), col: Math.floor(gx) };
+  };
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!e.isPrimary) return;
+    if (planning && !shovel && !awakenMode) {
+      const { row, col } = tileFrom(e);
+      const here = stateRef.current.plants.filter((b) => b.row === row && b.col === col);
+      const unit = here.find((b) => b.onCarrier) ?? here[0];
+      if (unit) {
+        reposition.grab(e, unit.uid);
+        hoverCellRef.current = null;
+        return;
+      }
+    }
+    tapField(e);
+  };
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    hoverCellRef.current = null;
+    reposition.release(
+      e,
+      tileFrom(e),
+      (uid, to) => {
+        if (!planning || paused || picker || almanac) return;
+        if (moveBird(stateRef.current, uid, to.row, to.col)) {
+          triggerHapticPattern('card_play', settings.hapticsEnabled, settings.powerMode);
+          soundEngine.playCardSnap(2);
+          syncHud();
+          saveMeadowRun(stateRef.current);
+        }
+      },
+      () => tapField(e),
+    );
+  };
+  const tapField = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const s = stateRef.current;
     const { gx, gy } = toGrid(e);
     if (collectDewAt(s, gx, gy, 0.78) > 0) {
@@ -680,7 +704,7 @@ export function MeadowTable({
         soundEngine.playHuFanfare();
         triggerHapticPattern('combo', settings.hapticsEnabled, settings.powerMode);
         setAwakenMode(false);
-        setResumeOffer(null);
+        dismissResume();
         syncHud();
       } else {
         soundEngine.playSelectTick();
@@ -701,7 +725,7 @@ export function MeadowTable({
         soundEngine.playArcadeEffect('bird', BIRD_DEF_MAP[id].birdId);
         triggerHapticPattern('card_play', settings.hapticsEnabled, settings.powerMode);
         setConveyorIdx(null);
-        setResumeOffer(null);
+        dismissResume();
         syncHud();
       }
       return;
@@ -710,32 +734,77 @@ export function MeadowTable({
     if (selectedId && placeBird(s, selectedId, row, col)) {
       soundEngine.playArcadeEffect('bird', BIRD_DEF_MAP[selectedId].birdId);
       triggerHapticPattern('card_play', settings.hapticsEnabled, settings.powerMode);
-      setResumeOffer(null);
+      dismissResume();
       syncHud();
     } else if (selectedId && !canPlaceBird(s, selectedId, row, col)) {
       soundEngine.playSelectTick();
     }
   };
 
+  const dragCard = (id: string, idx?: number) =>
+    bind(BIRD_DEF_MAP[id].birdId, {
+      start: () => {
+        setShovel(false);
+        setAwakenMode(false);
+        setHoverCardId(null);
+        if (idx != null) setConveyorIdx(idx);
+        else setSelectedId(id);
+      },
+      move: (clientX, clientY, drop) => {
+        const canvas = canvasRef.current;
+        if (!canvas || paused || picker || almanac) return false;
+        const { u, v } = boardPointer({ currentTarget: canvas, clientX, clientY, logical: LOGICAL });
+        const s = stateRef.current,
+          col = Math.floor(u * COLS),
+          row = Math.floor(v * s.stage.rows);
+        hoverCellRef.current = drop || u < 0 || v < 0 || u >= 1 || v >= 1 ? null : { row, col };
+        if (!drop) return canPlaceBird(s, id, row, col);
+        if (!placeBird(s, id, row, col, idx)) return false;
+        soundEngine.playArcadeEffect('bird', BIRD_DEF_MAP[id].birdId);
+        triggerHapticPattern('card_play', settings.hapticsEnabled, settings.powerMode);
+        setConveyorIdx(null);
+        dismissResume();
+        syncHud();
+        saveMeadowRun(s);
+        return true;
+      },
+      cancel: () => {
+        hoverCellRef.current = null;
+        setHoverCardId(null);
+      },
+    });
   const stage = activeStage;
   const shownId = hoverCardId ?? currentCardId;
   const shownDef = shownId ? BIRD_DEF_MAP[shownId] : null;
+  const cards = stage.conveyor ? hud.conveyor : stage.unlocked;
+  const pages = Math.ceil(cards.length / 9);
+  const ready = planning && !stateRef.current.elapsed;
   const wavePct = stage.endless ? 100 : Math.min(100, (hud.wave / Math.max(1, hud.waves)) * 100);
 
   return (
-    <div className="mw-shell safe-area">
+    <div className="mw-shell safe-area" data-planning={planning}>
+      {proxy}
       <GameBar
         settings={settings}
         onExitToLobby={onExitToLobby}
         onOpenSettings={onOpenSettings}
         onOpenTrainer={onOpenTrainer}
       >
+        <TacticalPause
+          ready={ready}
+          stopped={planning}
+          toggle={() => {
+            setPlanning((v) => !v);
+            dismissResume();
+          }}
+        />
         <strong className="mw-brand">鸟儿大战盗猎者</strong>
-        <button type="button" className="mw-stage-btn" onClick={() => setPicker(true)}>
+        <button type="button" className="mw-stage-btn field-stage" onClick={() => setPicker(true)}>
           {stage.name}
+          <ChevronDown size={15} />
         </button>
-        <span className="mw-dew">
-          <Sun size={14} /> {hud.dew}
+        <span className="field-score" key={hud.score}>
+          <Trophy /> {hud.score.toLocaleString()}
         </span>
         <span className="mw-wave">
           第 {hud.wave}/{stage.endless ? '∞' : hud.waves} 波
@@ -761,7 +830,8 @@ export function MeadowTable({
             setAwakenMode((v) => !v);
           }}
         >
-          🌿 觉醒 {hud.awakens}
+          <Sprout size={16} />
+          觉醒 {hud.awakens}
         </button>
         <button
           type="button"
@@ -776,146 +846,151 @@ export function MeadowTable({
         </button>
         <button
           type="button"
-          className="mw-tool-btn"
+          className="mw-tool-btn field-almanac"
+          aria-label="鸟兵图鉴"
           onClick={() => {
             setAlmanacTab('birds');
             setAlmanac(true);
           }}
         >
-          <BookOpen size={14} /> 鸟兵图鉴
+          <BookOpen size={17} />
+          <span>图鉴</span>
         </button>
       </GameBar>
 
-      <div className="mw-top-deck">
-        <div className="mw-cards" role="group" aria-label="飞鸟防线卡槽">
-          {stage.conveyor
-            ? hud.conveyor.map((id, i) => {
-                const def = BIRD_DEF_MAP[id];
-                return (
-                  <button
-                    key={`${id}-${i}`}
-                    type="button"
-                    className="mw-seed-card"
-                    data-cat={def.category}
-                    aria-pressed={conveyorIdx === i}
-                    onMouseEnter={() => setHoverCardId(id)}
-                    onMouseLeave={() => setHoverCardId(null)}
-                    onClick={() => {
-                      setShovel(false);
-                      setConveyorIdx(i);
-                    }}
-                  >
-                    <em className="mw-seed-top">{shortName(def.name)}</em>
-                    <BirdIcon id={def.birdId} />
-                    <div className="mw-seed-foot">
-                      <span>{def.role.slice(0, 3)}</span>
-                      <b>盲盒</b>
-                    </div>
-                  </button>
-                );
-              })
-            : stage.unlocked.map((id) => {
-                const def = BIRD_DEF_MAP[id];
-                const cd = hud.cooldowns[id] ?? 0;
-                const disabled = hud.dew < def.cost || cd > 0;
-                const cdPct = def.cd > 0 ? Math.min(100, (cd / def.cd) * 100) : 0;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    className="mw-seed-card"
-                    data-cat={def.category}
-                    disabled={disabled}
-                    aria-pressed={selectedId === id && !shovel}
-                    onMouseEnter={() => setHoverCardId(id)}
-                    onMouseLeave={() => setHoverCardId(null)}
-                    onClick={() => {
-                      setShovel(false);
-                      setSelectedId(id);
-                    }}
-                    aria-label={`${def.name} · ${def.role} · ${def.cost}露珠`}
-                  >
-                    <em className="mw-seed-top">{shortName(def.name)}</em>
-                    <BirdIcon id={def.birdId} />
-                    <div className="mw-seed-foot">
-                      <span>{def.role.slice(0, 4)}</span>
-                      <b>{def.cost}</b>
-                    </div>
-                    {cd > 0 && (
-                      <em className="mw-cd" style={{ height: `${cdPct}%` }}>
-                        {cd.toFixed(0)}
-                      </em>
-                    )}
-                  </button>
-                );
-              })}
-        </div>
-
-        <div className="mw-brief" data-shovel={shovel || awakenMode}>
-          {awakenMode ? (
-            <>
-              <strong>🌿 觉醒已就绪</strong>
-              <span>点击场上任意飞鸟释放大招（产露爆发 / 齐射 / 铁壁反震 / 双吞 / 群愈）</span>
-            </>
-          ) : shovel ? (
-            <>
-              <Shovel size={18} />
-              <strong>放归铲已拿起</strong>
-              <span>点击场上任意飞鸟即可安全放归并返还 25% 阳光露珠</span>
-            </>
-          ) : shownDef ? (
-            <>
-              <BirdIcon id={shownDef.birdId} />
-              <strong>{shownDef.name}</strong>
-              <em className="mw-badge">{shownDef.habitat}</em>
-              <em className="mw-badge sun">
-                <Sun size={11} /> {shownDef.cost}
-              </em>
-              <em className="mw-badge">
-                <Timer size={11} /> {shownDef.cd}s
-              </em>
-              {!shownDef.instant && (
-                <em className="mw-badge">
-                  <Shield size={11} /> {shownDef.hp}
-                </em>
-              )}
-              {shownDef.damage > 0 && (
-                <em className="mw-badge atk">
-                  <Swords size={11} /> {shownDef.damage}
-                  {shownDef.shots ? `×${shownDef.shots}` : ''}
-                </em>
-              )}
-              <span className="mw-desc">{shownDef.desc}</span>
-            </>
-          ) : (
-            <>
-              <MapPin size={16} />
-              <span>点选上方飞鸟卡片查看作用与部署位置，悬停棋盘预览射程</span>
-            </>
+      <div className="field-grid">
+        <main className="mw-board-wrap">
+          <canvas
+            ref={canvasRef}
+            width={LOGICAL_W}
+            height={LOGICAL_H}
+            onPointerMove={handlePointerMove}
+            onPointerLeave={() => {
+              hoverCellRef.current = null;
+            }}
+            onPointerDown={handlePointerDown}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={reposition.cancel}
+            onLostPointerCapture={reposition.cancel}
+          />
+        </main>
+        <aside className="field-panel mw-top-deck">
+          <header className="field-caption">
+            <strong>
+              {stage.conveyor ? '盲盒传送带' : ready ? '开战前布阵' : planning ? '战术暂停' : '飞鸟防线'}
+            </strong>
+            {!stage.conveyor && (
+              <b>
+                <Sun size={17} fill="#ffe297" />
+                {hud.dew} 露珠
+              </b>
+            )}
+          </header>
+          {pages > 1 && (
+            <nav className="field-tabs" aria-label="飞鸟分页">
+              {Array.from({ length: pages }, (_, n) => (
+                <button
+                  key={n}
+                  aria-pressed={page === n}
+                  onClick={() => {
+                    setPage(n);
+                    setShovel(false);
+                    setAwakenMode(false);
+                    setSelectedId(cards[n * 9]);
+                    setHoverCardId(null);
+                  }}
+                >
+                  {['一队', '二队', '三队', '四队'][n]}
+                </button>
+              ))}
+            </nav>
           )}
-        </div>
+          <div
+            className="mw-cards field-hand"
+            data-compact={cards.length > 6 || !!stage.conveyor}
+            role="group"
+            aria-label="飞鸟防线卡槽"
+          >
+            {cards.slice(9 * page, 9 * page + 9).map((id, i) => {
+              const def = BIRD_DEF_MAP[id],
+                cd = stage.conveyor ? 0 : (hud.cooldowns[id] ?? 0);
+              const disabled = !stage.conveyor && (hud.dew < def.cost || cd > 0);
+              return (
+                <button
+                  key={stage.conveyor ? id + i : id}
+                  {...dragCard(id, stage.conveyor ? i : undefined)}
+                  className="mw-seed-card field-unit"
+                  data-cat={def.category}
+                  disabled={disabled}
+                  aria-pressed={
+                    (stage.conveyor ? conveyorIdx === i : selectedId === id) && !shovel && !awakenMode
+                  }
+                  aria-label={
+                    def.name + ' · ' + def.role + (stage.conveyor ? ' · 盲盒' : ' · ' + def.cost + ' 露珠')
+                  }
+                  onMouseEnter={() => setHoverCardId(id)}
+                  onMouseLeave={() => setHoverCardId(null)}
+                  onClick={() => {
+                    setShovel(false);
+                    setAwakenMode(false);
+                    if (stage.conveyor) setConveyorIdx(i);
+                    else setSelectedId(id);
+                  }}
+                >
+                  <BirdIcon id={def.birdId} />
+                  <b>{shortName(def.name)}</b>
+                  <em>{def.role.slice(0, 4)}</em>
+                  <span className="field-cost">{stage.conveyor ? '免费' : def.cost}</span>
+                  {cd > 0 && <i className="field-cd">{Math.ceil(cd)}s</i>}
+                </button>
+              );
+            })}
+            {!cards.length && <div className="field-empty">下一只飞鸟即将到达</div>}
+          </div>
+          <div className="mw-brief">
+            {awakenMode ? (
+              <>
+                <b>
+                  <Sprout size={15} /> 觉醒
+                </b>
+                <span>点场上飞鸟释放大招</span>
+              </>
+            ) : shovel ? (
+              <>
+                <b>
+                  <Shovel size={15} /> 放归
+                </b>
+                <span>点场上飞鸟，返还 25% 露珠</span>
+              </>
+            ) : shownDef ? (
+              <>
+                <b>
+                  {shownDef.name} <em>{shownDef.habitat}</em>
+                  <i />
+                  <Timer size={13} />
+                  {shownDef.cd}s{' '}
+                  {shownDef.damage > 0 && (
+                    <>
+                      <Swords size={13} />
+                      {shownDef.damage}
+                      {shownDef.shots ? '×' + shownDef.shots : ''}
+                    </>
+                  )}
+                </b>
+                <span>{dragging ? '拖到亮格，松手部署' : shownDef.desc}</span>
+              </>
+            ) : (
+              <span>拖到地图预览射程，松手部署</span>
+            )}
+          </div>
+        </aside>
       </div>
 
       {resumeOffer && hud.status === 'playing' && (
         <div className="mw-resume-chip" role="status">
           <span>已恢复上次防线</span>
-          <button type="button" onClick={() => setResumeOffer(null)} aria-label="知道了">
-            ×
-          </button>
         </div>
       )}
-      <main className="mw-board-wrap">
-        <canvas
-          ref={canvasRef}
-          width={LOGICAL_W}
-          height={LOGICAL_H}
-          onPointerMove={handlePointerMove}
-          onPointerLeave={() => {
-            hoverCellRef.current = null;
-          }}
-          onPointerDown={handlePointerDown}
-        />
-      </main>
 
       {picker && (
         <div className="modal-backdrop" role="dialog" aria-modal aria-label="选择湿地关卡">

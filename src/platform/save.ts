@@ -1,5 +1,9 @@
 /** Shared localStorage helpers: safe JSON parse, schema checks, quota-tolerant writes. */
 
+// Do not let the old in-memory nests or defence maps overwrite an import on pagehide.
+let restoring=false;
+export function freezeSavesForReload(){restoring=true}
+
 export function readRaw(key: string): string | null {
   try {
     return localStorage.getItem(key);
@@ -9,6 +13,7 @@ export function readRaw(key: string): string | null {
 }
 
 export function saveJson(key: string, value: unknown): boolean {
+  if(restoring)return false;
   try {
     localStorage.setItem(key, JSON.stringify(value));
     return true;
@@ -18,6 +23,7 @@ export function saveJson(key: string, value: unknown): boolean {
 }
 
 export function removeKey(key: string): void {
+  if(restoring)return;
   try {
     localStorage.removeItem(key);
   } catch {

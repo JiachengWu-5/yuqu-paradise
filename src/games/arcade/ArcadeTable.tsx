@@ -29,8 +29,10 @@ import { useBackground } from '../../ui/useBackground';
 import { soundEngine } from '../../platform/soundEngine';
 import { triggerHapticPattern } from '../../platform/nativeBridge';
 import { BirdIcon } from '../birds/BirdIcon';
-import { leaders } from '../birds/species';
-import { Flap, styles } from './flap';
+import { Roster } from '../birds/Roster';
+import { speciesNames } from '../birds/species';
+import { readLineups, rememberLineup } from '../birds/lineup';
+import { Flap, styles, traitOf, flightHelp } from './flap';
 import { FlightConsole } from './FlightConsole';
 import type { AirHud } from './orbit';
 import { Blaster } from './blaster';
@@ -68,11 +70,14 @@ function Round({
 }: Props & { restart: () => void }) {
   const background = useBackground();
   const [panel, setPanel] = useState<'pause' | 'rules' | null>(null);
+  const [choosingFlap, pickFlap] = useState(false);
   const cashed = useRef(false);
   const config = actions[game];
   const create = (setup: ArcadeSetup) => {
-    const Scene = { blaster: Blaster, slice: Slice, tower: Tower, flap: Flap }[game];
-    return new Scene({ ...setup, onBird: (id) => observe(game, id) });
+    const opts = { ...setup, onBird: (id: number) => observe(game, id) };
+    if (game === 'flap') return new Flap(opts, readLineups().flap);
+    if (game === 'blaster') return new Blaster(opts, readLineups().blaster);
+    return game === 'tower' ? new Tower(opts) : new Slice(opts);
   };
   const { canvasRef, hud, ready, choose, start } = useArcadeCanvas({
     id: game,
@@ -81,6 +86,7 @@ function Round({
     create,
   });
   const result = hud?.result;
+  const flyer = game === 'flap' && hud && 'lead' in hud ? Number(hud.lead) : 0;
   const reward = (result?.coins ?? 0) * settings.cheats.multiplierBoost;
   useEffect(() => {
     if (!result || !hud || cashed.current) return;
@@ -166,24 +172,36 @@ function Round({
         </div>
         {game === 'flap' && hud?.stage === 'ready' && (
           <section className="flap-flock" aria-label="选择小鸟">
-            {leaders.map(({ name }, i) => (
-              <button
-                key={name}
-                disabled={!ready}
-                aria-pressed={hud.detail.startsWith(name)}
-                aria-label={name}
-                onClick={(event) => {
-                  choose('bird-' + i);
-                  event.currentTarget.blur();
+            <button
+              className="flap-select"
+              aria-label="自选飞鸟"
+              disabled={!ready}
+              onClick={() => pickFlap(true)}
+            >
+              <BirdIcon id={flyer} />
+              <span>
+                <b>
+                  {speciesNames[flyer]} · {styles[traitOf(flyer)]}
+                </b>
+                <small>{flightHelp[traitOf(flyer)]}</small>
+              </span>
+              <strong>
+                自选 72 种<ChevronRight />
+              </strong>
+            </button>
+            {choosingFlap && (
+              <Roster
+                value={flyer}
+                title="自选飞鸟"
+                label={(n) => styles[traitOf(n)]}
+                detail={(n) => flightHelp[traitOf(n)]}
+                onClose={() => pickFlap(false)}
+                onPick={(id) => {
+                  choose('bird-' + id);
+                  rememberLineup('flap', id);
                 }}
-              >
-                <BirdIcon id={i} />
-                <div>
-                  <b>{name}</b>
-                  <small>{styles[i]}</small>
-                </div>
-              </button>
-            ))}
+              />
+            )}
           </section>
         )}
         {game === 'blaster' && hud && (

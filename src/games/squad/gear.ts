@@ -280,7 +280,7 @@ export interface Stats {
   multiplier?: number;
 }
 export interface Gate {
-  kind: 'count' | 'armor' | 'attack' | 'rapid' | 'crit' | 'range' | 'charge' | 'power' | 'volley';
+  kind: 'count' | 'armor' | 'attack' | 'rapid' | 'crit' | 'range' | 'charge' | 'power' | 'volley' | 'mystery' | 'escort' | 'rescue';
   factor?: 2 | 4;
   burst?: 2 | 4;
   caption?: string;

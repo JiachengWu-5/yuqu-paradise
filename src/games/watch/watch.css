@@ -576,3 +576,9 @@
 html:not([data-power='standard']) .wt-receipt {
   animation: none;
 }
+
+.wt-photo-actions{display:flex;gap:.45em;flex-wrap:wrap;align-items:stretch}
+.wt-photo-actions button{flex:1 0 auto;min-height:32px;padding:.32em .6em;font-size:clamp(10px,1.5vw,16px);white-space:nowrap}
+.wt-cover{background:#165f53;border:1px solid #267054;border-radius:.76em;color:#fff7dd;font-weight:800}
+.wt-cover:disabled{color:#675c47;background:#e2d5ab;border-color:#baad84}
+.wt-sheets .wt-select button[data-gold=true]{border:2px solid #ffc854}

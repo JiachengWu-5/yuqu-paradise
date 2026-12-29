@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
-import { ArrowRight, Bird, Feather, RotateCcw, Sparkles } from 'lucide-react';
+import { ArrowRight, Bird, Feather, ArrowLeftRight, ChevronRight, Sparkles } from 'lucide-react';
 import { BirdIcon } from '../birds/BirdIcon';
-import { leaders, speciesNames } from '../birds/species';
+import { Roster } from '../birds/Roster';
+import { rememberLineup, selectPilot } from '../birds/lineup';
+import { speciesNames } from '../birds/species';
 import { flightName, flightNote, type AirHud } from './orbit';
 import './orbit.css';
 
@@ -16,6 +18,11 @@ export function FlightConsole({
   start: () => void;
   ready: boolean;
 }) {
+  const [picking, setPicking] = useState<'leader' | 'wing' | null>(null);
+  function confirmPilot(slot: 0 | 1, id: number) {
+    choose((slot ? 'wing-' : 'bird-') + id);
+    rememberLineup('blaster', selectPilot([hud.leader, hud.wing], slot, id));
+  }
   const [active, setActive] = useState(false);
   useEffect(() => {
     if (hud.stage !== 'choice') {
@@ -38,43 +45,46 @@ export function FlightConsole({
         <article>
           <header>
             <b>
-              <Bird /> 选择领队
+              <Bird /> 自选编队 · 72 种
             </b>
-            <span>72 种鸟技可遇见</span>
+            <button className="sky-swap" disabled={!ready} onClick={() => confirmPilot(0, hud.wing)}>
+              <ArrowLeftRight /> 互换位置
+            </button>
           </header>
+          {picking && (
+            <Roster
+              title={picking === 'wing' ? '选择僚鸟' : '选择领队'}
+              value={picking === 'wing' ? hud.wing : hud.leader}
+              onClose={() => setPicking(null)}
+              onPick={(id) => confirmPilot(picking === 'wing' ? 1 : 0, id)}
+              detail={(id) =>
+                flightNote(id) + (id === (picking === 'wing' ? hud.leader : hud.wing) ? ' · 将互换位置' : '')
+              }
+            />
+          )}
           <div className="sky-pilots">
-            {leaders.map(({ name }, id) => (
+            {[hud.leader, hud.wing].map((id, i) => (
               <button
-                key={id}
-                aria-label={name}
-                aria-pressed={hud.leader === id}
+                key={i}
                 disabled={!ready}
-                onClick={() => choose('bird-' + id)}
+                aria-label={i ? '选择僚鸟' : '选择领队'}
+                onClick={() => setPicking(i ? 'wing' : 'leader')}
               >
-                <BirdIcon id={id} />
-                <b>{name}</b>
+                <div className="sky-role">
+                  <span>{i ? '僚鸟' : '领队'}</span>
+                  <span>
+                    自选 <ChevronRight />
+                  </span>
+                </div>
+                <div className="sky-hangar">
+                  <BirdIcon id={id} />
+                </div>
+                <b>{speciesNames[id]}</b>
+                <strong>{flightName(id)}</strong>
                 <small>{flightNote(id)}</small>
               </button>
             ))}
           </div>
-          <button
-            className="sky-recruit"
-            disabled={!ready}
-            onClick={() => choose('wing')}
-            aria-label="换一只僚鸟"
-          >
-            <BirdIcon id={hud.wing} />
-            <div>
-              <b>僚鸟 · {speciesNames[hud.wing]}</b>
-              <small>
-                {flightName(hud.wing)}　{flightNote(hud.wing)}
-              </small>
-            </div>
-            <span>
-              <RotateCcw />
-              换一只
-            </span>
-          </button>
           <button className="sky-start" aria-label="开始八哥突围" disabled={!ready} onClick={start}>
             {ready ? '起飞' : '准备中…'}
             <ArrowRight />
@@ -100,6 +110,13 @@ export function FlightConsole({
             {hud.rescued}
           </b>
         </div>
+        {hud.pulseLevel + hud.ionLevel > 0 && (
+          <div className="sky-spec">
+            {[hud.pulseLevel ? '脉冲 ' + hud.pulseLevel : '', hud.ionLevel ? '离子 ' + hud.ionLevel : '']
+              .filter(Boolean)
+              .join(' · ')}
+          </div>
+        )}
         {info && (
           <div className="sky-note" key={info.name}>
             <BirdIcon id={info.id} />
@@ -117,9 +134,7 @@ export function FlightConsole({
           title="切换阵型（Space / Shift）"
         >
           <b>{hud.focused ? '集中 · 1.22×' : '散射 · 广域'}</b>
-          <small>
-            {(hud.grazes ?? 0) > 0 ? `擦羽 ${hud.grazes} · -1s` : 'Space 切换'}
-          </small>
+          <small>{(hud.grazes ?? 0) > 0 ? `擦羽 ${hud.grazes} · -1s` : '点此切换'}</small>
         </button>
       </div>
     );
@@ -128,9 +143,11 @@ export function FlightConsole({
     return (
       <section className="sky-choices" role="dialog" aria-label="选择强化" inert={!active}>
         <h2>
-          <Sparkles /> 下一波，谁来护航？
+          <Sparkles /> {hud.evolution ? '首领击破 · 武器进化' : '下一波，谁来护航？'}
         </h2>
-        <p>更换僚鸟或强化领队，附带一项战机改造</p>
+        <p>
+          {hud.evolution ? '选择武器和新僚鸟，或保留编队强化领队' : '更换僚鸟或强化领队，附带一项战机改造'}
+        </p>
         <div>
           {hud.options.map((item) => {
             const id = item.bird!;

@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { habitatLink, nextGuide, riskFork } from '../src/games/squad/tactics';
+import { habitats } from '../src/games/birds/species';
 import { Squad } from '../src/games/squad/Squad';
 import { screenX } from '../src/games/squad/projection';
 import { chapters, flightLength, passengers, teamLinks } from '../src/games/squad/migration';
@@ -88,6 +90,43 @@ describe('迁徙救援', () => {
     for (let i = 0; i < 12; i++) flock.push(...passengers(i % 3, [], flock, stream(i + 1), true));
     expect(new Set(flock).size).toBe(60);
     expect(teamLinks([0, 1, 2]).length).toBe(3);
+  });
+  it('supports all 72 chosen leaders and technique-based links', () => {
+    for (const art of birdArts) {
+      const random = stream(99 + art.id);
+      const g = new Squad({ width: 305, difficulty: 'easy', random });
+      g.select('bird-' + art.id);
+      g.begin();
+      for (let step = 0; step < 60; step++) g.update(1 / 60);
+      expect(g.leader).toBe(art.id);
+      expect(g.guide).not.toBe(art.id);
+      expect(g.shots.length + g.kills).toBeGreaterThan(0);
+    }
+    // The common myna is the only mimic. Pair it with two extended roster leads.
+    const ids = [0, 1].map((base) => birdArts.find((a) => a.id >= 12 && a.base === base)!.id).concat(2);
+    const combos = teamLinks(ids);
+    expect(combos.length).toBeGreaterThanOrEqual(3);
+    expect(combos[0].pair).toEqual(ids.slice(0, 2));
+    for (const [i, h] of habitats.entries()) {
+      expect(habitatLink([h.birds[0], h.birds[1], h.birds[1]])).toBe(-1);
+      expect(habitatLink(h.birds.slice(0, 3))).toBe(i);
+    }
+    expect(nextGuide(42, [41, 42, 43], [41, 42, 43], 34)).toBe(34);
+    expect(nextGuide(42, [41, 42, 43], [41, 42, 43, 60], 34)).toBe(60);
+  });
+  it('has all three optional risk choices each chapter and always retains a normal gate', () => {
+    const g = new Squad({ width: 304, difficulty: 'easy', random: stream(17) });
+    g.begin();
+    g.update(1 / 60);
+    for (let chapter = 0; chapter < 4; chapter++) {
+      const special = [4, 5, 8].map((i) => {
+        const original = g.gates!;
+        const forks = riskFork(chapter * 12 + i, g.stats, original, () => 0);
+        expect(original).toContain(forks[0]);
+        return forks[1].kind;
+      });
+      expect(special.sort()).toEqual(['escort', 'mystery', 'rescue']);
+    }
   });
   it('keeps reach, projectile limit and upgraded weapon range consistent', () => {
     for (const [i, w] of weapons.entries()) {

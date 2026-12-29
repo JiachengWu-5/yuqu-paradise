@@ -1,3 +1,4 @@
+import { feat } from '../../platform/milestones';
 import { HelpLayer, Explain, Glossary } from './EffectHelp';
 import { observe } from '../birds/journal';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
@@ -280,6 +281,7 @@ export function RangerTable({
     if ((r.stage === 'won' || r.stage === 'lost') && !paid.current) {
       paid.current = true;
       const won = r.stage === 'won';
+      won && r.difficulty==='hard' && feat('expedition');
       onGameReward(won, r.score, coins(r));
       if (won) {
         soundEngine.playWin();

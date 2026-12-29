@@ -38,14 +38,14 @@ describe('Individual and combined winning streaks', () => {
     });
   });
   afterEach(() => vi.unstubAllGlobals());
-  it('includes all 21 games, resets only the one that lost and never loses a record outside the 24-match log', () => {
-    expect(new Set(gameIds).size).toBe(21);
+  it('includes all 24 games, resets only the one that lost and never loses a record outside the 24-match log', () => {
+    expect(new Set(gameIds).size).toBe(24);
     let live = loadStats();
     for (let run = 0; run < 3; run++) for (const id of gameIds) live = finish(live, id);
-    expect(live).toMatchObject(streak(63));
+    expect(live).toMatchObject(streak(72));
     expect(live.history).toHaveLength(24);
     live = finish(live, 'redfive', false);
-    expect(live).toMatchObject(streak(0, 63));
+    expect(live).toMatchObject(streak(0, 72));
     for (const id of gameIds) {
       expect(loadStats().arcadeStats?.[id]).toMatchObject(id === 'redfive' ? streak(0, 3) : streak(3));
     }
@@ -56,7 +56,7 @@ describe('Individual and combined winning streaks', () => {
     expect(live.arcadeStats?.redfive).toMatchObject(streak(0, 3));
     live = finish(loadStats(), 'redfive');
     expect(live.arcadeStats?.redfive).toMatchObject({ ...streak(1, 3), played: 5, won: 4 });
-    expect(live).toMatchObject(streak(40, 63));
+    expect(live).toMatchObject(streak(40, 72));
     expect(DEFAULT_STATS.arcadeStats).toEqual({});
   });
   it('draws and changes to points leave the run intact, including mahjong kong payouts. A consolation payout on a loss breaks it', () => {

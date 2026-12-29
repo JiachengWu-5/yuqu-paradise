@@ -86,7 +86,10 @@ export function startTour(bird: number, difficulty: Difficulty, random = Math.ra
   const groups = targets.map((target, i) =>
     shuffle([target, rest[(2 * i) % rest.length], rest[(2 * i + 1) % rest.length]], random),
   );
-  const flyers = targets.map((_, i) => (spot + i) % 3);
+  const flyers = groups.map(group=>{
+    const candidates=site.birds.filter(n=>!group.includes(n));
+    return candidates[Math.floor(random()*candidates.length)];
+  });
   const shinySlots = targets.map(() => (random() < 0.08 ? Math.floor(random() * 4) : -1));
   return {
     plan: { spot, difficulty, targets, groups, flyers, shinySlots },
@@ -141,7 +144,7 @@ export function subjects(frame: Frame): Subject[] {
       slot: i,
     };
   });
-  const reverse = flyer === 1;
+  const reverse = flyer%2===1;
   const x = (reverse ? 1 - t : t) * (w + 320) - 160;
   const size = Math.min(w * 0.157, 164);
   const y = 116 + Math.sin(t * 12.56) * 29 + (flyer === 0 ? 12 : 0);
@@ -218,7 +221,7 @@ export function isPhoto(p: Photo) {
   return (
     !!f &&
     valid(f.spot, 0, habitats.length - 1) &&
-    valid(f.flyer, 0, 2) &&
+    valid(f.flyer, 0, speciesNames.length-1) &&
     Array.isArray(f.ids) &&
     f.ids.length === 3 &&
     f.ids.every((id) => habitats[f.spot].birds.includes(id)) &&

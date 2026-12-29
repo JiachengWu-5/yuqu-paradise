@@ -6,15 +6,9 @@ import {
   Feather,
   Flame,
   History,
-  Dices,
-  Joystick,
-  Gamepad2,
-  Layers,
   Play,
-  Puzzle,
   Settings,
   Signal,
-  Shield,
   Trophy,
   Zap,
 } from 'lucide-react';
@@ -23,17 +17,30 @@ import { isNativeMobile, triggerHapticPattern } from '../platform/nativeBridge';
 import { soundEngine } from '../platform/soundEngine';
 import { isAnyCheatActive, type AppSettings, type GameId, type PlayerStats } from '../platform/types';
 import { Coins, Tool } from './Tools';
-import { actionIds, actions } from '../games/arcade/catalog';
+import { Award, CalendarDays, Brain, Eye, ArrowLeft } from 'lucide-react';
+import { Club, type Page } from './Club';
+import { awardProgress, earn, storeAwards, type Awards } from './honors';
+import { PhotoBackdrop, readWallpaper, setWallpaper } from '../games/watch/wallpaper';
+import { BirdIcon } from '../games/birds/BirdIcon';
+import { categories, games, type Category } from './games';
+import type { Study } from '../games/practice/progress';
+import type { Challenge } from '../platform/daily';
+export type { Category } from './games';
 import './lobby.css';
+import './shelves.css';
 
 import { guide, type RuleId } from './gameGuide';
 import { readJournal } from '../games/birds/journal';
 import { FieldGuide } from '../games/birds/FieldGuide';
 export interface LobbyScreenProps {
+  onPractice: (game: Study) => void;
   settings: AppSettings;
   stats: PlayerStats;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
-  onStartGame: (game: GameId, opts?: { mjTutorial?: boolean; focusBird?: number }) => void;
+  onStartGame: (
+    game: GameId,
+    opts?: { daily?: import('../platform/daily').Challenge; mjTutorial?: boolean; focusBird?: number },
+  ) => void;
   onOpenRules: (game: RuleId) => void;
   onOpenSettings: () => void;
   onOpenTrainer: () => void;
@@ -42,46 +49,9 @@ export interface LobbyScreenProps {
   setCategory: (id: Category) => void;
 }
 
-const categories = [
-  ['all', '全部游戏', Gamepad2],
-  ['strategy', '策略', Shield],
-  ['cards', '棋牌', Layers],
-  ['puzzle', '益智', Puzzle],
-  ['party', '休闲', Dices],
-  ['action', '街机', Joystick],
-] as const;
-export type Category = (typeof categories)[number][0];
-const games: { id: GameId; name: string; group: Category; hint: string; rules?: RuleId }[] = [
-  { id: 'doudizhu', name: '智斗鸟贼', group: 'cards', hint: '斗地主玩法 · 分头救援', rules: 'doudizhu' },
-  { id: 'redfive', name: '四人红五', group: 'cards', hint: '对家组队 · 捡分升级' },
-  { id: 'mahjong', name: '经典麻将', group: 'cards', hint: '四人麻将 · 五关教学', rules: 'mahjong' },
-  { id: 'uno', name: '经典 UNO', group: 'cards', hint: '反转方向 · 叠加罚牌', rules: 'uno' },
-  { id: 'xiangqi', name: '中国象棋', group: 'cards', hint: '楚河汉界 · 六档棋力', rules: 'xiangqi' },
-  { id: 'spider', name: '蜘蛛纸牌', group: 'puzzle', hint: '同花降序 · 收齐八组' },
-  { id: 'ludo', name: '候鸟飞行棋', group: 'party', hint: '掷骰起飞 · 结伴迁徙' },
-  { id: 'ranger', name: '羽林远征', group: 'strategy', hint: '飞羽队长 · 肉鸽卡牌' },
-  { id: 'squad', name: actions.squad.title, group: 'strategy', hint: actions.squad.hint },
-  { id: 'meadow', name: '鸟战盗猎', group: 'strategy', hint: '草坪布阵 · 破笼救鸟' },
-  { id: 'arkbirds', name: '羽翼防线', group: 'strategy', hint: '高台阻挡 · 地形击退' },
-  { id: 'watch', name: '林间快门', group: 'party', hint: '取景抓拍 · 寻访百鸟' },
-  { id: 'monopoly', name: '湿地大亨', group: 'party', hint: '湿地修复 · 保护经营' },
-  { id: 'blaster', name: actions.blaster.title, group: 'action', hint: actions.blaster.hint },
-  { id: 'plump', name: '合成大肥鸟', group: 'puzzle', hint: '团子合成 · 企鹅成王' },
-  { id: 'trio', name: '鸟了个鸟', group: 'puzzle', hint: '七格三消 · 每步有解' },
-  { id: 'lianliankan', name: '百鸟连连看', group: 'puzzle', hint: '飞鸟配对 · 三种重力' },
-  { id: 'match3', name: '翠鸟寻宝', group: 'puzzle', hint: '滑动三消 · 集宝放飞' },
-  ...actionIds
-    .filter((id) => id !== 'squad' && id !== 'blaster')
-    .map((id) => ({
-      id,
-      name: actions[id].title,
-      group: 'action' as const,
-      hint: actions[id].hint,
-    })),
-];
-
 export function LobbyScreen({
   settings,
+  onPractice,
   stats,
   onUpdateSettings,
   onStartGame,
@@ -95,6 +65,19 @@ export function LobbyScreen({
   const [panel, setPanel] = useState<'help' | 'stats' | 'birds' | null>(null);
   const [detail, setDetail] = useState<Exclude<GameId, RuleId> | null>(null);
   const [recent, setRecent] = useState(false);
+  const [club, visit] = useState<Page | null>(null);
+  const [photo, backdrop] = useState(readWallpaper);
+  const [medals] = useState(() => earn(stats));
+  const [awards, update] = useState(() => awardProgress(medals));
+  const crest = medals.find((m) => m.id === awards.crest);
+  const [full, look] = useState(false);
+  function change(next: Awards) {
+    update(next);
+    soundEngine.playCoin();
+  }
+  useEffect(() => {
+    storeAwards(awards);
+  }, [awards]);
   const [journal] = useState(readJournal);
   useEffect(() => {
     if (!panel) primeNote();
@@ -111,22 +94,135 @@ export function LobbyScreen({
   const visible = games.filter((g) => cat === 'all' || cat === g.group);
   const cheatActive = isAnyCheatActive(settings.cheats);
   const winRate = stats.gamesPlayed ? Math.round((stats.gamesWon * 100) / stats.gamesPlayed) + '%' : '—';
-  const start = (id: GameId, tutorial = false) => {
+  const start = (id: GameId, tutorial = false, daily?: Challenge) => {
     soundEngine.resumeIfNeeded();
     soundEngine.playCardSnap();
     triggerHapticPattern('tap', settings.hapticsEnabled, settings.powerMode);
-    onStartGame(id, { mjTutorial: tutorial });
+    onStartGame(id, { mjTutorial: tutorial, daily });
   };
 
+  const card = (g: (typeof games)[number], i: number) => (
+    <div
+      key={g.id}
+      className="game-cover"
+      data-rules={g.rules ? 'yes' : undefined}
+      data-count={g.id === 'mahjong' ? 2 : 1}
+      style={{ '--i': i } as CSSProperties}
+    >
+      <button
+        className="cover-play"
+        aria-label={'开始' + g.name}
+        aria-description={
+          stats.arcadeStats?.[g.id]?.currentStreak
+            ? stats.arcadeStats[g.id]!.currentStreak + ' 连胜'
+            : undefined
+        }
+        data-game={g.id}
+        onClick={() => start(g.id)}
+      >
+        <img src={'./art/' + g.id + '.webp'} alt="" draggable={false} />
+        {!!stats.arcadeStats?.[g.id]?.currentStreak && (
+          <span className="cover-streak" aria-hidden>
+            <Flame /> {stats.arcadeStats[g.id]?.currentStreak} 连胜
+          </span>
+        )}
+        {cat === 'action' && !!stats.arcadeStats?.[g.id]?.played && (
+          <em className="cover-best">
+            <Trophy /> {stats.arcadeStats?.[g.id]?.bestScore.toLocaleString()}
+          </em>
+        )}
+        <span className="cover-caption">
+          <strong>{g.name}</strong>
+          {cat !== 'all' && (
+            <i aria-hidden>
+              <ChevronRight />
+            </i>
+          )}
+          {cat !== 'all' && (
+            <small>
+              {(g.id === 'xiangqi' ? '当前棋力 · ' + getLevelSpec(settings.xiangqiLevel).name : g.hint)
+                .split(' · ')
+                .map((part) => (
+                  <span key={part}>{part}</span>
+                ))}
+            </small>
+          )}
+        </span>
+      </button>
+      {cat !== 'all' && g.rules && (
+        <button className="cover-help" aria-label={g.name + '规则'} onClick={() => onOpenRules(g.rules!)}>
+          规则
+        </button>
+      )}
+      {cat !== 'all' && g.id === 'mahjong' && (
+        <button className="cover-help tutorial" onClick={() => start('mahjong', true)}>
+          教学
+        </button>
+      )}
+    </div>
+  );
+  const avatar = crest ? (
+    <span className="crest" title={crest.name}>
+      <BirdIcon id={crest.bird} photoBadge={false} />
+    </span>
+  ) : (
+    <img src="./art/mascot.webp" alt="" />
+  );
   return (
-    <div className="home safe-area">
-      <header className="home-header">
+    <div
+      className="home safe-area"
+      data-frame={awards.frame}
+      data-gold={awards.gold}
+      data-photo={!!photo}
+      data-category={cat}
+    >
+      {photo && (
+        <div className="home-wallpaper">
+          <PhotoBackdrop photo={photo} />
+        </div>
+      )}
+      {photo && full && (
+        <div className="modal-backdrop" role="dialog" aria-modal>
+          <button className="home-view" data-dismiss onClick={() => look(false)}>
+            <PhotoBackdrop photo={photo} />
+            <span>
+              <ArrowLeft /> 返回大厅
+            </span>
+          </button>
+        </div>
+      )}
+      <header className="home-header" data-wide-balance={stats.balance >= 100000 || stats.balance <= -10000}>
         <h1>
-          <img src="./art/mascot.webp" alt="" />
+          {photo ? (
+            <button className="home-show-photo" aria-label="查看大厅写真" onClick={() => look(true)}>
+              {avatar}
+              <Eye />
+            </button>
+          ) : (
+            avatar
+          )}
           <span>
             羽趣<em>乐园</em>
           </span>
         </h1>
+        <div className="home-quick">
+          <button onClick={() => visit('frequent')}>
+            <History />
+            常玩
+          </button>
+          <button onClick={() => visit('daily')}>
+            <CalendarDays />
+            每日
+          </button>
+          <button onClick={() => visit('practice')}>
+            <Brain />
+            残局
+          </button>
+          <button onClick={() => visit('awards')}>
+            <Award />
+            勋章<b>{awards.unlocked.length}</b>
+          </button>
+        </div>
         <button
           type="button"
           aria-label="鸟友图鉴"
@@ -157,109 +253,84 @@ export function LobbyScreen({
         <Tool icon={Zap} label="修改器" active={cheatActive} onClick={onOpenTrainer} />
         <Tool icon={Settings} label="设置" onClick={onOpenSettings} />
       </header>
-      <nav className="home-tabs" aria-label="游戏分类">
-        {categories.map(([id, label, Icon]) => (
-          <button
-            key={id}
-            aria-pressed={cat === id}
-            onClick={() => {
-              setCat(id);
-              soundEngine.playSelectTick();
-            }}
-          >
-            <Icon size={17} />
-            {label}
-          </button>
-        ))}
-        <div className="home-diff">
-          <Signal size={15} />
-          难度
-          {(['easy', 'medium', 'hard'] as const).map((id, i) => (
+      {cat !== 'all' && (
+        <nav className="home-tabs" aria-label="游戏分类">
+          {categories.map(([id, label, Icon]) => (
             <button
               key={id}
-              aria-pressed={settings.difficulty === id}
+              aria-pressed={cat === id}
               onClick={() => {
+                setCat(id);
                 soundEngine.playSelectTick();
-                onUpdateSettings({ difficulty: id });
               }}
             >
-              {['新手', '进阶', '大师'][i]}
+              <Icon size={17} />
+              {label}
             </button>
           ))}
-        </div>
-      </nav>
+          <div className="home-diff">
+            <Signal size={15} />
+            难度
+            {(['easy', 'medium', 'hard'] as const).map((id, i) => (
+              <button
+                key={id}
+                aria-pressed={settings.difficulty === id}
+                onClick={() => {
+                  soundEngine.playSelectTick();
+                  onUpdateSettings({ difficulty: id });
+                }}
+              >
+                {['新手', '进阶', '大师'][i]}
+              </button>
+            ))}
+          </div>
+        </nav>
+      )}
       <main
-        className={cat === 'all' ? 'shelf' : 'shelf curated'}
+        className={cat === 'all' ? 'home-groups' : 'shelf curated'}
         key={cat}
         data-group={cat}
         aria-label={categories.find((c) => c[0] === cat)?.[1]}
         style={{ '--columns': cat === 'all' ? 7 : visible.length === 4 ? 2 : 3 } as CSSProperties}
       >
-        {visible.map((g, i) => (
-          <div
-            key={g.id}
-            className="game-cover"
-            data-rules={g.rules ? 'yes' : undefined}
-            data-count={g.id === 'mahjong' ? 2 : 1}
-            style={{ '--i': i } as CSSProperties}
-          >
-            <button
-              className="cover-play"
-              aria-label={'开始' + g.name}
-              aria-description={
-                stats.arcadeStats?.[g.id]?.currentStreak
-                  ? stats.arcadeStats[g.id]!.currentStreak + ' 连胜'
-                  : undefined
-              }
-              data-game={g.id}
-              onClick={() => start(g.id)}
-            >
-              <img src={'./art/' + g.id + '.webp'} alt="" draggable={false} />
-              {!!stats.arcadeStats?.[g.id]?.currentStreak && (
-                <span className="cover-streak" aria-hidden>
-                  <Flame /> {stats.arcadeStats[g.id]?.currentStreak} 连胜
-                </span>
-              )}
-              {cat === 'action' && !!stats.arcadeStats?.[g.id]?.played && (
-                <em className="cover-best">
-                  <Trophy /> {stats.arcadeStats?.[g.id]?.bestScore.toLocaleString()}
-                </em>
-              )}
-              <span className="cover-caption">
-                <strong>{g.name}</strong>
-                {cat !== 'all' && (
-                  <i aria-hidden>
-                    <ChevronRight />
-                  </i>
-                )}
-                {cat !== 'all' && (
-                  <small>
-                    {(g.id === 'xiangqi' ? '当前棋力 · ' + getLevelSpec(settings.xiangqiLevel).name : g.hint)
-                      .split(' · ')
-                      .map((part) => (
-                        <span key={part}>{part}</span>
-                      ))}
-                  </small>
-                )}
-              </span>
-            </button>
-            {cat !== 'all' && g.rules && (
-              <button
-                className="cover-help"
-                aria-label={g.name + '规则'}
-                onClick={() => onOpenRules(g.rules!)}
-              >
-                规则
-              </button>
-            )}
-            {cat !== 'all' && g.id === 'mahjong' && (
-              <button className="cover-help tutorial" onClick={() => start('mahjong', true)}>
-                教学
-              </button>
-            )}
-          </div>
-        ))}
+        {cat === 'all'
+          ? categories.slice(1).map(([id, label, Icon], i) => (
+              <section key={id} className="home-group" aria-label={label} data-cluster={id}>
+                <button
+                  className="home-section"
+                  aria-label={'查看' + label}
+                  onClick={() => {
+                    setCat(id);
+                    soundEngine.playSelectTick();
+                  }}
+                >
+                  <Icon />
+                  {label}
+                  <span />
+                  <ChevronRight />
+                </button>
+                <div>{games.filter((g) => g.group === id).map((g, k) => card(g, i * 4 + k))}</div>
+              </section>
+            ))
+          : visible.map(card)}
       </main>
+      {club && (
+        <Club
+          page={club}
+          go={visit}
+          close={() => visit(null)}
+          awards={awards}
+          change={change}
+          medals={medals}
+          stats={stats}
+          photo={!!photo}
+          reset={() => {
+            if (setWallpaper(null)) backdrop(null);
+          }}
+          study={onPractice}
+          start={(id, daily) => start(id, false, daily)}
+        />
+      )}
       {panel === 'birds' && (
         <FieldGuide
           log={journal}

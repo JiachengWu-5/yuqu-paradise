@@ -1,3 +1,4 @@
+import { feat } from '../../../platform/milestones';
 import { MONOPOLY_TILES } from '../engine/boardData';
 import { observe } from '../../birds/journal';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
@@ -5,7 +6,7 @@ import { Trees, Newspaper, RotateCcw } from 'lucide-react';
 import {
   airportFlyTo,
   computeNetWorth,
-  createMonopolyState,
+  createMonopolyState,createLakeDefense,lakeHealth,restoreWater,LAKE_TARGET,
   grantAllMonopolyItems,
   monopolyPath,
   rollMonopolyTurn,
@@ -27,6 +28,7 @@ import './city.css';
 export function MonopolyTable(props: MiniGameProps & { paused: boolean }) {
   const { settings, onExitToLobby, onGameReward, cheatSignalRef } = props;
   const [state, setState] = useState(() => createMonopolyState());
+  useEffect(()=>{if(state.lake)observe('monopoly',state.players[0].bird!)},[state.matchId]);
   const [inspect, setInspect] = useState<number | null>(null);
   const [rounds, setRounds] = useState<number | null>(null);
   const [fast, setFast] = useState(false);
@@ -76,6 +78,7 @@ export function MonopolyTable(props: MiniGameProps & { paused: boolean }) {
       soundEngine.playHuFanfare();
       triggerHapticPattern('hu_win', settings.hapticsEnabled, settings.powerMode);
     } else soundEngine.playLose();
+    won && state.lake && feat('lake');
     onGameReward(won, worth, coins);
   }, [state, over, won, settings, onGameReward, worth, coins]);
 
@@ -175,7 +178,7 @@ export function MonopolyTable(props: MiniGameProps & { paused: boolean }) {
     setGrants(0);
     setChanges([]);
     lastFx.current = null;
-    setState(createMonopolyState(rounds ?? state.maxTurns, state.matchId + 1));
+    setState((rounds??state.maxTurns)===25?createLakeDefense(state.matchId+1):createMonopolyState(rounds ?? state.maxTurns, state.matchId + 1));
     setRounds(null);
   };
   return (
@@ -189,10 +192,11 @@ export function MonopolyTable(props: MiniGameProps & { paused: boolean }) {
         <div className="dice-panel dice-heading">
           <span>
             <Trees />
-            湿地大亨
+            {state.lake?'护湖保卫战':'湿地大亨'}
           </span>
           <Tool icon={RotateCcw} label="重新开局" onClick={() => setRounds(state.maxTurns)} />
         </div>
+        {!state.lake&&<button className="lake-entry" onClick={()=>setRounds(25)}>护湖保卫战 · 25 回合</button>}
         {state.players.map((p, i) => {
           const n = Object.values(state.properties).filter((a) => a.owner === i).length;
           const sanctuaries = sanctuaryCount(state, i);
@@ -204,12 +208,12 @@ export function MonopolyTable(props: MiniGameProps & { paused: boolean }) {
               data-out={p.bankrupt}
               style={{ '--tone': playerColors[i] } as CSSProperties}
             >
-              <Avatar seat={i} />
+              {state.lake && i===1?<i className="lake-dev" aria-label="开发商"/>:<Avatar seat={i} bird={p.bird}/> }
               <div>
                 <b>
                   {p.name}
                   <span>
-                    {p.bankrupt ? '出局' : n + ' 处' + (sanctuaries > 0 ? ' · 保护区 ' + sanctuaries + '/4' : '')}
+                    {p.bankrupt ? '出局' : n + ' 处' + (!state.lake && sanctuaries > 0 ? ' · 保护区 ' + sanctuaries + '/4' : '')}
                   </span>
                 </b>
                 <strong>{cash(p.cash)}</strong>
@@ -224,6 +228,13 @@ export function MonopolyTable(props: MiniGameProps & { paused: boolean }) {
             </article>
           );
         })}
+        {state.lake&&<div className="lake-care">
+          <b>生态 {lakeHealth(state)} / {LAKE_TARGET}</b>
+          <progress max={LAKE_TARGET} value={lakeHealth(state)}/>
+          <small>认护 +6 · 升级 +4<br/>建厂 −3 · 扩建 −2<br/>每 5 回合污染 −3</small>
+          <button disabled={!me||busy||stopped||state.turnPhase!=='pre_roll'||actor.cash<1200||state.lake.lastTurn===state.turnNumber}
+            onClick={()=>apply(restoreWater(state))}>{state.lake.lastTurn===state.turnNumber?'本轮已治理':'水域治理 +6 · ¥1200'}</button>
+        </div>}
       </aside>
       <MonopolyBoard
         key={state.matchId}
@@ -263,16 +274,16 @@ export function MonopolyTable(props: MiniGameProps & { paused: boolean }) {
       </aside>
       {rounds != null && (
         <RestartDialog onCancel={() => setRounds(null)} onRestart={restart}>
-          <p>新局将重置认护点和经费。认护湿地、升级保护区，结束时总资产最高的队伍获胜。</p>
+          <p>{rounds===25?'单挑开发商，25 回合内把生态从 42 提升到 90，或让对手破产。每轮掷骰前可治理一次，复查可拆除工厂。生态归零或经费破产则失败。':'新局将重置认护点和经费。认护湿地、升级保护区，结束时总资产最高的队伍获胜。'}</p>
           <div className="dice-variants">
-            {[10, 20, 40].map((n) => (
+            {[10, 20, 40, 25].map((n) => (
               <button
                 type="button"
                 key={n}
                 className={'btn-chip' + (rounds === n ? ' active' : '')}
                 onClick={() => setRounds(n)}
               >
-                {n} 回合
+                {n===25?'护湖保卫战 · 25':n+' 回合'}
               </button>
             ))}
           </div>
@@ -280,8 +291,8 @@ export function MonopolyTable(props: MiniGameProps & { paused: boolean }) {
       )}
       {state.winnerId != null && (
         <MiniResult
-          title={won ? '最佳护鸟队' : state.players[state.winnerId].name + '夺冠'}
-          summary={'总资产 ' + cash(worth) + ' · ' + Math.min(state.maxTurns, state.turnNumber) + ' 回合'}
+          title={state.lake?(won?'护湖成功':'护湖失利'):won ? '最佳护鸟队' : state.players[state.winnerId].name + '夺冠'}
+          summary={state.lake?state.lastEvent+' · 生态 '+lakeHealth(state):'总资产 ' + cash(worth) + ' · ' + Math.min(state.maxTurns, state.turnNumber) + ' 回合'}
           score={worth}
           coins={coins}
           won={won}

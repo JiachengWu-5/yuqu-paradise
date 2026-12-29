@@ -1,6 +1,7 @@
-import { birdArts, randomBird, drawPortrait } from '../birds/skills';
+import {type Duo,selectPilot} from '../birds/lineup';
+import { birdArts, randomBird } from '../birds/skills';
 import { trails, flightNote, type AirHud, type Trace } from './orbit';
-import { ReleasedBirds } from '../birds/flight';
+import { ReleasedBirds, birdFlight } from '../birds/flight';
 import {
   ArcadeScene,
   clamp,
@@ -40,6 +41,7 @@ interface Shot {
   power: number;
   through: number;
   hit: number[];
+  form?: 'pulse' | 'ion';
 }
 interface Ray {
   x: number;
@@ -64,6 +66,11 @@ export class Blaster extends ArcadeScene {
   waves: Trace[] = [];
   focused = false;
   grazes = 0;
+  pulseLevel = 0;
+  ionLevel = 0;
+  private charge = 0;
+  private volley = 0;
+  get evolving() { return this.wave === 3 || this.wave === 6; }
 
   private rescued: number[] = [];
   private song = 0;
@@ -86,6 +93,9 @@ export class Blaster extends ArcadeScene {
       casting: this.note && this.time < this.note.until ? this.note : null,
       focused: this.focused,
       grazes: this.grazes,
+      pulseLevel: this.pulseLevel,
+      ionLevel: this.ionLevel,
+      evolution: this.evolving,
     };
   }
   private nextBird(skip: number[] = []) {
@@ -289,7 +299,7 @@ export class Blaster extends ArcadeScene {
   private firePulse = 0;
   private waveTotal = 0;
   private waveClears = 0;
-  constructor(options: ArcadeSetup) {
+  constructor(options: ArcadeSetup,pair?:Duo) {
     super(options);
     const span = Math.min(this.w - 40, 1050);
     this.left = (this.w - span) / 2;
@@ -297,9 +307,11 @@ export class Blaster extends ArcadeScene {
     this.unit = Math.min(1, span / 875);
     this.hero = this.target = this.w / 2;
     this.hp = [6, 5, 4][this.difficulty];
-    this.wing = randomBird(this.random, [this.leader], 3);
+    if(pair)[this.leader,this.wing]=pair;
+    else this.wing = randomBird(this.random, [this.leader], 3);
     this.prepare();
   }
+  get ionProgress() { return this.charge / (this.ionLevel === 2 ? 0.9 : 1.2); }
   get bossWave() {
     return this.wave % 3 === 0;
   }
@@ -310,7 +322,7 @@ export class Blaster extends ArcadeScene {
     return this.hero;
   }
   get fireRate() {
-    return this.rate * (this.boost > 0 ? 1.32 : 1) * (this.song > 0 ? 1.55 : 1);
+    return this.rate * (1 + this.pulseLevel * 0.25) * (this.boost > 0 ? 1.32 : 1) * (this.song > 0 ? 1.55 : 1);
   }
   get barrels() {
     return this.lanes + (this.boost > 0 ? 2 : 0) + (this.span > 0 ? 2 : 0);
@@ -343,6 +355,8 @@ export class Blaster extends ArcadeScene {
     this.waves = [];
     this.waveDelay = -1;
     this.fireIn = 0.08;
+    this.charge = 0;
+    this.volley = 0;
     this.bossClock = 0.82;
     this.rayCount = 0;
     this.waveClears = 0;
@@ -446,6 +460,7 @@ export class Blaster extends ArcadeScene {
     const n = this.barrels,
       origin = this.cannon;
     this.sound('fire', n);
+    const echo = this.pulseLevel && ++this.volley % (this.pulseLevel === 2 ? 2 : 3) === 0;
     for (let i = 0; i < n; i++) {
       const spreadStep = this.focused ? (n <= 3 ? 0.042 : 0.036) : n <= 3 ? 0.115 : 0.098;
       const angle = (i - (n - 1) * 0.5) * spreadStep;
@@ -464,6 +479,7 @@ export class Blaster extends ArcadeScene {
         vx: angleX * 940,
         vy: -Math.cos(angle) * 940,
         power: Math.round(this.damage * (this.sight > 0 ? 1.5 : 1) * (this.focused ? 1.22 : 1)),
+        form: echo && i === Math.floor(n / 2) ? 'pulse' : undefined,
         through: this.pierce + (this.needle > 0 ? 3 : 0),
         hit: [],
       });
@@ -522,6 +538,7 @@ export class Blaster extends ArcadeScene {
       this.sound('boost', 1);
       this.impact(4);
       this.score += 160;
+      this.text('放飞 +160',f.x,f.y+30,'#ffeb84',22);
       this.wake(bird, true);
       return;
     }
@@ -613,6 +630,15 @@ export class Blaster extends ArcadeScene {
     const a = this.nextBird(),
       b = this.nextBird([a]);
     this.options = this.options.map((o, i) => ({ ...o, bird: [a, b, this.leader][i], promote: i === 2 }));
+    if (this.evolving) {
+      this.options = [
+        { id:'pulse', bird:a, title: this.pulseLevel ? '回声 II' : '回声脉冲', color:'#64eed6',
+          text: this.pulseLevel ? '总攻速 +50% · 每两轮扩散' : '攻速 +25% · 每三轮震荡周围' },
+        { id:'ion', bird:b, title: this.ionLevel ? '离子 II' : '离子羽', color:'#ffb942',
+          text: this.ionLevel ? '每 0.9 秒 · 双束贯穿' : '每 1.2 秒 · 贯穿 5 倍伤害' },
+        { ...this.options[2], promote:true, bird:this.leader },
+      ];
+    }
     this.stage = 'choice';
     this.axis = 0;
   }
@@ -631,19 +657,18 @@ export class Blaster extends ArcadeScene {
       return;
     }
     if (this.stage === 'ready') {
-      if (/^bird-[012]$/.test(id)) {
-        const bird = +id.slice(-1);
-        this.leader = bird;
-        if (this.foes.some((f) => f.bird === bird))
-          for (const f of this.foes) if (f.kind === 'box') f.bird = this.nextBird();
-        this.sound('bird', bird);
+      if (/^(bird|wing)-\d{1,2}$/.test(id) && +id.slice(5)<birdArts.length) {
+        const bird=+id.slice(5);
+        [this.leader,this.wing]=selectPilot([this.leader,this.wing],id.startsWith('wing')?1:0,bird);
+        for(const f of this.foes) if(f.kind==='box' && f.bird===bird) f.bird=this.nextBird(this.foes.map(t=>t.bird??-1));
+        this.sound('bird',birdArts[bird].base);
       } else if (id === 'wing') {
         this.wing = randomBird(
           this.random,
           [this.wing, this.leader, ...this.foes.map((f) => f.bird ?? -1)],
           3,
         );
-        this.sound('bird', this.wing % 3);
+        this.sound('bird', birdArts[this.wing].base);
       }
       return;
     }
@@ -657,6 +682,8 @@ export class Blaster extends ArcadeScene {
       this.timers[1] = 0.56;
     }
     this.nextActive = this.time + 0.44;
+    if (id === 'pulse') this.pulseLevel++;
+    if (id === 'ion') this.ionLevel++;
     if (id === 'rapid') this.rate += 2.5;
     if (id === 'damage') this.damage += 9;
     if (id === 'spread') this.lanes++;
@@ -735,6 +762,15 @@ export class Blaster extends ArcadeScene {
     this.immune = Math.max(0, this.immune - dt);
     if (this.time - this.lastKill > 1.65) this.streak(0);
     this.firePulse = Math.max(0, this.firePulse - dt * 14);
+    if (this.ionLevel && (this.charge += dt) >= (this.ionLevel === 2 ? 0.9 : 1.2)) {
+      this.charge = 0;
+      for (const dx of this.ionLevel === 2 ? [-21, 21] : [0]) {
+        this.shots.push({ x: this.hero + dx, y: this.muzzleY, vx:0, vy:-1210, through:99,
+          power: Math.round(this.damage * 5 * (this.focused ? 1.22 : 1)), form:'ion', hit:[] });
+      }
+      this.ring(this.hero,this.muzzleY,'#ffbf4c',46);
+      this.sound('boost',this.ionLevel);
+    }
     this.fireIn -= dt;
     if (this.fireIn <= 0) this.fire();
     this.nextPack -= dt;
@@ -771,6 +807,16 @@ export class Blaster extends ArcadeScene {
         s.hit.push(f.id);
         this.hit(f, s.power);
         if (this.waveDelay >= 0 || this.settling) return;
+        if (s.form === 'pulse') {
+          const radius = this.pulseLevel === 2 ? 136 : 106;
+          this.ring(f.x,f.y,'#50fce5',radius);
+          for (const other of this.foes) {
+            if (other === f || other.hp <= 0 || other.y<0 || other.kind === 'box') continue;
+            if (Math.hypot(other.x-f.x, other.y-f.y) < radius + other.r)
+              this.hit(other, Math.ceil(s.power * 1.35), true);
+            if (this.waveDelay >= 0 || this.settling) return;
+          }
+        }
         if (s.through-- <= 0) break;
       }
     }
@@ -849,6 +895,20 @@ function drawBlaster(g: Blaster, c: Paint, assets: Sprites, pulse: number) {
     c.save();
     c.translate(shot.x, shot.y);
     c.rotate(Math.atan2(shot.vx, -shot.vy));
+    if (shot.form === 'ion') {
+      rect(c,-13,-16,26,122,13,'#ffad4560');
+      rect(c,-7,-15,14,108,7,'#ffac33');
+      rect(c,-3,-13,6,101,3,'#fffdec');
+      c.restore();
+      continue;
+    }
+    if (shot.form === 'pulse') {
+      disk(c,0,0,16,'#55fff690');
+      disk(c,0,0,11,'#0eb8b8');
+      disk(c,0,0,7,'#edffff');
+      c.restore();
+      continue;
+    }
     const glow = g.boost > 0 ? '#ffd441' : g.pierce ? '#fca986' : '#6fe2c5';
     rect(c, -8, -12, 16, 42, 8, glow + '45');
     rect(c, -5, -10, 10, 30, 5, glow);
@@ -881,7 +941,7 @@ function drawBlaster(g: Blaster, c: Paint, assets: Sprites, pulse: number) {
     if (box) {
       const cy = y + r + 14;
       if (f.bird != null) {
-        drawPortrait(c, assets, f.bird, x, y, 1.15 * r, true);
+        birdFlight(c, assets, f.bird, x, y, 1.3 * r, movement);
         label(c, birdArts[f.bird].name, x, y - r * 0.93, Math.max(15, 18 * unit), '#ffeda9', '#18372a');
       }
       rect(c, x - 40 * unit, cy - 14, 80 * unit, 28, 14, '#331535ed');
@@ -977,6 +1037,10 @@ function drawBlaster(g: Blaster, c: Paint, assets: Sprites, pulse: number) {
       c.strokeStyle = suitColor;
       c.stroke();
     }
+  }
+  if (g.ionLevel) {
+    rect(c, x-34, y+43, 68, 5, 3, '#362344');
+    rect(c, x-34, y+43, 68*g.ionProgress, 5, 3, '#ffb952');
   }
   if (g.combo >= 3) label(c, g.combo + ' 连击', right - 18, 42, 31, '#ffef96', '#272053', 'right');
   c.restore();

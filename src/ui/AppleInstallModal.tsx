@@ -19,7 +19,7 @@ export function AppleInstallModal({ onClose }: { onClose: () => void }) {
               1. 首次使用时，在线打开部署了正式版的 HTTPS 网址。普通局域网 HTTP 链接只适合在线预览。
             </div>
             <div>2. 在 Safari 里轻点分享，选择「添加到主屏幕」，再从主屏幕进入。</div>
-            <div>3. 保持联网，让浏览器缓存全部 21 款游戏及图片。稍后断网重新打开，确认可以进入游戏。</div>
+            <div>3. 保持联网，让浏览器缓存全部 24 款游戏及图片。稍后断网重新打开，确认可以进入游戏。</div>
           </section>
 
           <section className="trainer-section">

@@ -1,0 +1,115 @@
+.modal-backdrop.bird-roster {
+  z-index: 3000;
+  display: grid;
+  place-items: center;
+  padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+    max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  background: #061c24bd;
+}
+.roster-paper {
+  color: #193c36;
+  background: linear-gradient(135deg, #fffaec, #eee6cf);
+  border: 1px solid #dfbc83;
+  box-shadow: 0 14px 54px #051c2299;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 13px;
+  width: min(93vw, 900px);
+  height: min(95dvh, 640px);
+  font-size: clamp(12px, min(3.45dvh, 3vw), 18px);
+  overflow: hidden;
+}
+.roster-paper :is(header, footer, nav, button) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.roster-paper header strong {
+  font-size: 1.22em;
+}
+.roster-paper header small {
+  margin-right: auto;
+}
+.roster-paper button {
+  background: #e5e5d4;
+  border: 1px solid #c6cbb4;
+  border-radius: 10px;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  justify-content: center;
+  padding: 0.38em 0.7em;
+  min-height: 30px;
+}
+.roster-paper button[aria-pressed='true'],
+.roster-paper footer button {
+  background: #116453;
+  color: #fff9dd;
+  border-color: #116453;
+}
+.roster-paper nav button {
+  flex: 1;
+  padding-inline: 0;
+}
+.roster-flock {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  grid-template-rows: repeat(2, minmax(76px, 1fr));
+  overflow-y: auto;
+  touch-action: pan-y;
+  gap: 5px;
+  min-height: 0;
+  flex: 1;
+}
+.roster-flock button {
+  position: relative;
+  flex-direction: column;
+  background: #fffdf5;
+  min-width: 0;
+  line-height: 1.08;
+  gap: 2px;
+  padding: 4px 1px;
+}
+.roster-flock .bird-icon {
+  height: calc(100% - 2.4em);
+  max-height: min(11vw, 110px);
+}
+.roster-flock button small {
+  opacity: 0.8;
+  font-size: 0.82em;
+}
+.roster-flock button svg {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+}
+.roster-paper footer {
+  padding-top: 4px;
+  border-top: 1px solid #ccbf9f;
+  justify-content: space-between;
+}
+.roster-paper footer span {
+  display: block;
+  font-size: 0.91em;
+  line-height: 1.4;
+}
+.roster-paper footer button {
+  padding: 0.65em 1.15em;
+  flex: none;
+}
+@media (orientation: portrait) {
+  .roster-paper {
+    height: min(91dvh, 780px);
+    width: min(96vw, 550px);
+    font-size: clamp(12px, 3.6vw, 18px);
+  }
+  .roster-flock {
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(4, minmax(85px, 1fr));
+  }
+  .roster-flock .bird-icon {
+    max-height: 19vw;
+  }
+}

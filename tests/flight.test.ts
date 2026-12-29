@@ -62,14 +62,16 @@ describe('扑扑飞鸟', () => {
   it.each(['easy', 'medium', 'hard'] as const)(
     'allows every species to continue after the target on %s',
     (difficulty) => {
-      for (let id = 0; id < 3; id++) {
-        const g = flight(id === 1 ? 610 : 1500, difficulty);
+      for (let id = 0; id < 72; id++) {
+        const g = flight(id % 2 ? 610 : 1500, difficulty);
         g.select('bird-' + id);
+        expect(g.lead).toBe(id);
         g.begin();
         for (let i = 0; i < 120 * 40 && !g.settling && g.through <= flightTarget; i++) {
           if (i % 4 === 0) {
             const gate = g.gates.find((b) => !b.passed && b.x >= g.x - 39)!;
-            if (g.vy > 0 && g.y + (4 / 240) * g.vy > gate.center + [26, 33, 28][id]) g.input('down');
+            if (g.vy > 0 && g.y + (4 / 240) * g.vy > gate.center + [26, 33, 28, 28, 28, 28][g.trait])
+              g.input('down');
           }
           g.update(dt);
         }

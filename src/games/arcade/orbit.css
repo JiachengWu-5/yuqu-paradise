@@ -42,8 +42,6 @@
 .sky-bay,
 .sky-bay article,
 .sky-pilots,
-.sky-recruit,
-.sky-recruit span,
 .sky-start,
 .sky-bay article header,
 .sky-bay header b,
@@ -80,14 +78,22 @@
   color: var(--paper);
 }
 @media (max-aspect-ratio: 19/10) {
-  .sky-cover { --poster-height: 75%; }
+  .sky-cover {
+    --poster-height: 75%;
+  }
 }
 @media (max-aspect-ratio: 3/2) {
-  .sky-cover { --poster-height: 65%; }
-  .sky-cover > div { margin-bottom: 6dvh; }
+  .sky-cover {
+    --poster-height: 65%;
+  }
+  .sky-cover > div {
+    margin-bottom: 6dvh;
+  }
 }
 @media (min-aspect-ratio: 27/10) {
-  .sky-cover { background-size: auto, cover; }
+  .sky-cover {
+    background-size: auto, cover;
+  }
 }
 .sky-cover h2 {
   margin: 0.1em 0;
@@ -131,10 +137,9 @@
   min-height: 0;
   align-items: stretch;
   gap: 0.7em;
-  max-height: min(22vw, 320px);
+  max-height: min(34vw, 420px);
 }
 .sky-pilots button,
-.sky-recruit,
 .sky-start,
 .sky-choices button {
   background: #fffdf6;
@@ -145,56 +150,92 @@
   color: var(--ink);
   font: inherit;
 }
-.sky-pilots button,
 .sky-wings,
 .sky-choices {
   flex-direction: column;
   justify-content: center;
 }
 .sky-pilots button {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.62em 0.68em 0.5em;
+  align-items: center;
+  justify-content: center;
+  gap: 0.18em;
+  border-radius: 1.08em;
+  box-shadow: 0 0.12em 0.25em #755d3624;
+  background: radial-gradient(ellipse 120% 85% at 50% 4%, #ebf7db 2%, #fcfdef 75%, #fffdf7);
+}
+.sky-pilots button:nth-child(2) {
+  background: radial-gradient(ellipse 120% 85% at 50% 4%, #ffedd0 2%, #fff9e9 75%, #fffdf7);
+}
+.sky-bay .sky-swap,
+.sky-bay .sky-role,
+.sky-bay .sky-role span {
   display: flex;
   align-items: center;
-  gap: 0.18em;
+  gap: 0.35em;
+  font-weight: 760;
 }
-.sky-pilots button[aria-pressed='true'] {
-  background: #e1ecdf;
-  border-color: var(--teal);
-  box-shadow: inset 0 0 0 0.6px var(--teal);
-}
-.sky-pilots .bird-icon {
-  height: calc(100% - 3.2em);
-  max-height: min(13.8vw, 17dvh);
-  max-width: 13vw;
-}
-.sky-pilots small,
-.sky-recruit small {
-  color: var(--muted);
-  line-height: 1.3;
-}
-.sky-bay .sky-recruit {
-  flex: none;
-  text-align: left;
-  padding: 0.28em 0.8em;
-  gap: 0.8em;
-  justify-content: flex-start;
-}
-.sky-recruit > b,
-.sky-recruit small {
-  display: block;
-}
-.sky-recruit small {
-  margin-top: 0.18em;
-}
-.sky-recruit .bird-icon {
-  width: 3.46em;
-}
-.sky-recruit span {
-  margin-left: auto;
-  font-size: 0.87em;
-  white-space: nowrap;
+.sky-bay .sky-swap {
+  border: 1px solid #cbd9be;
+  border-radius: 0.84em;
+  background: #e1eddc;
   color: var(--teal);
-  gap: 0.3em;
-  font-weight: 750;
+  padding: 0.54em 0.78em;
+  font-size: 0.93em;
+}
+.sky-role {
+  width: 100%;
+  justify-content: space-between;
+  font-size: 0.91em;
+}
+.sky-role span:first-child {
+  background: #175f53;
+  border-radius: 0.62em;
+  color: white;
+  padding: 0.32em 0.72em;
+}
+.sky-pilots button:nth-child(2) .sky-role span:first-child {
+  background: #994710;
+}
+.sky-role span + span {
+  color: #184f43;
+}
+.sky-hangar {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.sky-hangar .bird-icon {
+  position: absolute;
+  height: 100%;
+  max-width: 100%;
+  max-height: 24dvh;
+  filter: drop-shadow(0 0.17em 0.1em #694c332c);
+}
+.sky-pilots b {
+  font-size: 1.1em;
+  line-height: 1.32;
+}
+.sky-pilots strong {
+  font-size: 0.94em;
+  color: var(--teal);
+}
+.sky-pilots button:nth-child(2) strong {
+  color: #994710;
+}
+.sky-pilots small {
+  min-height: 2.5em;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: var(--muted);
+  line-height: 1.24;
 }
 .sky-start {
   flex: none;
@@ -384,17 +425,37 @@
   .sky-pilots {
     gap: 0.36em;
   }
-  .sky-bay .sky-recruit {
-    gap: 0.33em;
-    padding: 0.28em 0.5em;
-  }
-  .sky-bay .sky-recruit span {
-    font-size: 0.81em;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .sky-note,
   .sky-choices button {
     animation: none;
   }
+}
+
+.sky-spec {
+  position: absolute;
+  bottom: 2%;
+  right: 21%;
+  background: #132e35cc;
+  color: #ffe096;
+  padding: 0.35em 0.7em;
+  border-radius: 1em;
+  font-size: 0.85em;
+}
+.sky-choices [data-upgrade='ion'] {
+  background: linear-gradient(#fffaed, #ffeac6);
+  border-color: #e9bc72;
+}
+.sky-choices [data-upgrade='pulse'] {
+  background: linear-gradient(#fcfffb, #cef6f2);
+  border-color: #69c8bc;
+}
+.sky-hangar::before {
+  content: '';
+  position: absolute;
+  background: radial-gradient(ellipse, #5e63412c, transparent 70%);
+  width: 55%;
+  height: 10%;
+  bottom: 5%;
 }

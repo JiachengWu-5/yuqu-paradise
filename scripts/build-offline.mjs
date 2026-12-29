@@ -70,7 +70,7 @@ const required = [
   './opening.json',
   ...(
     'doudizhu redfive mahjong uno xiangqi ranger spider match3 lianliankan trio ' +
-    'ludo monopoly watch squad flap blaster slice tower meadow plump arkbirds'
+    'ludo monopoly watch squad flap blaster slice tower meadow plump arkbirds rookery survivor chess'
   )
     .split(' ')
     .map((n) => './art/' + n + '.webp'),
@@ -91,6 +91,11 @@ const required = [
   ].map((n) => './art/' + n + '.webp'),
   ...Array.from({ length: 72 }, (_, i) => './calls/' + String(i).padStart(2, '0') + '.mp3'),
   './art/mascot.webp',
+  './art/plump-birds.webp',
+  './art/forest-floor.webp',
+  './chess-js-license.txt',
+  ...Array.from({ length: 6 }, (_, i) => './art/profile-' + i + '.webp'),
+  ...Array.from({ length: 5 }, (_, i) => './art/soar-' + (i+1) + '.webp'),
   ...Array.from({ length: 12 }, (_, i) => './art/birds-' + i + '.webp'),
   ...Array.from({ length: 6 }, (_, i) => './art/watch/view-' + i + '.webp'),
 ];

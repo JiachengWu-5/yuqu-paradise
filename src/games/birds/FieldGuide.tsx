@@ -1,3 +1,4 @@
+import { photographedBirds } from './photos';
 import { useState } from 'react';
 import {
   BadgeCheck,
@@ -37,12 +38,27 @@ export function FieldGuide({
   const voice = useBirdVoice();
   const [source, showSource] = useState(false);
   const [selected, select] = useState(0);
-  const collection = collections.findIndex((c) => c.ids.includes(selected));
-  const spot = findHabitat(selected);
-  const seen = log[selected];
-  const bird = birdArts[selected];
-  const plain = cardInfo({ bird: selected, plus: false });
-  const upgrade = cardInfo({ bird: selected, plus: true });
+  const [album,go]=useState(0);
+  const [site,locate]=useState(-1);
+  const [photo,shots]=useState(false);
+  const [real,recording]=useState(false);
+  const filtered=site>=0||photo||real;
+  const photographed=photographedBirds();
+  const visible=filtered?birdArts.filter(a=>(site<0||habitats[site].birds.includes(a.id))&&
+    (!photo||photographed.has(a.id)) && (!real||voice.credits[a.id]?.kind==='recording')).map(a=>a.id):collections[album].ids;
+  function reset(n=album){
+    voice.stop();showSource(false);locate(-1);shots(false);recording(false);go(n);select(collections[n].ids[0]);
+  }
+  function filtering(){
+    voice.stop();showSource(false);
+  }
+  const active=visible.includes(selected)?selected:(visible[0]??0);
+  const collection = collections.findIndex((c) => c.ids.includes(active));
+  const spot = findHabitat(active);
+  const seen = log[active];
+  const bird = birdArts[active];
+  const plain = cardInfo({ bird: active, plus: false });
+  const upgrade = cardInfo({ bird: active, plus: true });
   const total = log.filter(Boolean).length;
 
   return (
@@ -60,15 +76,11 @@ export function FieldGuide({
             {collections.map(({ name, ids }, i) => (
               <button
                 key={name}
-                aria-pressed={!notes && collection === i}
+                aria-pressed={!notes && !filtered && album===i}
                 onClick={() => {
                   setNotes(false);
-                  if (i !== collection) {
-                    voice.stop();
-                    showSource(false);
-                    select(ids[0]);
-                    soundEngine.playSelectTick();
-                  }
+                  reset(i);
+                  soundEngine.playSelectTick();
                 }}
               >
                 {name}
@@ -97,13 +109,24 @@ export function FieldGuide({
           <NoteBook />
         ) : (
           <section className="field-main">
-            <div className="field-cells" key={'page-' + collection}>
-              {collections[collection].ids.map((id) => {
+            <div className="guide-directory">
+              <div className="guide-filters">
+                <select aria-label="栖息地" value={site} onChange={e=>{filtering();locate(+e.target.value)}}>
+                  <option value={-1}>{filtered?'全部栖息地':'栖息地'}</option>
+                  {habitats.map((h,i)=><option key={h.name} value={i}>{h.name}</option>)}
+                </select>
+                <button aria-pressed={photo} onClick={()=>{filtering();shots(!photo)}}>已拍</button>
+                <button aria-pressed={real} disabled={!voice.credits.length} onClick={()=>{filtering();recording(!real)}}>实录鸟鸣</button>
+                <b>{visible.length} 种</b>
+                <button disabled={!filtered} onClick={()=>reset()}>重置</button>
+              </div>
+              <div className="field-cells" data-filtered={filtered} key={'page-'+album+'-'+site+'-'+photo+'-'+real}>
+              {visible.map((id) => {
                 const name = speciesNames[id];
                 return (
                   <button
                     key={id}
-                    aria-pressed={id === selected}
+                    aria-pressed={id === active}
                     aria-label={name}
                     type="button"
                     data-seen={!!log[id]}
@@ -120,7 +143,8 @@ export function FieldGuide({
                 );
               })}
             </div>
-            <article key={selected} className="field-detail">
+            </div>
+            {!visible.length?<div className="guide-empty"><Camera/>没有符合条件的鸟<button onClick={()=>reset()}>查看全部</button></div>:<article key={active} className="field-detail">
               <div
                 className="field-sketch"
                 style={{
@@ -132,16 +156,16 @@ export function FieldGuide({
               >
                 <button
                   className="field-singer"
-                  aria-label={'播放' + speciesNames[selected] + '叫声'}
-                  onClick={() => voice.play(selected)}
+                  aria-label={'播放' + speciesNames[active] + '叫声'}
+                  onClick={() => voice.play(active)}
                 >
-                  <BirdIcon id={selected} />
+                  <BirdIcon id={active} />
                 </button>
                 <div>
-                  <h3>{speciesNames[selected]}</h3>
-                  <small>{seen ? '初见于' + sources[seen] : '还没遇见'}{stamps.includes(100+selected)&&' · ✦ 闪光印章'}</small>
+                  <h3>{speciesNames[active]}</h3>
+                  <small>{seen ? '初见于' + sources[seen] : '还没遇见'}{stamps.includes(100+active)&&' · ✦ 闪光印章'}</small>
                   <div className="field-controls">
-                    <VoiceButton voice={voice} id={selected} />
+                    <VoiceButton voice={voice} id={active} />
                     <button
                       className="field-credit-button"
                       aria-pressed={source}
@@ -154,7 +178,7 @@ export function FieldGuide({
                 </div>
               </div>
               {source ? (
-                <VoiceCredit record={voice.credits[selected]} />
+                <VoiceCredit record={voice.credits[active]} />
               ) : (
                 <>
                   <div className="field-skills">
@@ -163,14 +187,14 @@ export function FieldGuide({
                         <Feather />
                         护羽行动 · {bird.skill}
                       </strong>
-                      <p>{birds[selected]?.tip ?? bird.tag}</p>
+                      <p>{birds[active]?.tip ?? bird.tag}</p>
                     </div>
                     <div>
                       <strong>
                         <Orbit />
                         八哥突围
                       </strong>
-                      <p>{flightNote(selected)}</p>
+                      <p>{flightNote(active)}</p>
                     </div>
                     <div>
                       <strong>
@@ -185,14 +209,14 @@ export function FieldGuide({
                     </div>
                   </div>
                   {watch && (
-                    <button className="field-find" onClick={() => watch(selected)}>
+                    <button className="field-find" onClick={() => watch(active)}>
                       <Camera />
                       {'去' + habitats[spot].name + '拍它'}
                     </button>
                   )}
                 </>
               )}
-            </article>
+            </article>}
           </section>
         )}
       </div>

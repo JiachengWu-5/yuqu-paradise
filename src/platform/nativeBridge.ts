@@ -1,11 +1,17 @@
 import { App } from '@capacitor/app';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { ScreenOrientation } from '@capacitor/screen-orientation';
 import { StatusBar, Style } from '@capacitor/status-bar';
-import type { PowerMode } from './types';
+import type { AppSettings, PowerMode } from './types';
 
 export type HapticPattern =
+  | 'nest'
+  | 'merge'
+  | 'cascade'
+  | 'fever'
+  | 'pact'
+  | 'milestone'
   | 'tap'
   | 'card_play'
   | 'tile_slap'
@@ -29,6 +35,12 @@ export type HapticPattern =
   | 'capture';
 
 const HAPTIC_SEQUENCES: Record<HapticPattern, number[]> = {
+  nest: [19],
+  merge: [18, 31, 34],
+  cascade: [18, 26, 26, 26, 43],
+  fever: [18, 19, 24, 19, 35, 26, 61],
+  pact: [31, 36, 54],
+  milestone: [15, 32, 26],
   tap: [12],
   card_play: [22],
   tile_slap: [28],
@@ -52,9 +64,21 @@ const HAPTIC_SEQUENCES: Record<HapticPattern, number[]> = {
   capture: [45, 30, 75],
 };
 
-let activePatternTimers: number[] = [];
+export const hapticNames = Object.keys(HAPTIC_SEQUENCES) as HapticPattern[];
 
-export function clearPatternTimers(): void {
+type Strength = NonNullable<AppSettings['hapticStrength']>;
+let strength: Strength = 'normal';
+export function setHapticStrength(next?: Strength) {
+  strength = next === 'soft' || next === 'strong' ? next : 'normal';
+}
+const motor = registerPlugin<{
+  pulse(data: { timing: number[]; gain: number[] }): Promise<void>;
+  stop(): Promise<void>;
+}>('YuquTouch');
+let activePatternTimers: number[] = [];
+let activeUntil = 0;
+let priority = 0;
+function stopTimers(): void {
   if (typeof window === 'undefined') return;
   for (const id of activePatternTimers) {
     window.clearTimeout(id);
@@ -62,6 +86,21 @@ export function clearPatternTimers(): void {
   activePatternTimers = [];
 }
 
+export function clearPatternTimers() {
+  stopTimers();
+  priority = 0;
+  const pending = activeUntil > performance.now();
+  activeUntil = 0;
+  if (!pending) return;
+  if (isNativeAndroid()) void motor.stop().catch(() => {});
+  else if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    try {
+      navigator.vibrate(0);
+    } catch {
+      /* System may suppress vibration */
+    }
+  }
+}
 export function isNativeAndroid(): boolean {
   return Capacitor.getPlatform() === 'android';
 }
@@ -100,79 +139,60 @@ export async function initNativeMobile(): Promise<() => void> {
   };
 }
 
-export function triggerHaptic(
-  kind: 'light' | 'medium' | 'heavy',
+export function triggerHaptic(kind: 'light' | 'medium' | 'heavy', enabled: boolean, powerMode: PowerMode) {
+  triggerHapticPattern(
+    kind === 'heavy' ? 'smash' : kind === 'medium' ? 'tile_slap' : 'tap',
+    enabled,
+    powerMode,
+  );
+}
+export function hapticPlan(
+  pattern: HapticPattern,
   enabled: boolean,
   powerMode: PowerMode,
-): void {
-  if (!enabled || powerMode === 'oled-eco') return;
-  clearPatternTimers();
-  if (powerMode === 'eco') {
-    fireSinglePulse(kind === 'heavy' ? 28 : 14, ImpactStyle.Light);
-    return;
-  }
-  const style =
-    kind === 'heavy' ? ImpactStyle.Heavy : kind === 'medium' ? ImpactStyle.Medium : ImpactStyle.Light;
-  fireSinglePulse(kind === 'heavy' ? 60 : kind === 'medium' ? 28 : 14, style);
-}
-
-function fireSinglePulse(durationMs: number, style: ImpactStyle): void {
-  if (isNativeMobile()) {
-    if (durationMs >= 32) {
-      // Android replaces any currently active vibration on a second call.
-      void Haptics.vibrate({ duration: durationMs }).catch(() => {});
-    } else {
-      void Haptics.impact({ style }).catch(() => {});
-    }
-  } else if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-    try {
-      navigator.vibrate(durationMs);
-    } catch {
-      // ignore unsupported browsers
-    }
-  }
-}
-
-export function triggerHapticPattern(pattern: HapticPattern, enabled: boolean, powerMode: PowerMode): void {
-  if (!enabled || powerMode === 'oled-eco') return;
+  setting: Strength = 'normal',
+) {
+  if (!enabled || powerMode === 'oled-eco') return null;
   const seq = HAPTIC_SEQUENCES[pattern];
-  if (!seq || seq.length === 0) return;
-
-  clearPatternTimers();
-  if (powerMode === 'eco') {
-    const short: Partial<Record<HapticPattern, number>> = {
-      wing: 10,
-      flurry: 20,
-      shatter: 24,
-      smash: 30,
-      riposte: 22,
-      release: 40,
-    };
-    fireSinglePulse(short[pattern] ?? Math.min(30, seq[0]), ImpactStyle.Light);
-    return;
-  }
-
-  if (isNativeMobile()) {
+  const eco = powerMode === 'eco';
+  const original = eco ? [Math.min(30, Math.max(...seq.filter((_, i) => i % 2 === 0)))] : seq;
+  // Duration scaling also works on older phones whose vibration motor is binary.
+  const scale = setting === 'strong' ? 1.26 : setting === 'soft' ? 0.68 : 1;
+  const timing = original.map((ms, i) =>
+    i % 2 ? ms : Math.min(200, Math.max(9, Math.round(ms * (eco ? Math.min(scale, 0.85) : scale)))),
+  );
+  const gain = timing.map((ms, i) =>
+    i % 2 ? 0 : Math.min(255, Math.round((106 + ms * 3.3 + (i ? 16 : 0)) * (eco ? 0.62 : scale))),
+  );
+  const total = timing.reduce((sum, n) => sum + n, 0);
+  return { timing, gain, total, priority: seq.length >= 5 ? 4 : seq.length >= 3 ? 3 : seq[0] >= 30 ? 2 : 1 };
+}
+export function triggerHapticPattern(pattern: HapticPattern, enabled: boolean, powerMode: PowerMode) {
+  const plan = hapticPlan(pattern, enabled, powerMode, strength);
+  if (!plan) return;
+  const now = performance.now();
+  if (now < activeUntil && plan.priority < priority) return;
+  stopTimers();
+  const { timing, gain } = plan;
+  priority = plan.priority;
+  activeUntil = now + plan.total;
+  if (isNativeAndroid()) {
+    void motor.pulse({ timing, gain }).catch(() => Haptics.vibrate({ duration: timing[0] }).catch(() => {}));
+  } else if (isNativeMobile()) {
     let offset = 0;
-    for (let i = 0; i < seq.length; i += 2) {
-      const dur = seq[i];
-      const pause = seq[i + 1] ?? 0;
-      const style = dur >= 50 ? ImpactStyle.Heavy : dur >= 25 ? ImpactStyle.Medium : ImpactStyle.Light;
-      if (offset === 0) {
-        fireSinglePulse(dur, style);
-      } else if (typeof window !== 'undefined') {
-        const timerId = window.setTimeout(() => {
-          fireSinglePulse(dur, style);
-        }, offset);
-        activePatternTimers.push(timerId);
-      }
-      offset += dur + pause;
+    for (let i = 0; i < timing.length; i += 2) {
+      const style =
+        gain[i] > 208 ? ImpactStyle.Heavy : gain[i] > 146 ? ImpactStyle.Medium : ImpactStyle.Light;
+      const hit = () => void Haptics.impact({ style }).catch(() => {});
+      if (!offset) hit();
+      else activePatternTimers.push(window.setTimeout(hit, offset));
+      offset += timing[i] + (timing[i + 1] ?? 0);
     }
   } else if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
     try {
-      navigator.vibrate(seq);
+      navigator.vibrate(timing);
     } catch {
-      // ignore
+      /* System may suppress vibration */
     }
   }
 }

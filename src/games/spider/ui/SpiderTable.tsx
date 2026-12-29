@@ -1,3 +1,4 @@
+import { badge,openingRng,recordDaily,type Challenge } from '../../../platform/daily';
 import { GameStreak } from '../../../ui/GameStreak';
 import { observe } from '../../birds/journal';
 import {
@@ -36,6 +37,7 @@ import { SpiderFace } from './SpiderFace';
 import './spider.css';
 
 export interface SpiderTableProps extends NavProps {
+  daily?:Challenge;
   balance: number;
   onGameReward: (won: boolean, score: number, deltaCoins: number) => void;
   cheatSignalRef?: React.MutableRefObject<(() => void) | null>;
@@ -46,8 +48,8 @@ type Gesture = Pick & { x: number; y: number; id: number; dragging: boolean };
 type Motion = { kind: 'move' | 'deal' | 'undo'; positions: Map<string, DOMRect>; open: Set<string> };
 
 export function SpiderTable(props: SpiderTableProps) {
-  const { settings, balance, onGameReward, cheatSignalRef } = props;
-  const [state, setState] = useState<SpiderState>(() => createSpiderState(1, 1));
+  const { daily, settings, balance, onGameReward, cheatSignalRef } = props;
+  const [state, setState] = useState<SpiderState>(() => createSpiderState(1,1,openingRng('spider',daily)));
   const [selected, setSelected] = useState<Pick | null>(null);
   const [hint, setHint] = useState<SpiderHint | null>(null);
   const [modePicker, setModePicker] = useState(false);
@@ -154,6 +156,7 @@ export function SpiderTable(props: SpiderTableProps) {
     rewardedMatchId.current = state.matchId;
     soundEngine.playHuFanfare();
     haptic('hu_win');
+    recordDaily('spider',daily?.day,true,state.score);
     onGameReward(true, state.score, coins);
   }, [phase, state, coins, haptic, onGameReward]);
 
@@ -191,7 +194,7 @@ export function SpiderTable(props: SpiderTableProps) {
   const newGame = (mode = suitsMode) => {
     soundEngine.playCardSnap(4);
     setVfx(null);
-    commit(createSpiderState(mode, state.matchId + 1));
+    commit(createSpiderState(mode, state.matchId + 1,openingRng('spider',daily)));
     setModePicker(false);
   };
   const reject = (col: number, msg: string) => {
@@ -327,7 +330,7 @@ export function SpiderTable(props: SpiderTableProps) {
       <GameBar {...props}>
         <b className="sp-title">
           <img alt="" src="./art/spider.webp" />
-          蜘蛛纸牌
+          {daily?badge(daily):'蜘蛛纸牌'}
         </b>
         <button className="btn-chip" onClick={() => setModePicker(true)}>
           {suitsMode} 花色 <ChevronDown />
@@ -470,7 +473,7 @@ export function SpiderTable(props: SpiderTableProps) {
                   <button
                     key={n}
                     className={n === suitsMode ? 'btn btn-gold' : 'btn btn-ghost'}
-                    onClick={() => newGame(n)}
+                    disabled={!!daily&&n!==1} onClick={() => newGame(n)}
                   >
                     {n === suitsMode && <RefreshCw />}
                     {n} 花色

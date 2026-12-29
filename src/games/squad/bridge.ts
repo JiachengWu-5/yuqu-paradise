@@ -1,9 +1,10 @@
+import { rearFlight } from '../birds/flight';
 import { clamp, disk, label, rect, type Paint, type Sprites } from '../arcade/core';
 import { paintStrokes } from './mounts';
 import { breakGate } from './gateArt';
 import { digits } from './gear';
 import { mesh, drawSupport, drone, hitMarks, windArt } from './windArt';
-import { birds } from '../birds/species';
+import { birdArts as birds } from '../birds/skills';
 import type { Squad } from './Squad';
 import type { Bot } from './types';
 import { groundY, screenX, scaleAt } from './projection';
@@ -470,23 +471,19 @@ function drawLock(g: Squad, c: Paint, assets: Sprites) {
 }
 
 function flight(g: Squad, c: Paint, assets: Sprites) {
-  const sheet = assets.get('squad-flight');
+
   const flying = g.companions;
   const cx = screenX(g.w, g.x, 0),
     u = scaleAt(g.w, 0);
   const flap = (id: number, i: number, x: number, y: number, size: number, bank: number) => {
-    if (!sheet) {
-      disk(c, x, y, size * 0.19, birds[id].color);
-      return;
-    }
-    const col = Math.floor(g.time * (id === 0 || id === 6 ? 21 : 30) + i * 4) % 10;
-    c.save();
-    c.translate(x, y);
-    c.rotate(bank);
-    c.drawImage(sheet, col * 128, id * 128, 128, 128, -size / 2, -size / 2, size, size);
-    c.restore();
+    rearFlight(c,assets,id,x,y,size,g.time,bank,i);
   };
   if (g.hp <= 0) return;
+  if(g.escort) {
+    const bx = cx + Math.sin(g.time*3)*12, by = groundY(0)+14;
+    disk(c,bx,by,17,'#ffdf739a');
+    flap(14,2,bx,by,37,0);
+  }
   if (g.overdrive > 0) {
     for (let i = 0; i < (g.eco ? 4 : 8); i++) {
       const z = ((g.time * 1.06 + i * 0.26) % 1) * 38;
@@ -661,6 +658,7 @@ function gates(g: Squad, c: Paint) {
     );
     label(
       c,
+      gate.kind === 'mystery' ? '随机三星' : gate.kind === 'escort' ? '无伤升两星' : gate.kind === 'rescue' ? '−20% 6秒' :
       gate.kind === 'range'
         ? '射程 ' + g.previewReach(gate) + ' 米'
         : gate.kind === 'charge'

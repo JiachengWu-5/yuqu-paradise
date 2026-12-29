@@ -1,0 +1,487 @@
+import { readLineups, rememberLineup } from '../birds/lineup';
+import { feat } from '../../platform/milestones';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import {
+  BookOpen,
+  ChevronRight,
+  Timer,
+  Feather,
+  Heart,
+  Shield,
+  Wind,
+  Orbit,
+  Zap,
+  Snowflake,
+  Disc3,
+  RefreshCw,
+  Shuffle,
+  Play,
+  X,
+  Settings,
+  Pause,
+} from 'lucide-react';
+import type { MiniGameProps } from '../../ui/MiniGame';
+import { MiniResult } from '../../ui/MiniResult';
+import { Back, Tool } from '../../ui/Tools';
+import { triggerHapticPattern } from '../../platform/nativeBridge';
+import { soundEngine } from '../../platform/soundEngine';
+import { BirdIcon } from '../birds/BirdIcon';
+import { birdArts } from '../birds/skills';
+import { Roster } from '../birds/Roster';
+import { observe } from '../birds/journal';
+import { profileSheets } from '../birds/flight';
+import { usePlanning } from '../deployment';
+import { guide } from '../../ui/gameGuide';
+import { arsenal, recipe, strategy } from './loadout';
+import { Survival, timeLabel, type Signals } from './game';
+import { paint, type Stick } from './paint';
+import './survivor.css';
+
+const icons = [Feather, Wind, Orbit, Zap, Disc3, Snowflake, Shield];
+const images = ['forest-floor', ...profileSheets, ...[1, 2, 3, 4, 5].map((i) => 'space-' + i)];
+const accent = (color: string) => ({ '--ink': color }) as CSSProperties;
+const payout = (g: Survival) =>
+  Math.round((g.stage === 'win' ? 300 + g.difficulty * 150 : 0) + g.kills * 0.16 + g.rescued.length * 20);
+export function Survivor(props: MiniGameProps & { paused: boolean; best: number }) {
+  const { paused, best, settings } = props;
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [id, chooseLeader] = useState(() => readLineups().survivor);
+  function set(n: number) {
+    chooseLeader(n);
+    rememberLineup('survivor', n);
+  }
+  const [duration, length] = useState(180);
+  const [difficulty, level] = useState(
+    settings.difficulty === 'easy' ? 0 : settings.difficulty === 'hard' ? 2 : 1,
+  );
+  const [g, game] = useState<Survival | null>(null);
+  const [panel, show] = useState<'roster' | 'help' | null>(null);
+  const [planning, stop] = usePlanning();
+  const [, tick] = useState(0);
+  const latest = useRef(props);
+  latest.current = props;
+  const stick = useRef<Stick | null>(null);
+  const buttons = useRef(new Set<string>());
+  const viewport = useRef({ w: 390, h: 740 });
+  const assets = useRef(new Map<string, HTMLImageElement>());
+  const [loaded, ready] = useState(false);
+  const completed = useRef(false);
+  const phase = g?.stage;
+  const active = !!g && phase === 'playing' && !planning && !paused && !panel;
+  const quietSince = useRef(0);
+  const event = (kind: Signals, value: number) => {
+    const s = latest.current.settings,
+      now = performance.now();
+    if (kind === 'arrival') {
+      observe('survivor', value);
+      soundEngine.playCoin();
+      triggerHapticPattern('pact', s.hapticsEnabled, s.powerMode);
+      return;
+    }
+    if (kind === 'elite' || kind === 'super') {
+      soundEngine.playGateBreak(4);
+      triggerHapticPattern('release', s.hapticsEnabled, s.powerMode);
+    } else if (kind === 'level') {
+      soundEngine.playCombo();
+      triggerHapticPattern('merge', s.hapticsEnabled, s.powerMode);
+    } else if (kind === 'pop' && value % 10 === 0) {
+      triggerHapticPattern(value % 50 === 0 ? 'cascade' : 'milestone', s.hapticsEnabled, s.powerMode);
+      soundEngine.playMatchPop(8);
+    } else if (kind === 'hurt') {
+      soundEngine.playArcadeEffect('hurt');
+      triggerHapticPattern('smash', s.hapticsEnabled, s.powerMode);
+    } else if (kind === 'wing') soundEngine.playArcadeEffect('bird', birdArts[value].base);
+    else if (now - quietSince.current > 105) {
+      if (kind === 'pop') soundEngine.playMatchPop(Math.min(9, value));
+      if (kind === 'strike') soundEngine.playArcadeEffect('fire', value);
+      if (kind === 'pick') soundEngine.playStepTick();
+      quietSince.current = now;
+    }
+  };
+  function launch() {
+    stop(false);
+    show(null);
+    completed.current = false;
+    soundEngine.resumeIfNeeded();
+    soundEngine.playCardSnap();
+    observe('survivor', id);
+    const next = new Survival(id, difficulty, duration, Math.random, event);
+    if (next.birdCount) observe('survivor', ...next.team.slice(0, next.birdCount));
+    game(next);
+  }
+  useEffect(() => {
+    let alive = true;
+    const bank = assets.current;
+    Promise.all(
+      images.map(
+        (key) =>
+          new Promise<void>((resolve) => {
+            const image = new Image();
+            image.onload = () => {
+              bank.set(key, image);
+              resolve();
+            };
+            image.onerror = () => resolve();
+            image.src = './art/' + key + '.webp';
+          }),
+      ),
+    ).then(() => {
+      if (alive) ready(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!g || !loaded) return;
+    const board = canvas.current!;
+    const c = board.getContext('2d', { alpha: false })!;
+    const reduced = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+    let raf = 0,
+      now = performance.now(),
+      lastPanel = 0;
+    const draw = () => {
+      const { w, h } = viewport.current;
+      c.setTransform(board.width / w, 0, 0, board.height / h, 0, 0);
+      paint(c, g, assets.current, w, h, stick.current, reduced || settings.powerMode !== 'standard');
+    };
+    const resize = () => {
+      const r = board.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const dpr = Math.min(devicePixelRatio, settings.powerMode === 'standard' ? 2 : 1.25);
+      board.width = Math.round(dpr * r.width);
+      board.height = Math.round(dpr * r.height);
+      const scale = Math.min(r.width, r.height) / 405;
+      viewport.current = { w: r.width / scale, h: r.height / scale };
+      draw();
+    };
+    const resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(board);
+    resize();
+    const keys = buttons.current;
+    const key = (e: KeyboardEvent) => {
+      if (e.type === 'keydown') keys.add(e.code);
+      else keys.delete(e.code);
+    };
+    const render = (t: number) => {
+      const diff = t - now;
+      if (diff < (settings.powerMode === 'standard' ? 0 : settings.powerMode === 'eco' ? 31 : 46)) {
+        raf = requestAnimationFrame(render);
+        return;
+      }
+      now = t;
+      let dt = Math.min(0.11, diff / 1000);
+      const dir = (a: string, b: string) => Number(keys.has('Arrow' + a) || keys.has('Key' + b));
+      const x = stick.current?.dx ?? dir('Right', 'D') - dir('Left', 'A');
+      const y = stick.current?.dy ?? dir('Down', 'S') - dir('Up', 'W');
+      while (dt > 0) {
+        const d = Math.min(1 / 50, dt);
+        g.update(d, x, y);
+        dt -= d;
+      }
+      draw();
+      if (g.finished && !completed.current) {
+        completed.current = true;
+        const won = g.stage === 'win';
+        if (won) soundEngine.playWin();
+        else soundEngine.playLose();
+        won && g.superCount >= 2 && feat('ultimate');
+        latest.current.onGameReward(won, g.score, payout(g));
+      }
+      if (t - lastPanel >= 80 || g.stage !== 'playing') {
+        tick((k) => k + 1);
+        lastPanel = t;
+      }
+      if (g.stage === 'playing') raf = requestAnimationFrame(render);
+    };
+    if (active) {
+      raf = requestAnimationFrame(render);
+      window.addEventListener('keyup', key);
+      window.addEventListener('keydown', key);
+    }
+    return () => {
+      resizeObserver.disconnect();
+      cancelAnimationFrame(raf);
+      stick.current = null;
+      keys.clear();
+      window.removeEventListener('keyup', key);
+      window.removeEventListener('keydown', key);
+    };
+  }, [active, g, loaded, settings.powerMode]);
+  const point = (e: PointerEvent<HTMLCanvasElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return {
+      x: ((e.clientX - r.left) * viewport.current.w) / r.width,
+      y: ((e.clientY - r.top) * viewport.current.h) / r.height,
+    };
+  };
+  const release = (e: PointerEvent<HTMLCanvasElement>) => {
+    if (stick.current?.id === e.pointerId) stick.current = null;
+  };
+  return (
+    <div className="sv-shell safe-area" data-running={!!g}>
+      <div className="sv-screen">
+        {g && (
+          <canvas
+            ref={canvas}
+            aria-label="护林幸存者 · 滑动移动"
+            onPointerDown={(e) => {
+              if (!active || !e.isPrimary) return;
+              const p = point(e);
+              stick.current = { sx: p.x, sy: p.y, dx: 0, dy: 0, id: e.pointerId };
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              const s = stick.current;
+              if (s?.id !== e.pointerId) return;
+              const p = point(e),
+                dx = p.x - s.sx,
+                dy = p.y - s.sy;
+              const len = Math.max(39, Math.hypot(dx, dy));
+              s.dx = dx / len;
+              s.dy = dy / len;
+              if (len > 63) {
+                s.sx = p.x - s.dx * 63;
+                s.sy = p.y - s.dy * 63;
+              }
+            }}
+            onLostPointerCapture={release}
+            onPointerUp={release}
+            onPointerCancel={release}
+          />
+        )}
+        <header className="sv-hud">
+          <Back onClick={props.onExitToLobby} />
+          {g ? (
+            <>
+              <b>
+                <Heart size={15} fill="#ec7e68" />
+                {Math.ceil(g.hp)}
+                {g.shield > 0 ? ' +' + g.shield : ''}
+              </b>
+              <b>
+                <Timer size={16} />
+                {g.time < duration
+                  ? timeLabel(Math.ceil(duration - g.time))
+                  : '+' + timeLabel(g.time - duration)}
+              </b>
+            </>
+          ) : (
+            <b>最高 {best.toLocaleString()}</b>
+          )}
+          <Tool icon={BookOpen} label="超武图谱" onClick={() => show('help')} />
+          <Tool icon={Settings} label="设置" onClick={props.onOpenSettings} />
+          {g && (
+            <Tool
+              icon={planning ? Play : Pause}
+              label={planning ? '继续战斗' : '暂停'}
+              onClick={() => stop(!planning)}
+            />
+          )}
+        </header>
+        {g ? (
+          <>
+            <div className="sv-meter">
+              <div>
+                <b>Lv. {g.level}</b>
+                <span>
+                  <i style={{ width: Math.min(100, (g.xp / g.need) * 100) + '%' }} />
+                </span>
+                <b className="sv-earned">{g.score.toLocaleString()} 分</b>
+                <b>击退 {g.kills}</b>
+              </div>
+              {g.boss && (
+                <div>
+                  <b>指挥机</b>
+                  <span>
+                    <i style={{ width: (100 * g.boss.hp) / g.boss.max + '%' }} />
+                  </span>
+                  <b>{Math.ceil(g.boss.hp)}</b>
+                </div>
+              )}
+              {g.notice > 0 && <strong>{g.banner}</strong>}
+              {g.streak >= 6 && <em>×{g.streak} 连击</em>}
+            </div>
+            <div className="sv-equipment">
+              {g.levels.slice(0, 6).map((lv, i) => {
+                if (!lv) return null;
+                const Icon = icons[i];
+                return (
+                  <button key={i} style={accent(arsenal[i][6])} onClick={() => show('help')}>
+                    <Icon />
+                    {lv === 5 ? arsenal[i][2] : arsenal[i][0] + ' ' + lv}
+                  </button>
+                );
+              })}
+            </div>
+            {phase === 'choice' && !panel && (
+              <div className="sv-cover" role="dialog" aria-modal>
+                <section className="sv-draft">
+                  <header>
+                    <h2>林间补给 · Lv.{g.level}</h2>
+                    <button aria-label="合成图谱" onClick={() => show('help')}>
+                      <BookOpen />
+                    </button>
+                  </header>
+                  <p>武器四级 + 对应被动二级，可合成超武</p>
+                  {g.options.map((opt) => {
+                    const Icon = opt.id === 12 ? Heart : icons[opt.id % 6];
+                    return (
+                      <button
+                        key={opt.id}
+                        data-up={opt.type === '超武合成'}
+                        style={accent(opt.accent)}
+                        onClick={() => {
+                          g.choose(opt.id);
+                          tick((k) => k + 1);
+                          soundEngine.playCardSnap();
+                          if (opt.id === 2) observe('survivor', ...g.team.slice(0, g.birdCount));
+                        }}
+                      >
+                        <Icon />
+                        <span>
+                          <b>
+                            {opt.title} <em>{opt.type}</em>
+                          </b>
+                          <small>{opt.tip}</small>
+                        </span>
+                        <ChevronRight />
+                      </button>
+                    );
+                  })}
+                  <footer>
+                    <button
+                      disabled={!g.rerolls}
+                      onClick={() => {
+                        g.reroll();
+                        tick((k) => k + 1);
+                        soundEngine.playCardSnap();
+                      }}
+                    >
+                      <RefreshCw /> 换一批 · {g.rerolls}
+                    </button>
+                  </footer>
+                </section>
+              </div>
+            )}
+            {planning && phase === 'playing' && !panel && (
+              <div className="sv-cover">
+                <section className="sv-rest">
+                  <h2>林间休整</h2>
+                  <p>
+                    击退 {g.kills} · 解救 {g.rescued.length} · 超武 {g.superCount}
+                  </p>
+                  <button onClick={() => show('help')}>
+                    <BookOpen />
+                    超武图谱
+                  </button>
+                  <button className="sv-launch" data-dismiss onClick={() => stop(false)}>
+                    <Play />
+                    继续战斗
+                  </button>
+                </section>
+              </div>
+            )}
+            {g.finished && (
+              <MiniResult
+                title={phase === 'win' ? '林地保卫成功' : g.hp ? '指挥机逃离' : '暂时撤离'}
+                won={phase === 'win'}
+                score={g.score}
+                coins={payout(g)}
+                best={best}
+                summary={
+                  timeLabel(g.time) +
+                  ' · 击退 ' +
+                  g.kills +
+                  ' · 解救 ' +
+                  g.rescued.length +
+                  ' · 超武 ' +
+                  g.superCount
+                }
+                onExit={props.onExitToLobby}
+                action="返回营地"
+                onReplay={() => {
+                  stop(false);
+                  game(null);
+                }}
+              />
+            )}
+          </>
+        ) : (
+          <div className="sv-start">
+            <div className="sv-hero">
+              <h1>护林幸存者</h1>
+              <p>单手滑动　自动攻击　守住林地</p>
+            </div>
+            <section>
+              <header>
+                <b>选择队长</b>
+                <button onClick={() => set((id + 1 + Math.floor(Math.random() * 71)) % 72)}>
+                  <Shuffle />
+                  随机
+                </button>
+              </header>
+              <button className="sv-captain" onClick={() => show('roster')}>
+                <BirdIcon id={id} />
+                <span>
+                  <b>
+                    {birdArts[id].name} · {birdArts[id].skill}
+                  </b>
+                  <small>{strategy(id)}</small>
+                  <em>切换队长 · 72 种</em>
+                </span>
+                <ChevronRight />
+              </button>
+              <nav>
+                {[180, 360].map((n) => (
+                  <button key={n} aria-pressed={n === duration} onClick={() => length(n)}>
+                    {n === 180 ? '3 分钟 · 奔袭' : '6 分钟 · 坚守'}
+                  </button>
+                ))}
+              </nav>
+              <nav>
+                {['轻松', '进阶', '狂潮'].map((n, i) => (
+                  <button key={n} aria-pressed={i === difficulty} onClick={() => level(i)}>
+                    {n}
+                  </button>
+                ))}
+              </nav>
+              <button className="sv-launch" disabled={!loaded} onClick={launch}>
+                <Play fill="currentColor" />
+                {loaded ? '飞入林海' : '准备中…'}
+              </button>
+            </section>
+          </div>
+        )}
+        {panel === 'help' && (
+          <div className="sv-cover" role="dialog" aria-modal>
+            <section className="sv-guide">
+              <header>
+                <h2>超武图谱</h2>
+                <button data-dismiss aria-label="关闭" onClick={() => show(null)}>
+                  <X />
+                </button>
+              </header>
+              {guide.survivor.rules.map((r) => (
+                <p key={r}>{r}</p>
+              ))}
+              {arsenal.map((a, i) => (
+                <div key={i}>
+                  <b style={{ color: a[6] }}>
+                    {a[2]}　
+                    {g && (g.levels[i] === 5 ? '已合成' : g.levels[i] + '/4　' + g.levels[i + 6] + '/2')}
+                  </b>
+                  <span>{recipe(i)}</span>
+                  <small>{a[5]}</small>
+                </div>
+              ))}
+            </section>
+          </div>
+        )}
+        {panel === 'roster' && (
+          <Roster value={id} detail={strategy} onClose={() => show(null)} onPick={set} />
+        )}
+      </div>
+    </div>
+  );
+}

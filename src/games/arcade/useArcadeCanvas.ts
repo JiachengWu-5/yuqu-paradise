@@ -175,7 +175,7 @@ export function useArcadeCanvas(options: Options) {
     const cancel = (e: PointerEvent) => receive(e, 'cancel');
     const key = (e: KeyboardEvent) => {
       if (isBlocked() || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (id === 'squad' && game.stage === 'ready') return;
+      if ((id === 'squad' && game.stage === 'ready') || document.querySelector('.bird-roster')) return;
       const code = e.code;
       if (
         !['ArrowLeft', 'KeyA', 'ArrowRight', 'KeyD', 'Space', 'Enter', 'ShiftLeft', 'ShiftRight'].includes(

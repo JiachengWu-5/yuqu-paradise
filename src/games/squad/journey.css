@@ -1465,3 +1465,22 @@
   word-break: normal;
 }
 
+
+.sq-screen .sq-load header b {flex:1;display:flex;align-items:center;gap:0.54em}
+.sq-screen .sq-load header .sq-all-leads {display:flex;align-items:center;gap:.32em;min-height:2.65em;white-space:nowrap;padding:.33em .68em;border-radius:1em;font-size:var(--small);font-weight:800}
+.sq-screen .sq-load header .sq-all-leads, .sq-screen .sq-load header .sq-all-leads svg {color:#fff9e8;background:var(--forest)}
+.sq-screen .sq-load .sq-companions {grid-template-columns:repeat(4,minmax(0,1fr));gap:.38em}
+.sq-screen .sq-load .sq-companions b {font-size:clamp(10px,3.18vw,1em);white-space:nowrap}
+.sq-screen .sq-load .sq-companions small {font-size:.79em;white-space:nowrap}
+.sq-screen .sq-load .sq-companions button .bird-icon {max-width:99%;object-fit:contain;flex-shrink:1}
+@media (max-width:360px) {
+ .sq-screen .sq-load header .sq-link svg:last-child,.sq-screen .sq-load header .sq-all-leads svg {display:none}
+ .sq-screen .sq-load .sq-companions small {font-size:.72em}
+}
+.sq-screen .sq-load .sq-companions button.sq-add-captain {
+ border:1.5px dashed #719987; color:#285f50; background:#e6efdf; box-shadow:none;
+}
+.sq-screen .sq-load .sq-companions button.sq-add-captain svg {
+ position:static; width:2.1em; height:2.1em; margin:auto; padding:.34em; color:#fff9e8; background:#41836b;
+ border-radius:50%; flex:none;
+}

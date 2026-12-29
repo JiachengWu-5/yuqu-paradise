@@ -29,9 +29,12 @@ try {
   });
   page.on('pageerror', (e) => console.error(e));
   await page.goto('http://localhost/');
-  for (const birds of process.argv.includes('--side') ? ['side'] : [false, true, 'side']) {
-    const base = birds === 'side' ? 'birdside' : birds ? 'squad-flight' : 'squad-units';
-    const data = await page.evaluate(async (birds) => (await import('/models.js')).atlas(birds), birds);
+  const jobs = process.argv.includes('--flock')
+    ? Array.from({length:11},(_,i)=>[i < 6 ? 'side' : true, i < 6 ? i : i-5])
+    : (process.argv.includes('--side') ? ['side'] : [false,true,'side']).map(b=>[b,-1]);
+  for (const [birds, sheet] of jobs) {
+    const base = sheet>=0 ? (birds==='side'?'profile-':'soar-')+sheet : birds === 'side' ? 'birdside' : birds ? 'squad-flight' : 'squad-units';
+    const data = await page.evaluate(async ([b,i]) => (await import('/models.js')).atlas(b,i), [birds,sheet]);
     const out = 'dist-apk/review/' + base + '.png';
     writeFileSync(out, Buffer.from(data.split(',')[1], 'base64'));
     execFileSync('ffmpeg', [

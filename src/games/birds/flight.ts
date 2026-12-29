@@ -1,6 +1,9 @@
 import { drawPortrait } from './skills';
 import { clamp, type Paint, type Sprites } from '../arcade/core';
 
+export const profileSheets = Array.from({ length: 6 }, (_, i) => 'profile-' + i);
+export const soarSheets = Array.from({ length: 5 }, (_, i) => 'soar-' + (i + 1));
+
 // Short side-view flights use the same articulated wing cycle as the migration game.
 export function birdFlight(
   c: Paint,
@@ -12,17 +15,24 @@ export function birdFlight(
   time: number,
   left = false,
 ) {
-  const image = assets.get('birdside');
-  if (!image?.naturalWidth) return;
+  const page = assets.get(profileSheets[Math.floor(bird / 12)]);
+  const image = page ?? assets.get('birdside');
+  if (!image?.naturalWidth || (!page && bird >= 3)) {
+    drawPortrait(c, assets, bird, x, y, size * 0.8);
+    return;
+  }
+  const cell = page ? 104 : 196;
+  const frames = page ? 10 : 14;
+  const speed = bird === 0 || bird === 6 || bird >= 58 ? 2.15 : bird === 46 ? 4.5 : 2.85;
   c.save();
   c.translate(x, y);
   if (left) c.scale(-1, 1);
   c.drawImage(
     image,
-    196 * (Math.floor(time * 39) % 14),
-    196 * (bird % 3),
-    196,
-    196,
+    cell * (Math.floor(time * frames * speed) % frames),
+    cell * (bird % 12),
+    cell,
+    cell,
     -size / 2,
     -size / 2,
     size,
@@ -50,9 +60,33 @@ export class ReleasedBirds {
       const y = f.y - (reduced ? 0 : Math.min(f.y + 60, 180) * (age * 0.63 + age * age * 0.37));
       c.save();
       c.globalAlpha = Math.min(1, 4 * (1 - age));
-      if (f.bird < 3) birdFlight(c, assets, f.bird, x, y, 92, reduced ? 0 : age, left);
-      else drawPortrait(c, assets, f.bird, x, y, 76, true);
+      birdFlight(c, assets, f.bird, x, y, 92, reduced ? 0 : age, left);
       c.restore();
     }
   }
+}
+
+export function rearFlight(
+  c: Paint,
+  assets: Sprites,
+  id: number,
+  x: number,
+  y: number,
+  size: number,
+  time: number,
+  bank = 0,
+  i = 0,
+) {
+  const sheet = assets.get(id < 12 ? 'squad-flight' : 'soar-' + Math.floor(id / 12));
+  const cell = id < 12 ? 128 : 104;
+  if (!sheet) {
+    drawPortrait(c, assets, id, x, y, size * 0.72);
+    return;
+  }
+  const col = Math.floor(time * (id === 0 || id === 6 ? 21 : 30) + i * 4) % 10;
+  c.save();
+  c.translate(x, y);
+  c.rotate(bank);
+  c.drawImage(sheet, col * cell, (id % 12) * cell, cell, cell, -size / 2, -size / 2, size, size);
+  c.restore();
 }

@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { lazy, useState } from 'react';
 import {
+  Archive,
   BatteryMedium,
   Check,
   Layers,
@@ -12,10 +13,12 @@ import {
   Volume2,
 } from 'lucide-react';
 import type { AppSettings } from '../platform/types';
-import { triggerHapticPattern } from '../platform/nativeBridge';
+import { setHapticStrength, triggerHapticPattern } from '../platform/nativeBridge';
 import { soundEngine } from '../platform/soundEngine';
 import { GameStreak } from './GameStreak';
 import './preferences.css';
+
+const BackupPanel=lazy(()=>import('./BackupPanel'));
 
 export interface SettingsModalProps {
   settings: AppSettings;
@@ -38,6 +41,8 @@ const switches = [
 
 export function SettingsModal({ settings, onUpdateSettings, onResetStats, onClose }: SettingsModalProps) {
   const [confirm, setConfirm] = useState(false);
+  const [backup,showBackup]=useState(false);
+  if(backup)return <BackupPanel back={()=>showBackup(false)}/>;
   if (confirm)
     return (
       <div className="modal-backdrop" role="dialog" aria-label="重置战绩" aria-modal>
@@ -128,10 +133,22 @@ export function SettingsModal({ settings, onUpdateSettings, onResetStats, onClos
                 </button>
               );
             })}
+            <div className="prefs-haptic" role="group" aria-label="震动强度">
+              {([['soft','轻柔'],['normal','标准'],['strong','强劲']] as const).map(([value,label])=>
+              <button type="button" key={value} aria-pressed={(settings.hapticStrength??'normal')===value}
+                disabled={!settings.hapticsEnabled||settings.powerMode==='oled-eco'}
+                onClick={()=>{
+                  onUpdateSettings({hapticStrength:value});setHapticStrength(value);
+                  triggerHapticPattern('cascade',true,settings.powerMode);
+                }}>{label}</button>)}
+            </div>
           </div>
         </div>
         <div className="modal-footer prefs-footer">
-          <span>羽趣乐园 · 3.5.2</span>
+          <span>羽趣乐园 · 3.6.0</span>
+          <button type="button" className="btn-chip prefs-backup" onClick={()=>showBackup(true)}>
+            <Archive/> 本地存档
+          </button>
           {settings.bgmEnabled && (
             <button
               type="button"

@@ -24,16 +24,16 @@ export const LLK_CONFIGS: Record<LlkDifficulty, { rows: number; cols: number; ki
 /** 0 = empty cell; 1..kinds = tile icon ID */
 export type LlkGrid = number[][];
 
-function shuffle<T>(arr: T[]): T[] {
+function shuffle<T>(arr: T[],random:()=>number): T[] {
   const out = arr.slice();
   for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     [out[i], out[j]] = [out[j], out[i]];
   }
   return out;
 }
 
-export function createLlkGrid(diff: LlkDifficulty): LlkGrid {
+export function createLlkGrid(diff: LlkDifficulty,random=Math.random): LlkGrid {
   const { rows, cols, kinds } = LLK_CONFIGS[diff];
   const total = rows * cols;
   const pairs = total / 2;
@@ -42,7 +42,7 @@ export function createLlkGrid(diff: LlkDifficulty): LlkGrid {
     const kind = (i % kinds) + 1;
     pool.push(kind, kind);
   }
-  const mixed = shuffle(pool);
+  const mixed = shuffle(pool,random);
   const grid: LlkGrid = [];
   let idx = 0;
   for (let r = 0; r < rows; r++) {
@@ -51,7 +51,7 @@ export function createLlkGrid(diff: LlkDifficulty): LlkGrid {
     grid.push(row);
   }
   if (!findAnyLlkPair(grid)) {
-    return shuffleLlkGrid(grid);
+    return shuffleLlkGrid(grid,random);
   }
   return grid;
 }
@@ -208,7 +208,7 @@ export function findAnyLlkPair(grid: LlkGrid): LlkPair | null {
   return null;
 }
 
-export function shuffleLlkGrid(grid: LlkGrid): LlkGrid {
+export function shuffleLlkGrid(grid: LlkGrid,random=Math.random): LlkGrid {
   const positions: LlkPos[] = [];
   const values: number[] = [];
   for (let r = 0; r < grid.length; r++) {
@@ -220,7 +220,7 @@ export function shuffleLlkGrid(grid: LlkGrid): LlkGrid {
     }
   }
   for (let attempt = 0; attempt < 25; attempt++) {
-    const mixed = shuffle(values);
+    const mixed = shuffle(values,random);
     const next = grid.map((r) => r.slice());
     positions.forEach((p, idx) => {
       next[p.r][p.c] = mixed[idx];

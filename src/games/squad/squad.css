@@ -1326,3 +1326,7 @@
     animation: none;
   }
 }
+
+.sq-all-leads{background:#0e6759;color:#fff6d8;border:0;border-radius:.7em;font:inherit;font-weight:800;padding:.42em .72em}
+.sq-link-clock{position:absolute;pointer-events:none;right:5px;top:40%;border:1px solid #b1f6d7;color:#e3ffdb;background:#073e39dd;border-radius:1em;padding:.3em .6em;font-size:clamp(10px,2.85vw,15px)}
+.roster-paper button:disabled{opacity:.4}

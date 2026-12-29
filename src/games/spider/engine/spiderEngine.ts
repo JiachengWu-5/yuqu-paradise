@@ -65,10 +65,10 @@ export const SPIDER_RANK_LABELS = [
   'K',
 ];
 
-function shuffle<T>(arr: T[]): T[] {
+function shuffle<T>(arr: T[], random:()=>number): T[] {
   const out = arr.slice();
   for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     [out[i], out[j]] = [out[j], out[i]];
   }
   return out;
@@ -82,7 +82,7 @@ function cloneStock(stock: SpiderCard[][]): SpiderCard[][] {
   return stock.map((row) => row.map((c) => ({ ...c })));
 }
 
-function makeDeck(suitsMode: SpiderSuitsMode): SpiderCard[] {
+function makeDeck(suitsMode: SpiderSuitsMode,random:()=>number): SpiderCard[] {
   const suits: SpiderSuit[] =
     suitsMode === 1
       ? [0, 0, 0, 0, 0, 0, 0, 0]
@@ -97,11 +97,11 @@ function makeDeck(suitsMode: SpiderSuitsMode): SpiderCard[] {
       cards.push({ id: `SP-${seq}-${suit}-${rank}`, suit, rank, faceUp: false });
     }
   }
-  return shuffle(cards);
+  return shuffle(cards,random);
 }
 
-export function createSpiderState(suitsMode: SpiderSuitsMode = 1, matchId = 1): SpiderState {
-  const deck = makeDeck(suitsMode);
+export function createSpiderState(suitsMode: SpiderSuitsMode = 1, matchId = 1,random=Math.random): SpiderState {
+  const deck = makeDeck(suitsMode,random);
   const tableau: SpiderCard[][] = Array.from({ length: 10 }, () => []);
   let cursor = 0;
   for (let c = 0; c < 10; c++) {

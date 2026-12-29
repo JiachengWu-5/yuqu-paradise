@@ -16,6 +16,11 @@ export interface MigrationSave {
   cleared: number;
   difficulty: number;
   leader: number;
+  fieldPins?: number[];
+  allies?: number[];
+  escort?: boolean;
+  detour?: number;
+  nextLink?: number;
   gun: number;
   flight: number[];
   ranks: number[];
@@ -60,11 +65,15 @@ export function validMigration(s: MigrationSave) {
     (s.departure !== undefined && !validDeparture(s.departure)) ||
     (s.bestCombo !== undefined && !int(s.bestCombo, 0, 1e6)) ||
     !int(s.difficulty, 0, challenges.length - 1) ||
-    !int(s.leader, 0, 2) ||
+    !int(s.leader, 0, speciesNames.length-1) ||
+    (s.fieldPins !== undefined && (!ids(s.fieldPins,12,71) || s.fieldPins.length>4)) ||
+    (s.allies !== undefined && (!ids(s.allies,12,71) || s.allies.length>4)) ||
+    (s.escort !== undefined && typeof s.escort !== 'boolean') ||
+    (s.detour !== undefined && !number(s.detour,0,6)) ||
+    (s.nextLink !== undefined && !number(s.nextLink,0,8)) ||
     !int(s.gun, 0, weapons.length - 1) ||
     !int(s.track, -1, 2) ||
     !int(s.guide, -1, speciesNames.length - 1) ||
-    (s.guide !== -1 && s.guide < 12) ||
     !int(s.rerolls, 0, 18) ||
     !int(s.kills, 0, 1e6) ||
     !int(s.score, 0, 1e9) ||
@@ -84,12 +93,12 @@ export function validMigration(s: MigrationSave) {
     !ids(s.released, 12, speciesNames.length - 1) ||
     !ids(s.order, 0, 11) ||
     s.order.length !== birds.length ||
-    !ids(s.flight, 0, 11) ||
+    !ids(s.flight, 0, 71) ||
     s.flight.length > 3 ||
     s.flight[0] !== s.leader ||
-    !s.flight.slice(1).every((id) => s.freed.includes(id)) ||
+    !s.flight.slice(1).every((id) => s.freed.includes(id) || s.released.includes(id) || s.allies?.includes(id)) ||
     !Array.isArray(s.ranks) ||
-    s.ranks.length !== 12 ||
+    !(s.ranks.length === 72 || (s.ranks.length === 12 && s.flight.every(n=>n<12))) ||
     !s.ranks.every((n) => int(n, 1, rankCap))
   )
     return false;
@@ -128,8 +137,8 @@ export function validMigration(s: MigrationSave) {
           (Object.hasOwn(perks, k)
             ? (s.mods[k as Perk] ?? 0) < perks[k as Perk].max
             : toolChoices(s.gun, s.tools ?? []).includes(k) ||
-              (/^rank-([0-9]|1[01])$/.test(k) &&
-                [s.leader, ...s.freed].includes(+k.slice(5)) &&
+              (/^rank-([0-9]|[1-6][0-9]|7[01])$/.test(k) &&
+                [s.leader, ...s.freed, ...s.released, ...(s.allies ?? [])].includes(+k.slice(5)) &&
                 s.ranks[+k.slice(5)] < rankCap)),
       )
     )

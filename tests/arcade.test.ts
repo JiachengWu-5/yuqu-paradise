@@ -69,6 +69,38 @@ describe('Blaster', () => {
     }
     expect(signatures.size).toBe(72);
   });
+  it('can specialise or mix both gun evolutions after waves three and six', () => {
+    for (const [first, second] of [
+      ['ion', 'pulse'],
+      ['pulse', 'pulse'],
+      ['ion', 'ion'],
+    ]) {
+      const g = new Blaster(setup());
+      g.begin();
+      for (const [wave, id] of [
+        [3, first],
+        [6, second],
+      ] as const) {
+        g.wave = wave;
+        // Resolve the boss, run the normal clear delay and select the actual offer.
+        g['beginClear']();
+        advance(g, 1.15);
+        expect(g.stage).toBe('choice');
+        expect(g.options.slice(0, 2).map((x) => x.id)).toEqual(['pulse', 'ion']);
+        g.select(id);
+        expect(g.wave).toBe(wave + 1);
+      }
+      expect(g.pulseLevel + g.ionLevel).toBe(2);
+      expect(g.fireRate).toBeCloseTo(g.rate * (1 + 0.25 * g.pulseLevel));
+      const forms = new Set();
+      for (let i = 0; i < 170; i++) {
+        g.update(dt);
+        for (const shot of g.shots) forms.add(shot.form);
+      }
+      expect(forms.has('ion')).toBe(g.ionLevel > 0);
+      expect(forms.has('pulse')).toBe(g.pulseLevel > 0);
+    }
+  });
   it('lets the myna echo a rescued heron, freezing a second time', () => {
     const g = new Blaster(setup());
     g.begin();

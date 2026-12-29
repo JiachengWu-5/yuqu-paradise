@@ -1,0 +1,22 @@
+[
+{"name": "先下一城", "hands": ["377", "79J2", "66A"], "limit": 2},
+{"name": "对影成双", "hands": ["44AA", "JJ", "T2"], "limit": 2},
+{"name": "顺风而行", "hands": ["34567Q", "38Q", "5TTy"], "limit": 2},
+{"name": "巧妙留对", "hands": ["33677", "4TJQ", "55K"], "limit": 3},
+{"name": "红林飞渡", "hands": ["4KKK2", "368A", "8Qx"], "limit": 2},
+{"name": "破局一击", "hands": ["35555QQ", "78K", "47x"], "limit": 2},
+{"name": "连枝并蒂", "hands": ["4455662", "4JKx", "TK"], "limit": 2},
+{"name": "雁阵掠湖", "hands": ["44455579Q", "TQ", "4Ax"], "limit": 2},
+{"name": "一线留王", "hands": ["48xy", "349A", "352"], "limit": 3},
+{"name": "四面楚歌", "hands": ["44447788A", "32", "62"], "limit": 2},
+{"name": "比翼齐飞", "hands": ["33344499TTK", "579T", "Ky"], "limit": 2},
+{"name": "飞越长堤", "hands": ["6789TTJ2", "TK2", "478x"], "limit": 3},
+{"name": "半途截胡", "hands": ["3456778A", "5Q", "8Q2"], "limit": 3},
+{"name": "伏兵在后", "hands": ["447KKx", "57TT", "TAy"], "limit": 4},
+{"name": "引蛇出洞", "hands": ["3344556x", "J2", "56Ky"], "limit": 3},
+{"name": "退一步", "hands": ["334J", "79K", "39TA"], "limit": 3},
+{"name": "拆招", "hands": ["335T2", "779", "4K"], "limit": 4},
+{"name": "以小博大", "hands": ["66A22", "JJ", "44Ty"], "limit": 4},
+{"name": "借力打力", "hands": ["37QKKKKA", "QA", "458x"], "limit": 3},
+{"name": "归林绝响", "hands": ["6788999T", "JQK", "46JJ"], "limit": 3}
+]

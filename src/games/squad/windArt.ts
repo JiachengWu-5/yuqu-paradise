@@ -1,4 +1,5 @@
-import { birdArts, drawPortrait } from '../birds/skills';
+import { rearFlight } from '../birds/flight';
+import { birdArts } from '../birds/skills';
 import { TAU, clamp, disk, label, rect, type Sprites, type Paint } from '../arcade/core';
 import { screenX, scaleAt, groundY } from './projection';
 import type { Squad } from './Squad';
@@ -256,7 +257,7 @@ export function windArt(g: Squad, c: Paint, sprites: Sprites) {
       ]);
     }
     if (!g.companions.includes(f.id))
-      drawPortrait(c, sprites, f.id, clamp(x, 25, g.w - 25), y - 21, 36, true);
+      rearFlight(c, sprites, f.id, clamp(x, 25, g.w - 25), y - 21, 54, g.time);
     c.restore();
   }
   c.restore();

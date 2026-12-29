@@ -1,0 +1,413 @@
+.sv-shell {
+  height: 100dvh;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    linear-gradient(#092923a8, #061d1ae8),
+    url('/art/forest-floor.webp') center/cover;
+  color: #ffefc7;
+  font-size: clamp(13px, min(4vw, 2.1dvh), 19px);
+}
+.sv-shell.safe-area {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+.sv-screen {
+  position: relative;
+  width: min(100%, 680px);
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: #132f2d;
+  box-shadow: 0 0 48px #04181888;
+}
+.sv-screen canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.sv-shell :is(header, nav, button, .sv-equipment, .sv-hud > b) {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+.sv-shell button {
+  min-height: 36px;
+  justify-content: center;
+  white-space: nowrap;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 760;
+  border: 1px solid #fff2c146;
+  box-shadow: none;
+  border-radius: 0.86em;
+  background: #285349;
+  padding: 0.44em 0.7em;
+}
+.sv-shell button:disabled {
+  opacity: 0.6;
+}
+.sv-shell button svg {
+  width: 1.22em;
+  height: 1.22em;
+}
+.sv-screen header {
+  justify-content: space-between;
+}
+.sv-screen .sv-hud {
+  position: absolute;
+  inset: 0 0 auto;
+  padding: 0.6em;
+  gap: 0.35em;
+  background: linear-gradient(#041e1fe8, #041e1f02);
+  z-index: 2;
+}
+.sv-hud > b {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.87em;
+  text-shadow: 0 1px 3px #01111b;
+}
+.sv-hud .game-tool {
+  padding: 0.4em;
+  background: #1a3837b0;
+  border-radius: 50%;
+  min-width: 36px;
+}
+.sv-hud .game-tool.with-text {
+  width: auto;
+  border-radius: 2em;
+  font-size: 0.87em;
+}
+.sv-start {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.65em;
+  height: 100%;
+  background:
+    linear-gradient(transparent 16%, #062927cc 49%, #07342dee 72%),
+    url('/art/survivor.webp') 50% 0 / auto 55% no-repeat,
+    #13332d;
+}
+.sv-hero {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  font-family: STKaiti, KaiTi, serif;
+  text-shadow: 0 2px 7px #13281a;
+}
+.sv-hero h1 {
+  font-size: 2.42em;
+  margin: 0;
+  letter-spacing: 0.09em;
+}
+.sv-hero p {
+  margin: 0.35em auto;
+  font-size: 0.9em;
+}
+.sv-start section {
+  border-radius: 1.6em 1.6em 0 0;
+  box-shadow: 0 -6px 36px #05212577;
+  background: linear-gradient(#204f43f5, #0f302ef5);
+  padding: 1em 1.15em max(1.3em, 4dvh);
+  display: flex;
+  flex-direction: column;
+  gap: 0.76em;
+  border: 1px solid #dcc88d40;
+}
+.sv-start header button {
+  min-height: 31px;
+  font-size: 0.83em;
+  border: 0;
+}
+.sv-shell .sv-captain {
+  border: 1px solid #f9dda1;
+  background: linear-gradient(115deg, #fff6da, #ead19f);
+  padding: 0.65em;
+  gap: 0.8em;
+  color: #1c4234;
+  justify-content: space-between;
+  text-align: left;
+  white-space: normal;
+}
+.sv-captain .bird-icon {
+  width: 22%;
+  max-width: 104px;
+}
+.sv-shell button span {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+}
+.sv-shell button small,
+.sv-shell button em,
+.sv-shell .sv-guide small {
+  font-size: 0.82em;
+  font-weight: 500;
+  display: block;
+  font-style: normal;
+  line-height: 1.45;
+  margin-top: 0.18em;
+}
+.sv-shell .sv-captain em {
+  color: #9e541f;
+  font-weight: 900;
+  font-size: 0.81em;
+}
+.sv-shell nav button {
+  flex: 1;
+  color: #dbeddf;
+  min-height: 2.72em;
+  font-size: 0.9em;
+}
+.sv-shell nav button[aria-pressed='true'] {
+  border-color: #ffdc94;
+  background: #3a6b4c;
+  color: #ffeaa9;
+  box-shadow: inset 0 0 0 1px #ffe88670;
+}
+.sv-shell .sv-launch {
+  width: 100%;
+  background: linear-gradient(#ffe6a1, #efa947);
+  box-shadow:
+    inset 0 0 0 1px #ffefb5,
+    0 3px 0 #94502d;
+  color: #412a13;
+  min-height: 2.82em;
+  font-size: 1.13em;
+}
+.sv-meter {
+  pointer-events: none;
+  position: absolute;
+  top: calc(36px + 1.38em);
+  left: 3.2%;
+  width: 93.6%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.36em;
+}
+.sv-meter > div {
+  width: 100%;
+  display: flex;
+  gap: 0.5em;
+  align-items: center;
+  font-size: 0.8em;
+  font-weight: 800;
+  text-shadow: 0 1px 3px #010e1a;
+}
+.sv-meter span {
+  flex: 1;
+  height: 0.7em;
+  background: #0d242b9e;
+  border: 1px solid #ffd99287;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.sv-meter span i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #dca953, #fff497);
+  border-radius: 8px;
+}
+.sv-meter > div + div i {
+  background: #fe8965;
+}
+.sv-meter strong,
+.sv-meter em {
+  font-style: normal;
+  text-align: center;
+  text-shadow: 0 1px 2px #12191c;
+  color: #fcebc3;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 0.3em 1em;
+  background: linear-gradient(90deg, transparent, #081c2291 20% 80%, transparent);
+  border-radius: 6px;
+}
+.sv-meter em {
+  background: none;
+  font-size: 1.13em;
+  color: #ffc56b;
+}
+.sv-equipment {
+  position: absolute;
+  bottom: 1em;
+  left: 0;
+  width: 100%;
+  justify-content: center;
+  gap: 0.4em;
+  pointer-events: none;
+}
+.sv-equipment button {
+  flex-direction: column;
+  gap: 1px;
+  font-size: 0.73em;
+  padding: 0.5em 0.81em;
+  background: #092d2ac9;
+  color: var(--ink);
+  border-color: var(--ink);
+  pointer-events: auto;
+  min-width: 5.6em;
+}
+.sv-equipment button svg {
+  width: 1.6em;
+  height: 1.6em;
+}
+.sv-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #051f22b5;
+  z-index: 5;
+  padding: 0.5em;
+  min-height: 0;
+}
+.sv-cover section {
+  width: min(94%, 520px);
+  background: linear-gradient(120deg, #235041, #0c2a2b);
+  border: 1px solid #f9e4a277;
+  padding: 1em;
+  overflow-y: auto;
+  border-radius: 1.4em;
+  box-shadow: 0 8px 30px #02141492;
+  max-height: 92dvh;
+}
+.sv-cover h2 {
+  font-size: 1.35em;
+  margin: 0.16em 0;
+}
+.sv-cover .sv-guide header {
+  position: sticky;
+  top: -1.05em;
+  background: #194035;
+  padding: 0.28em 0 0.45em;
+}
+.sv-cover p {
+  line-height: 1.5;
+  font-size: 0.86em;
+  margin: 0.55em 0;
+}
+.sv-cover .sv-guide div {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.88em;
+  border-top: 1px solid #ffe8af33;
+  padding: 0.53em 0.2em;
+  gap: 0.17em;
+}
+.sv-rest button,
+.sv-draft > button {
+  width: 100%;
+  margin: 0.6em auto 0;
+}
+.sv-draft > button {
+  color: #143b34;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  padding: 0.86em 0.66em;
+  background: #fff5d8;
+  border-left: 0.54em solid var(--ink);
+}
+.sv-draft > button > svg:first-child {
+  width: 1.82em;
+  height: 1.82em;
+}
+.sv-draft > button em {
+  display: inline-block;
+  background: #ead3a0;
+  padding: 1px 0.45em;
+  border-radius: 6px;
+  font-size: 0.78em;
+  font-weight: 800;
+}
+.sv-draft > button[data-up='true'] {
+  background: linear-gradient(110deg, #fff8be, #ffb459);
+  box-shadow: 0 0 14px #ffc35588;
+}
+.sv-draft footer button {
+  margin: 1em auto 0.1em;
+  font-size: 0.89em;
+}
+@media (orientation: landscape) {
+  .sv-screen {
+    width: 100%;
+  }
+  .sv-shell:not([data-running='true']) .sv-start {
+    flex-direction: row;
+    align-items: center;
+    background-size: cover;
+    background-position: center;
+  }
+  .sv-hero {
+    min-width: 0;
+    height: 94%;
+    justify-content: end;
+  }
+  .sv-start section {
+    width: 52%;
+    height: 100%;
+    overflow-y: auto;
+    padding: 3.6em 1em 0.7em;
+    gap: 0.38em;
+    border-radius: 0;
+    justify-content: center;
+  }
+  .sv-start section header {
+    display: none;
+  }
+  .sv-start section button {
+    min-height: 30px;
+  }
+  .sv-screen .sv-hud {
+    justify-content: flex-end;
+  }
+  .sv-hud > b:first-of-type {
+    margin-right: auto;
+  }
+  .sv-meter {
+    top: 3.7em;
+  }
+  .sv-equipment {
+    justify-content: flex-end;
+    bottom: 5px;
+    right: 5px;
+    left: auto;
+  }
+  .sv-cover section {
+    width: min(86vw, 650px);
+  }
+  .sv-draft > button {
+    padding: 0.45em 0.72em;
+  }
+  .sv-draft footer button {
+    margin: 0.5em auto;
+  }
+}
+@media (max-height: 650px) and (orientation: portrait) {
+  .sv-start section {
+    gap: 0.45em;
+    padding: 0.82em;
+  }
+  .sv-hero h1 {
+    font-size: 2.1em;
+  }
+  .sv-shell .sv-captain {
+    padding: 0.35em 0.7em;
+  }
+}
+
+.sv-meter .sv-earned {
+  color: #ffdc81;
+  font-variant-numeric: tabular-nums;
+  padding: 0 0.25em;
+  white-space: nowrap;
+}

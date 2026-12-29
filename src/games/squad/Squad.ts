@@ -28,7 +28,8 @@ import {
 import { formation, groundY, pointerX, screenX } from './projection';
 import { convoyHull, nextWave, reportWave, type Pace } from './director';
 import { responseDuration, responseFor, type Response } from './plumage';
-import { activePins, cooldown, type Sigil } from './signals';
+import { habitatLink, habitatSkills, riskFork, nextGuide } from './tactics';
+import { activePins, signature, cooldown, type Sigil } from './signals';
 import {
   flankRate,
   toolShare,
@@ -41,7 +42,7 @@ import {
 } from './mounts';
 import { baseArmor, baseAttack, challenges, deliver, depart, type Departure } from './station';
 import { drawBridge } from './bridge';
-import { birds, leaders, speciesNames } from '../birds/species';
+import { birds, findHabitat, speciesNames } from '../birds/species';
 import { birdArts, randomBird, accents } from '../birds/skills';
 import {
   chapters,
@@ -201,7 +202,16 @@ export class Squad extends ArcadeScene {
   guide = -1;
   phase: 'draft' | 'route' = 'draft';
   wings: number[] = [];
-  ranks: number[] = birds.map(() => 1);
+  ranks: number[] = speciesNames.map(() => 1);
+  allies: number[] = [];
+  fieldPins: number[] = [];
+  nextLink = 2;
+  detour = 0;
+  escort = false;
+  private activeRank(base:number) {
+    return Math.max(this.ranks[base], ...this.team.filter(n=>birdArts[n].base===base).map(n=>this.ranks[n]));
+  }
+  get link() { return habitatLink([...this.team,this.guide]); }
   timers = [0.22, 4.8, 7.4, 5.3];
   reachGlow = 0;
   aimGlow = 0;
@@ -339,8 +349,11 @@ export class Squad extends ArcadeScene {
   get team() {
     return [this.leader, ...this.wings];
   }
+  private hasTechnique(base: number) {
+    return birdArts[this.leader].base === base || this.wings.some(id=>birdArts[id].base === base);
+  }
   private squadHas(a: number, b: number) {
-    return (this.leader === a || this.wings.includes(a)) && (this.leader === b || this.wings.includes(b));
+    return this.hasTechnique(a) && this.hasTechnique(b);
   }
   private checkpoint(checkpoint: MigrationSave['checkpoint']) {
     if (!this.campaign || !this.storage || this.settling || this.result) return;
@@ -357,6 +370,11 @@ export class Squad extends ArcadeScene {
       leader: this.leader,
       gun: this.gunIndex,
       flight: this.team,
+      allies: [...this.allies],
+      fieldPins: [...this.fieldPins],
+      escort: this.escort,
+      nextLink: this.nextLink,
+      detour: this.detour,
       ranks: [...this.ranks],
       freed: [...this.freed],
       released: [...this.released],
@@ -399,7 +417,13 @@ export class Squad extends ArcadeScene {
     this.leader = s.leader;
     this.gunIndex = s.gun;
     this.wings = s.flight.slice(1);
-    this.ranks = [...s.ranks];
+    this.ranks = speciesNames.map((_,i)=>s.ranks[i] ?? 1);
+    this.allies = [...(s.allies ?? [])];
+    this.fieldPins = [...(s.fieldPins ?? [])];
+    this.sigils.push(...this.fieldPins.map(id=>signature(id,3)));
+    this.escort = !!s.escort;
+    this.detour = s.detour ?? 0;
+    this.nextLink = s.nextLink ?? 2;
     this.freed = [...s.freed];
     this.released = [...s.released];
     this.rescueOrder = [...s.order];
@@ -458,11 +482,13 @@ export class Squad extends ArcadeScene {
     rescued?: (id: number) => void,
     private readonly previousRescues: readonly number[] = [],
     private readonly storage?: FlightStorage,
+    opening?:{leader:number;guide:number},
   ) {
     super(setup);
     this.rescued = rescued;
     this.campaign = !!storage;
-    this.guide = randomBird(this.random, [], 12);
+    this.leader=opening?.leader??0;
+    this.guide=opening?.guide??randomBird(this.random, [this.leader], 12);
     this.stats.armor = [5, 3, 2, 2, 1][this.level];
     this.equip();
   }
@@ -581,10 +607,11 @@ export class Squad extends ArcadeScene {
   }
   get speedBonus() {
     return (
+      (this.detour > 0 ? 0.8 : 1) *
       (1 + (this.voice.speed ?? 0)) *
       (1 + this.heat * 0.94) *
       (this.overdrive > 0 ? 1.72 : 1) *
-      (this.song > 0 ? 1.5 + 0.1 * (this.ranks[1] - 1) : 1)
+      (this.song > 0 ? 1.5 + 0.1 * (this.activeRank(1) - 1) : 1)
     );
   }
   previewReach(g: Gate) {
@@ -644,6 +671,12 @@ export class Squad extends ArcadeScene {
       route: this.track,
       guide: this.guide,
       team: this.team,
+      allies: this.allies,
+      fieldPins: this.fieldPins,
+      link: this.link,
+      nextLink: this.nextLink,
+      detour: this.detour,
+      escort: this.escort,
       timers: this.timers.map((t) => t * (1 - (this.mods.wingbeat ?? 0) * 0.18)),
       ranks: this.ranks.slice(),
       reach: this.reach,
@@ -745,7 +778,7 @@ export class Squad extends ArcadeScene {
     } else {
       this.ranks[cage.id] = Math.min(rankCap, this.ranks[cage.id] + 1);
     }
-    if (cage.id !== this.leader && !this.wings.includes(cage.id) && this.wings.length < 2) {
+    if (cage.id !== this.leader && cage.id!==this.guide && !this.wings.includes(cage.id) && this.wings.length < 2) {
       this.wings.push(cage.id);
       this.timers[this.wings.length] = this.wings.length === 1 ? 4.2 : 6.2;
     }
@@ -757,13 +790,16 @@ export class Squad extends ArcadeScene {
       this.tipFor(speciesNames[cage.id] + '护送 · 护盾 +' + (this.chapter === 0 ? 3 : 2), 1.35, '#acf9f1');
     }
     this.flight = { ...cage, age: 0 };
-    this.score += 350 + this.freed.length * 40;
+    const rescueScore = 350 + this.freed.length * 40;
+    this.score += rescueScore;
     this.grantEnergy(6);
     const x = screenX(this.w, cage.x, cage.z),
       y = groundY(cage.z);
     this.burst(x, y - 28, '#ffdf66', 23, 154);
     this.ring(x, y - 28, '#ffec99', 74);
+    this.text('+'+rescueScore, clamp(x,36,this.w-36), y-42, '#ffe278', 19);
     this.impact(3.6);
+    if (!this.reduced) this.hitHold = 0.06;
     this.sound('discovery', cage.id);
     this.call(cage.id, repeat ? '进阶' : '放飞');
     this.signal(4);
@@ -857,7 +893,7 @@ export class Squad extends ArcadeScene {
     if (effective !== null) this.lastBird = effective;
     const bird = birds[art.base];
     const subject = effective ?? art.base;
-    const rank = this.ranks[art.base] ?? 1;
+    const rank = this.ranks[id] ?? 1;
     const lv = rank - 1;
     const color = bird.color;
     const echo = art.base === 2 && effective !== null;
@@ -941,7 +977,7 @@ export class Squad extends ArcadeScene {
       case 'gift':
         this.energy = Math.min(this.overdrive > 0 ? 72 : 100, this.energy + 60 + lv * 12);
         if (lv) this.timers = this.timers.map((t) => Math.max(0, t - 0.65 * lv));
-        if (this.team.includes(8) && this.team.length === 3) {
+        if (this.hasTechnique(8) && this.team.length === 3) {
           this.stats = addStats(this.stats, { armor: 2 });
           this.chorus('喜鹊报春 · 护盾 +2');
         }
@@ -986,12 +1022,12 @@ export class Squad extends ArcadeScene {
     if (this.wakes.length > 4) this.wakes.shift();
   }
   get statusSpeed() {
-    return this.still > 0 ? 0 : this.slow > 0 ? 0.45 - (this.ranks[5] - 1) * 0.07 : 1;
+    return this.still > 0 ? 0 : this.slow > 0 ? 0.45 - (this.activeRank(5) - 1) * 0.07 : 1;
   }
   get bonusPellets() {
     return (
       (this.voice.extra ?? 0) +
-      (this.fan > 0 ? 2 + this.ranks[9] - 1 : 0) +
+      (this.fan > 0 ? 2 + this.activeRank(9) - 1 : 0) +
       Number(this.barrage > 0) +
       Number(this.song > 0 && !!this.mods.hymn)
     );
@@ -1016,6 +1052,32 @@ export class Squad extends ArcadeScene {
       this[k] = Math.max(0, this[k] - dt);
     if (this.callout && (this.callout.life -= dt) <= 0) this.callout = null;
     if (this.flight && (this.flight.age += dt) > 0.81) this.flight = null;
+    this.detour = Math.max(0, this.detour-dt);
+    const h = this.link;
+    if (h>=0 && this.finishBoss < 0 && (this.nextLink-=dt)<=0) {
+      this.nextLink = 8;
+      const [name,desc] = habitatSkills[h];
+      this.chorus(name+' · '+desc);
+      this.sound('flock',this.leader);
+      this.pulses.push({x:this.x,z:1,age:0,radius:20,color:['#92edff','#f5ed82','#ade0ff','#ff946e','#6cf4cd','#f8ae45'][h]});
+      this.ring(screenX(this.w,this.x,0),380,'#ffdf88',118);
+      if(h===0) {
+        this.stats=addStats(this.stats,{armor:2});
+        for(const enemy of this.enemies) if(!enemy.boss && enemy.z<24) enemy.z+=9;
+      } else if(h===1) {
+        this.song=Math.max(3.2,this.song);
+        this.timers=this.timers.map(t=>t-2);
+      } else if(h===2) {
+        this.still=Math.max(1.7,this.still);
+        this.surge(0.45);
+      } else if(h===3) {
+        this.fan=Math.max(4,this.fan);
+        this.plumeStorm(4);
+      } else if(h===4) {
+        this.safe=Math.max(2.1,this.safe);
+        this.grantEnergy(35);
+      } else this.surge(1.24,24);
+    }
     const speed = 1 / (1 - (this.mods.wingbeat ?? 0) * 0.18);
     for (let i = 0; i < 4; i++) this.timers[i] -= dt * speed;
     this.leaderTimer = this.timers[0] / speed;
@@ -1047,7 +1109,8 @@ export class Squad extends ArcadeScene {
     this.segmentT = 0;
     this.readyForBoss = false;
     this.placeCage();
-    this.gates = makeGates(this.cleared, this.stats, this.mods, this.random, this.gun);
+    this.gates = riskFork(this.cleared, this.stats,
+      makeGates(this.cleared, this.stats, this.mods, this.random, this.gun), this.random);
     this.type = this.cleared === 0 ? 0 : Math.floor(this.random() * Math.min(4, this.cleared + 1));
     this.direction = this.random() < 0.5 ? -1 : 1;
     if (this.track >= 0) this.type = [3, 2, 1][this.track];
@@ -1332,6 +1395,20 @@ export class Squad extends ArcadeScene {
   }
   private cross() {
     const pick = this.selected;
+    let escortScore = 0;
+    if (this.escort) {
+      this.escort = false;
+      if (pick !== -1 && this.costs === 0) {
+        escortScore = 1000;
+        const before = this.ranks[this.leader];
+        this.ranks[this.leader] = Math.min(rankCap,before+2);
+        const overflow = Math.max(0,before+2-rankCap);
+        if (overflow) this.grantEnergy(30*overflow);
+        this.chorus('幼鸟归巢 · 领队 '+before+'→'+this.ranks[this.leader]+' 星'+(overflow?' · 充能 +'+30*overflow:''));
+        this.echoQueue = [this.leader,this.leader];
+        this.chainTime = 0.12;
+      } else this.chorus('护送中断 · 未获强化');
+    }
     const oldPower = this.basePower;
     this.pace = reportWave(
       this.pace,
@@ -1350,6 +1427,27 @@ export class Squad extends ArcadeScene {
       return;
     }
     const gate = this.gates![pick];
+    if (gate.kind === 'mystery') {
+      const id = randomBird(this.random,this.sigils.map(p=>p.id),12);
+      this.fieldPins = [...this.fieldPins,id];
+      const pin = signature(id,3);
+      this.sigils.push(pin);
+      this.queuedSigils.push(pin);
+      this.lastSignal[id] = this.time;
+      this.chorus('三星信物 · '+speciesNames[id]+' · '+pin.when+pin.move);
+    } else if (gate.kind === 'escort') {
+      this.escort = true;
+      this.chorus('护送幼鸟 · 下道门前保持无伤');
+    } else if (gate.kind === 'rescue') {
+      const avoid = [...this.team,this.guide,...this.released,...this.allies];
+      const pool = birdArts.filter(a=>a.id>=12 && !avoid.includes(a.id) && findHabitat(a.id)===findHabitat(this.leader));
+      const id = pool.length ? pool[Math.floor(this.random()*pool.length)].id : randomBird(this.random,avoid,12);
+      this.allies = [...this.allies,id];
+      this.detour = 6;
+      this.sound('discovery',id);
+      this.call(id,'拆笼');
+      this.chorus(speciesNames[id]+'入候补 · 火力 −20% 6秒');
+    }
     const previous = this.stats.count;
     if (gate.kind === 'range') this.reachGlow = 1.3;
     if (gate.kind === 'charge') {
@@ -1365,7 +1463,8 @@ export class Squad extends ArcadeScene {
     this.cleared++;
     this.gates = null;
     this.progress = this.cleared / this.length;
-    this.score += 160 + this.cleared * 26;
+    const gateScore = 160 + this.cleared * 26 + escortScore + (gate.kind === 'rescue' ? 500 : 0);
+    this.score += gateScore;
     this.report();
     this.equip();
     const scale = gate.factor ?? gate.burst ?? (gate.value.startsWith('×') ? Number(gate.value.slice(1)) : 1);
@@ -1392,6 +1491,7 @@ export class Squad extends ArcadeScene {
     const x = screenX(this.w, this.x, 0);
     this.burst(x, 391, '#55f9ff', 26, 199);
     this.ring(x, 400, '#ffe04b', 71);
+    this.text((escortScore ? '护送成功 ' : gate.kind === 'rescue' ? '拆笼 ' : '')+'+'+gateScore, clamp(x,80,this.w-80), 346, '#ffe278', 20);
     if (this.stats.count > previous) this.muzzle = [];
     this.readyForBoss = this.cleared % sectorLength === 0;
   }
@@ -1400,11 +1500,11 @@ export class Squad extends ArcadeScene {
     if (id.startsWith('rank-')) {
       const bird = Number(id.slice(5)),
         n = this.ranks[bird];
-      const b = birds[bird];
+      const b = birdArts[bird];
       return {
         id,
         title: b.name + ' ' + n + ' → ' + (n + 1) + ' 星',
-        text: rankText(bird, n) + ' → ' + rankText(bird, n + 1) + '。' + birdRanks[bird] + '。',
+        text: rankText(bird, n) + ' → ' + rankText(bird, n + 1) + '。' + birdRanks[b.base] + '。',
         color: b.color,
       };
     }
@@ -1426,9 +1526,9 @@ export class Squad extends ArcadeScene {
     }
     const eligible = perkPool(this.gun, this.stats, this.mods).filter(
       (id) =>
-        (id !== 'winter' || this.team.some((i) => [0, 5].includes(i))) &&
-        (id !== 'hymn' || this.team.includes(1)) &&
-        (id !== 'mimic' || this.team.includes(2)) &&
+        (id !== 'winter' || this.hasTechnique(0) || this.hasTechnique(5)) &&
+        (id !== 'hymn' || this.hasTechnique(1)) &&
+        (id !== 'mimic' || this.hasTechnique(2)) &&
         (id !== 'keeper' || this.cleared < this.length - 2),
     );
     const ranks = this.team.filter((id) => this.ranks[id] < rankCap).map(rankId);
@@ -1476,8 +1576,8 @@ export class Squad extends ArcadeScene {
         return;
       }
       if (id === 'guide') {
-        this.guide = randomBird(this.random, [this.guide], 12);
-        this.sound('bird', this.guide % 3);
+        this.guide = randomBird(this.random, [this.guide,this.leader], 12);
+        this.sound('bird', birdArts[this.guide].base);
         return;
       }
     }
@@ -1489,22 +1589,32 @@ export class Squad extends ArcadeScene {
         !Number.isInteger(slot) ||
         slot < 0 ||
         slot > 1 ||
-        slot >= this.wings.length ||
-        !this.freed.includes(bird) ||
+        slot > this.wings.length ||
+        !(this.freed.includes(bird) || this.released.includes(bird) || this.allies.includes(bird)) ||
+        bird === this.guide ||
         this.team.includes(bird)
       )
         return;
       this.wings[slot] = bird;
       this.timers[1 + slot] = Math.max(1.1, this.timers[1 + slot]);
-      this.chorus(teamLinks(this.team)[0]?.name ?? speciesNames[bird] + '入队');
+      this.chorus(teamLinks(this.team,this.guide)[0]?.name ?? speciesNames[bird] + '入队');
       if (this.stage === 'choice') this.checkpoint(this.phase);
+      return;
+    }
+    if (this.stage === 'ready' && id.startsWith('guide-')) {
+      const n = +id.slice(6);
+      if (Number.isInteger(n) && n!==this.leader && birdArts[n]) {
+        this.guide=n;
+        this.sound('bird',birdArts[n].base);
+      }
       return;
     }
     if (this.stage === 'ready' && id.startsWith('bird-')) {
       const n = Number(id.slice(5));
-      if (Number.isInteger(n) && n >= 0 && n < leaders.length) {
-        this.leader = n;
-        this.sound('bird', n);
+      if (Number.isInteger(n) && n >= 0 && n < birdArts.length) {
+        if(n===this.guide)this.guide=this.leader;
+        this.leader=n;
+        this.sound('bird', birdArts[n].base);
       }
       return;
     }
@@ -1535,7 +1645,7 @@ export class Squad extends ArcadeScene {
         this.echoQueue = [...this.team];
         this.chainTime = 0.05;
       }
-      if (this.guide >= 12) this.call(this.guide, '群飞');
+      if (this.guide >= 0) this.call(this.guide, '群飞');
       else if (this.freed.length) this.call(this.freed[this.freed.length - 1]);
       for (const enemy of this.enemies)
         if (enemy.z < 12 + this.bond(7) * 2 && !enemy.boss) this.damage(enemy, enemy.max * 1.05);
@@ -1547,7 +1657,9 @@ export class Squad extends ArcadeScene {
       const i = Number(id.slice(6));
       if (!Number.isInteger(i) || i < 0 || i >= this.lastFlock.length) return;
       this.track = i % 3;
-      this.guide = this.lastFlock[i];
+      const chosen = this.lastFlock[i];
+      // The route is always available, even if its bird is already deployed.
+      this.guide = nextGuide(chosen,this.team,this.lastFlock,this.guide);
       this.guideOnArrival = true;
       this.stats = addStats(
         this.stats,
@@ -1557,7 +1669,7 @@ export class Squad extends ArcadeScene {
           { count: 2 },
         ][this.track],
       );
-      this.sound('bird', this.guide % 3);
+      this.sound('bird', birdArts[this.guide].base);
       this.nextDistrict();
       this.tipFor(tracks[this.track].name + ' · ' + tracks[this.track].risk, 1.76, '#ffef9b');
       return;
@@ -1618,6 +1730,7 @@ export class Squad extends ArcadeScene {
     this.safe =
       [0.39, 0.31, 0.245, 0.223, 0.2][this.level] + 0.09 * this.bond(5) + (this.stats.count <= 5 ? 0.2 : 0);
     this.costs += cost;
+    if (this.escort) { this.escort=false; this.chorus('护送中断 · 幼鸟已回站'); }
     this.signal(6);
     if (!this.voice.wind) this.heat = 0;
     this.armorFlash = 0.36;
@@ -1762,9 +1875,12 @@ export class Squad extends ArcadeScene {
     this.comboHold = 1.11;
     if (this.combo % 24 === 0) this.signal(8);
     if (target.type === 8 || target.type === 2) this.signal(11);
-    this.score +=
+    const defeatScore =
       (target.boss ? (this.district + 1) * 1000 : target.type === 2 ? 98 : 40) +
       Math.min(100, this.combo * 2);
+    this.score += defeatScore;
+    if (target.boss || (target.type === 2 && this.combo % 3 === 0))
+      this.text('+'+(defeatScore + (target.boss ? flockBonus : 0)), clamp(x,42,this.w-42),y-34,'#ffe278',target.boss ? 22 : 15);
     this.grantEnergy(target.boss ? 28 : target.type === 2 ? 2.2 : 0.92);
     this.burst(
       x,
@@ -1898,7 +2014,7 @@ export class Squad extends ArcadeScene {
         pierce:
           kit.pierce +
           (voice.pierce ?? 0) +
-          (this.drill > 0 ? 1 + this.ranks[4] : 0) +
+          (this.drill > 0 ? 1 + this.activeRank(4) : 0) +
           (this.fan > 0 && this.squadHas(3, 9) ? 2 : 0),
         critical,
       });

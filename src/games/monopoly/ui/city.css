@@ -529,3 +529,24 @@ html[data-power='oled-eco'] .city-center {
 .city .dice-heading span {
   white-space: nowrap;
 }
+
+.city .lake-entry,.city .lake-care button{display:flex;justify-content:center;align-items:center;width:100%;min-height:30px;background:#ffda8c;color:#493117;border-radius:11px;border:1px solid #fff4ce;font-size:clamp(10px,1.42vw,16px);font-weight:850}
+.city .lake-care{flex:1;min-height:0;max-height:45%;display:flex;flex-direction:column;justify-content:space-evenly;align-items:center;gap:3px;padding:4px;border-radius:12px;background:#0c392fca;color:#fff9cf;overflow-y:auto}
+.city .lake-care button:disabled{opacity:.55}
+.city .lake-care b{font-size:1.05em;color:#ffdf84}
+.city .lake-care progress{width:90%;height:10px;accent-color:#90e9a3;flex-shrink:0}
+.city .lake-care small{font-size:.84em;line-height:1.52}
+.city .lake-dev{background:url('/art/rivals.webp') right top/300% 200%;border-radius:50%;border:2px solid #e68370;width:var(--control);aspect-ratio:1;display:block}
+.city-pawn .lake-dev{width:100%}
+
+.city .lake-care{flex:1.68;justify-content:center;gap:.31em}
+.city .lake-care small{line-height:1.32}
+.city .lake-care button{padding:.2em}
+@media(max-height:360px){
+ .city .lake-care{flex:1.94;gap:2px}
+ .city .lake-care small{font-size:10px;line-height:1.12}
+ .city .lake-care b{font-size:.95em}
+ .city .lake-care button{min-height:26px}
+ .city .lake-entry{min-height:25px}
+ .city .dice-player{padding-block:1px}
+}

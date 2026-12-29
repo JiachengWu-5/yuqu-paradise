@@ -2,6 +2,8 @@ import { speciesNames } from './species';
 import { readGuide } from '../squad/birds';
 
 export const sources = {
+  survivor: '护林幸存者',
+  rookery: '百鸟布阵',
   squad: '护羽行动',
   ranger: '羽林远征',
   trio: '鸟了个鸟',

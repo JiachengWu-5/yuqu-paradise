@@ -82,7 +82,7 @@ export function makeFeedback(settings: () => AppSettings) {
         break;
     }
     // Continuous small impacts shouldn't mask the warning and gate vibrations.
-    const pattern = power < 1 && (cue === 'boom' || cue === 'hurt') ? undefined : haptics[cue];
+    const pattern = cue==='pop'&&power>=5&&power%5===0?'milestone':cue==='flock'?'pact':power < 1 && (cue === 'boom' || cue === 'hurt') ? undefined : haptics[cue];
     if (pattern && hapticsEnabled && now - vibration > (pattern === 'tap' ? 115 : 52)) {
       triggerHapticPattern(pattern, hapticsEnabled, powerMode);
       vibration = now;

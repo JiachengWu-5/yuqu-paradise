@@ -262,7 +262,7 @@ export function MonopolyBoard({
                 } as CSSProperties
               }
             >
-              <Avatar seat={id} />
+              {state.lake&&id===1?<i className="lake-dev" aria-label="开发商"/>:<Avatar seat={id} bird={state.players[id].bird}/>}
             </div>
           );
         })}

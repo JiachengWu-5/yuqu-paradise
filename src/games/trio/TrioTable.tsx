@@ -1,3 +1,4 @@
+import { badge,openingRng,recordDaily } from '../../platform/daily';
 import { observe } from '../birds/journal';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
@@ -27,8 +28,8 @@ const levels = Object.keys(fields) as Level[];
 type Flight = { key: number; id: number; triple: boolean; style: CSSProperties };
 const tips = ['选无遮挡的亮牌', '相同的三只一起放飞', '槽里最多暂留六只'];
 export function TrioTable(props: MiniGameProps & { best: number }) {
-  const { settings, best, onGameReward, onExitToLobby } = props;
-  const [board, setBoard] = useState(() => deal(settings.difficulty));
+  const { daily,settings, best, onGameReward, onExitToLobby } = props;
+  const [board, setBoard] = useState(() => deal(daily?(daily.hard?'hard':'easy'):settings.difficulty,openingRng('trio',daily)));
   const [note, notify] = useState('点击亮牌，集齐三只');
   const [shine, light] = useState(-1);
   const [denied, deny] = useState(-1);
@@ -67,18 +68,19 @@ export function TrioTable(props: MiniGameProps & { best: number }) {
     if (!done) return;
     if (!paid.current) {
       paid.current = true;
+      recordDaily('trio',daily?.day,true,board.score, level==='hard');
       onGameReward(true, board.score, coins);
       soundEngine.playWin();
       triggerHapticPattern('hu_win', settings.hapticsEnabled, settings.powerMode);
     }
     const t = window.setTimeout(() => settle(true), calm ? 180 : 770);
     return () => window.clearTimeout(t);
-  }, [done, board.score, onGameReward, coins, settings, calm]);
+  }, [done, board.score, onGameReward, coins, settings, calm, level, daily?.day]);
   function reset(d: Level) {
     history.current = [];
     paid.current = false;
     notify('点击亮牌，集齐三只');
-    setBoard(deal(d));
+    setBoard(deal(d,openingRng('trio',daily)));
     setFlash(null);
     deny(-1);
     light(-1);
@@ -182,7 +184,7 @@ export function TrioTable(props: MiniGameProps & { best: number }) {
         <GameBar {...props}>
           <strong>
             <Bird />
-            鸟了个鸟
+            {daily?badge(daily):'鸟了个鸟'}
           </strong>
           <span className="tr-score" key={board.score}>
             {board.score.toLocaleString()} 分
@@ -203,7 +205,7 @@ export function TrioTable(props: MiniGameProps & { best: number }) {
               {levels.map((key, index) => (
                 <button
                   key={key}
-                  aria-pressed={key === level}
+                  disabled={!!daily && key!==level} aria-pressed={key === level}
                   onClick={() => {
                     if (key !== level) request(key);
                   }}
@@ -355,7 +357,7 @@ export function TrioTable(props: MiniGameProps & { best: number }) {
           best={best}
           summary={field.name + ' · 放飞 ' + board.tiles.length + ' 只鸟'}
           onExit={onExitToLobby}
-          onReplay={() => reset(levels[(tier + 1) % 3])}
+          onReplay={() => reset(daily?level:levels[(tier + 1) % 3])}
           action={tier < 2 ? '下一关' : '再来一轮'}
         />
       )}

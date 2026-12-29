@@ -13,7 +13,7 @@ import { UnoRulesModal } from './games/uno/ui/UnoRulesModal';
 import type { XqState } from './games/xiangqi/engine/types';
 import { useXiangqiGame } from './games/xiangqi/hooks/useXiangqiGame';
 import { XiangqiRulesModal } from './games/xiangqi/ui/XiangqiRulesModal';
-import { clearPatternTimers, initNativeMobile, setGameOrientation } from './platform/nativeBridge';
+import { clearPatternTimers, setHapticStrength, initNativeMobile, setGameOrientation } from './platform/nativeBridge';
 import { powerManager } from './platform/powerManager';
 import { soundEngine, type BgmTheme } from './platform/soundEngine';
 import {
@@ -30,6 +30,7 @@ import type { AppSettings, CheatSettings, GameId, PlayerStats } from './platform
 import { useGameBack } from './ui/useGameBack';
 import { AppleInstallModal } from './ui/AppleInstallModal';
 import { LobbyScreen, type Category } from './ui/LobbyScreen';
+import { rememberStart } from './platform/recent';
 import { SettingsModal } from './ui/SettingsModal';
 import { TrainerModal } from './ui/TrainerModal';
 import { readDemoParams, type ActiveGame } from './ui/demoParams';
@@ -51,6 +52,10 @@ const MeadowTable = lazy(() =>
 const PlumpTable = lazy(() =>
   import('./games/plump/PlumpTable').then((m) => ({ default: m.PlumpTable })),
 );
+const Practice = lazy(() => import('./games/practice/Practice'));
+const Survivor = lazy(() => import('./games/survivor/Survivor').then(m=>({default:m.Survivor})));
+const RookeryTable = lazy(() => import('./games/rookery/Rookery').then(m=>({default:m.RookeryTable})));
+const ChessTable = lazy(() => import('./games/chess/ChessTable').then(m=>({default:m.ChessTable})));
 const ArkTable = lazy(() => import('./games/arkbirds/ArkTable').then((m) => ({ default: m.ArkTable })));
 const ArcadeTable = lazy(() =>
   import('./games/arcade/ArcadeTable').then((m) => ({ default: m.ArcadeTable })),
@@ -78,12 +83,12 @@ const XiangqiTable = lazy(() =>
 );
 
 function gameToBgm(g: ActiveGame): BgmTheme {
-  if (g === 'blaster' || g === 'uno' || g === 'arkbirds') return 'orbit';
-  if (g === 'squad' || g === 'flap' || g === 'slice' || g === 'ludo' || g === 'meadow') return 'flight';
+  if (g === 'blaster' || g === 'uno' || g === 'arkbirds' || g === 'rookery') return 'orbit';
+  if (g === 'squad' || g==='survivor' || g === 'flap' || g === 'slice' || g === 'ludo' || g === 'meadow') return 'flight';
   if (
     g === 'redfive' ||
     g === 'ranger' ||
-    g === 'xiangqi' ||
+    g === 'xiangqi' || g==='chess' ||
     g === 'mahjong' ||
     g === 'spider' ||
     g === 'trio' ||
@@ -248,8 +253,10 @@ function XiangqiSession(props: SessionProps & { onMatchFinished: (s: XqState) =>
 
 export function App() {
   const [demoInit] = useState(() => readDemoParams());
+  const [practice,openPractice]=useState<import('./games/practice/progress').Study>();
   const [category, setCategory] = useState<Category>('all');
   const [activeGame, setActiveGame] = useState<ActiveGame>(demoInit.game);
+  const [daily,setDaily]=useState<import('./platform/daily').Challenge>();
   const [focusBird, setFocusBird] = useState<number>();
   const [mjStartTutorial, setMjStartTutorial] = useState(demoInit.coach);
   const [settings, setSettings] = useState<AppSettings>(() => {
@@ -297,14 +304,18 @@ export function App() {
 
   useEffect(() => {
     powerManager.setPowerMode(settings.powerMode);
-    if (!settings.hapticsEnabled || settings.powerMode !== 'standard') clearPatternTimers();
+    setHapticStrength(settings.hapticStrength);
     soundEngine.setEnabled(settings.soundEnabled);
     soundEngine.setBgmEnabled(settings.bgmEnabled);
     saveSettings(settings);
   }, [settings]);
 
   useEffect(() => {
-    void setGameOrientation(activeGame === 'squad');
+    if (!settings.hapticsEnabled || settings.powerMode !== 'standard') clearPatternTimers();
+  }, [settings.hapticsEnabled, settings.powerMode]);
+
+  useEffect(() => {
+    void setGameOrientation(activeGame === 'squad' || activeGame === 'survivor');
     soundEngine.stopCall();
     soundEngine.setBgmTheme(gameToBgm(activeGame));
     return clearPatternTimers;
@@ -334,7 +345,7 @@ export function App() {
   }, []);
 
   const handleArcadeReward = useCallback(
-    (game: GameId, won: boolean, score: number, deltaCoins: number, awayPoints?: number) => {
+    (game: GameId, won: boolean, score: number, deltaCoins: number, awayPoints?: number, draw?:boolean) => {
       setStats((prev) =>
         recordMatchStats(prev, {
           id: Date.now(),
@@ -344,7 +355,7 @@ export function App() {
           won,
           netDelta: deltaCoins,
           score,
-          awayPoints,
+          awayPoints, draw,
           multiplier: settings.cheats.multiplierBoost,
           difficulty: settings.difficulty,
         }),
@@ -449,13 +460,15 @@ export function App() {
     settingsOpen ||
     trainerOpen ||
     !!rulesGame ||
-    (activeGame !== 'squad' && isPortrait && !portraitDismissed);
+    (activeGame !== 'squad' && activeGame !== 'survivor' && isPortrait && !portraitDismissed);
 
   return (
     <GameStreakContext.Provider value={activeGame === 'lobby' ? null : stats.arcadeStats?.[activeGame]}>
       <div className="app-shell" data-game={activeGame}>
-        {activeGame === 'lobby' && (
+        {activeGame === 'lobby' && practice && <Practice game={practice} close={()=>openPractice(undefined)}/>}
+        {activeGame === 'lobby' && !practice && (
           <LobbyScreen
+            onPractice={openPractice}
             category={category}
             setCategory={setCategory}
             settings={settings}
@@ -464,7 +477,8 @@ export function App() {
             onStartGame={(g, opts) => {
               soundEngine.resumeIfNeeded();
               if (g === 'mahjong') setMjStartTutorial(Boolean(opts?.mjTutorial));
-              setFocusBird(opts?.focusBird);
+              setDaily(opts?.daily);setFocusBird(opts?.focusBird);
+              rememberStart(g);
               setActiveGame(g);
             }}
             onOpenRules={(g) => setRulesGame(g)}
@@ -550,6 +564,7 @@ export function App() {
 
         {activeGame === 'spider' && (
           <SpiderTable
+            daily={daily}
             settings={settings}
             balance={stats.balance}
             onExitToLobby={exitLobby}
@@ -575,6 +590,7 @@ export function App() {
         {activeGame === 'lianliankan' && (
           <LianliankanTable
             paused={paused}
+            daily={daily}
             settings={settings}
             balance={stats.balance}
             onExitToLobby={exitLobby}
@@ -646,6 +662,7 @@ export function App() {
         )}
         {activeGame === 'trio' && (
           <TrioTable
+            daily={daily}
             settings={settings}
             balance={stats.balance}
             best={stats.arcadeStats?.trio?.bestScore ?? 0}
@@ -680,6 +697,7 @@ export function App() {
         )}
         {activeGame === 'plump' && (
           <PlumpTable
+            daily={daily}
             settings={settings}
             balance={stats.balance}
             paused={paused}
@@ -690,6 +708,21 @@ export function App() {
             onOpenTrainer={() => setTrainerOpen(true)}
             cheatSignalRef={cheatSignalRef}
           />
+        )}
+        {activeGame === 'survivor' && (
+          <Survivor settings={settings} paused={paused} balance={stats.balance} onExitToLobby={exitLobby}
+            best={stats.arcadeStats?.survivor?.bestScore??0} onOpenSettings={()=>setSettingsOpen(true)} onOpenTrainer={()=>setTrainerOpen(true)}
+            onGameReward={(won,score,coins)=>handleArcadeReward('survivor',won,score,coins)}/>
+        )}
+        {activeGame === 'rookery' && (
+          <RookeryTable settings={settings} paused={paused} balance={stats.balance} onExitToLobby={exitLobby}
+            best={stats.arcadeStats?.rookery?.bestScore??0} onOpenSettings={()=>setSettingsOpen(true)} onOpenTrainer={()=>setTrainerOpen(true)}
+            onGameReward={(won,score,coins)=>handleArcadeReward('rookery',won,score,coins)}/>
+        )}
+        {activeGame === 'chess' && (
+          <ChessTable settings={settings} paused={paused} onExitToLobby={exitLobby}
+            onOpenSettings={()=>setSettingsOpen(true)} onOpenTrainer={()=>setTrainerOpen(true)}
+            reward={(won,draw,coins)=>handleArcadeReward('chess',won,coins,coins,undefined,draw)}/>
         )}
         {activeGame === 'arkbirds' && (
           <ArkTable
@@ -772,7 +805,7 @@ export function App() {
             </div>
           </div>
         )}
-        {isPortrait && activeGame !== 'squad' && activeGame !== 'lobby' && !portraitDismissed && (
+        {isPortrait && activeGame !== 'squad' && activeGame !== 'survivor' && activeGame !== 'lobby' && !portraitDismissed && (
           <div className="portrait-overlay">
             <div style={{ fontSize: 40 }} aria-hidden="true">
               📱↻

@@ -1,7 +1,7 @@
-import { birds } from '../birds/species';
+import { birdArts } from '../birds/skills';
 import { weapons } from './gear';
 
-// Each instrument has one response to each of the three playable leaders.
+// Control, tempo and echo are the three resonances for each instrument.
 // These short responses stack with the bird's own ability, not with themselves.
 const echoes = [
   ['霜喙', '穿透 +1', { pierce: 1 }],
@@ -40,11 +40,12 @@ export interface Response {
 }
 export const responseDuration = 3;
 export function responseFor(gun: number, lead: number): Response {
-  const [name, note, boost] = echoes[gun * 3 + lead];
+  const family = [0,1,2,1,1,0,0,0,2,1,2,2][birdArts[lead].base];
+  const [name, note, boost] = echoes[gun * 3 + family];
   return { name, note, ...boost };
 }
 export const motifs = ['大斑啄木鸟', '蓝孔雀', '普通翠鸟', '夜鹭', '八哥', '红耳鹎'] as const;
 export function resonance(gun: number, lead: number) {
   const effect = responseFor(gun, lead);
-  return birds[lead].name + ' × ' + weapons[gun].name + ' · ' + effect.name;
+  return birdArts[lead].name + ' × ' + weapons[gun].name + ' · ' + effect.name;
 }

@@ -1466,7 +1466,14 @@ function validBattle(r: Run, b: Battle) {
 }
 export function readRun(): Run | null {
   try {
-    const r: Run = JSON.parse(localStorage.getItem(saveKey) ?? 'null');
+    return restoreRun(JSON.parse(localStorage.getItem(saveKey) ?? 'null'));
+  } catch {
+    return null;
+  }
+}
+export function restoreRun(value: unknown): Run | null {
+  try {
+    const r = value as Run;
     // Old human leaders pass command to the species of their starting relic.
     // Only translate once, including the three avian slots introduced in 3.2.1.
     if (r && r.roster === undefined) {

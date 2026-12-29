@@ -1,3 +1,4 @@
+import { speciesNames } from '../../birds/species';
 /**
  * Wetland stewardship (湿地大亨) pure state machine.
  */
@@ -15,6 +16,7 @@ export type MonopolyPersonality = 'human' | 'aggressive' | 'builder' | 'trickste
 
 export interface MonopolyPlayer {
   readonly id: number;
+  readonly bird?: number;
   readonly name: string;
   readonly title: string;
   readonly color: string;
@@ -64,6 +66,7 @@ export interface MonopolyState {
   winnerId: number | null;
   matchId: number;
   season: SeasonId;
+  lake?: { restored:number; lastTurn:number };
 }
 
 export type SeasonId = '春' | '夏' | '秋' | '冬';
@@ -198,6 +201,36 @@ export function createMonopolyState(maxTurns = 40, matchId = 1): MonopolyState {
   };
 }
 
+export const LAKE_TARGET=90;
+export function lakeHealth(s:MonopolyState){
+  if(!s.lake)return 0;
+  let total=42+s.lake.restored-3*Math.floor(Math.min(s.turnNumber,25)/5);
+  for(const p of Object.values(s.properties)){
+    if(p.mortgaged || p.owner==null)continue;
+    total+=p.owner===0?6+4*p.level:-3-2*p.level;
+  }
+  return Math.min(100,Math.max(0,total));
+}
+export function createLakeDefense(matchId=1, bird=Math.floor(Math.random()*speciesNames.length)){
+  const s=createMonopolyState(25,matchId);
+  const me=s.players[0];
+  s.players=[{...me,bird,name:speciesNames[bird],items:{...me.items,demolish:2,remote_dice:2}},
+    {...s.players[1],name:'开发商',title:'违规填湖',personality:'aggressive'}];
+  s.lake={restored:0,lastTurn:0};
+  s.log=[s.lastEvent='护湖保卫战 · 25 回合内生态达 90，或让开发商破产'];
+  return s;
+}
+export function restoreWater(input:MonopolyState){
+  if(!input.lake || input.currentPlayer!==0 || input.turnPhase!=='pre_roll'
+    || input.lake.lastTurn===input.turnNumber || input.players[0].cash<1200)return input;
+  const s=cloneState(input);
+  s.players[0].cash-=1200;
+  s.lake={restored:input.lake.restored+6,lastTurn:s.turnNumber};
+  addLog(s,'修复浅水区，生态 +6，治理经费 −1,200');
+  s.lastVfx={kind:'burst',title:'水质改善',sub:'生态 +6'};
+  checkGameEnd(s);return s;
+}
+
 function cloneState(s: MonopolyState): MonopolyState {
   const properties: Record<number, PropertyState> = {};
   for (const [k, v] of Object.entries(s.properties)) {
@@ -248,6 +281,18 @@ export function computeNetWorth(s: MonopolyState, playerId: number): number {
 }
 
 function checkGameEnd(s: MonopolyState): boolean {
+  if(s.lake){
+    const health=lakeHealth(s);
+    const success=!s.players[0].bankrupt && (s.players[1].bankrupt||health>=LAKE_TARGET);
+    if(success || s.turnNumber>25 || !health || s.players[0].bankrupt){
+      s.turnPhase='finished';
+      s.winnerId=success?0:1;
+      addLog(s,success?(s.players[1].bankrupt?'开发商破产，湖区得救':'生态达标，候鸟回归'):
+        s.players[0].bankrupt?'治理经费耗尽':health?'25 回合已到，生态未达标':'湿地生态崩溃');
+      return true;
+    }
+    return false;
+  }
   const alive = s.players.filter((p) => !p.bankrupt);
   if (alive.length <= 1) {
     s.turnPhase = 'finished';
@@ -312,6 +357,7 @@ function chargeCash(s: MonopolyState, playerId: number, amount: number, godMode:
 }
 
 export function advanceTurn(input: MonopolyState): MonopolyState {
+  if(input.turnPhase==='finished')return input;
   const s = cloneState(input);
   if(input.turnPhase==='await_card_ack'&&input.activeCard?.card.targetTile===24&&!input.players[0].bankrupt){
     s.activeCard=null;
@@ -329,7 +375,7 @@ export function advanceTurn(input: MonopolyState): MonopolyState {
     next = (next + 1) % s.players.length;
     if (next === 0) wrapped = true;
   }
-  if (wrapped) s.turnNumber += 1;
+  if (wrapped) {s.turnNumber += 1;if(s.lake && s.turnNumber%5===0)addLog(s,'上游污染加重，湖区生态 −3')}
   s.season = seasonOf(s.turnNumber);
   s.currentPlayer = next;
   s.turnPhase = 'pre_roll';
@@ -426,7 +472,8 @@ function resolveLandingTile(s: MonopolyState, godMode: boolean): MonopolyState {
         if (p.cash - (tile.price ?? 0) >= reserve) {
           prop.owner = p.id;
           p.cash -= tile.price ?? 0;
-          addLog(s, `🐦 ${p.name} 认护【${tile.name}】(-¥${tile.price})`);
+          if(s.lake)addLog(s,'开发商填湖建厂 · '+tile.shortName+' · 生态 −3');
+          else addLog(s, `🐦 ${p.name} 认护【${tile.name}】(-¥${tile.price})`);
           if (ownsFullDistrict(s, p.id, tile.district)) {
             s.lastVfx = { kind: 'burst', title: '栖息地连片', sub: `${p.name} 协作费翻倍` };
           }
@@ -451,7 +498,8 @@ function resolveLandingTile(s: MonopolyState, godMode: boolean): MonopolyState {
         if (p.cash - cost >= (p.personality === 'builder' ? 600 : 1400)) {
           p.cash -= cost;
           prop.level = (prop.level + 1) as 0 | 1 | 2 | 3;
-          addLog(s, `🏗️ ${p.name} 升级【${tile.shortName}】至 Lv.${prop.level}`);
+          if(s.lake)addLog(s,'工厂扩建 · '+tile.shortName+' · 生态 −2');
+          else addLog(s, `🏗️ ${p.name} 升级【${tile.shortName}】至 Lv.${prop.level}`);
         }
       }
       return advanceTurn(s);
@@ -750,6 +798,7 @@ export function useMonopolyItem(
       }
       s.turnPhase = 'pre_roll';
       s.lastVfx = { kind: 'card_slap', title: '复查完成', sub: MONOPOLY_TILES[param].shortName };
+      if(s.lake)checkGameEnd(s);
     } else {
       s.turnPhase = 'await_demolish_target';
       addLog(s, `📋 请选择要复查的对手站点`);

@@ -118,6 +118,12 @@ export interface SquadHud extends Hud {
   chapter: number;
   route: number;
   guide: number;
+  allies: number[];
+  fieldPins: number[];
+  link: number;
+  nextLink: number;
+  escort: boolean;
+  detour: number;
   team: number[];
   timers: number[];
   ranks: number[];

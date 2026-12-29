@@ -263,11 +263,81 @@ const birdPlumage = [
   [0x829647, 0x86a947, 0x495727, white, 0xffffff, charcoal],
   [0xd6e3f6, 0xb5c4d6, 0x273046, white, white, charcoal],
 ];
+// Atlas order follows speciesNames. Back, wing, primaries, chest, crown, bill.
+birdPlumage.push(...`
+899b35 789c38 5f692b f4f6ce 9cbb3d 342c29
+5b4850 d96613 f0c768 fff1cb 164753 f64339
+a07454 985d31 492d21 efe5cf 874425 212537
+112134 283958 d9e9fa fafaff 152338 262632
+31624b 264944 243845 ffce27 147f66 34313a
+008bd5 198ed6 1356b7 ffc831 1fa87c 162234
+e54517 1b73b4 8c4519 e92512 ffc31d f6ac30
+ecebea f7f8ff bec5cc fffaf1 f9ffff 242638
+705537 766757 204483 cec4ba 198064 f4c736
+ffb5ab ff8894 2b324b ffc4ba f393ad 302737
+8a5a4a 975946 552d27 ef4949 c53135 ab864a
+167583 42a646 176356 0e539a 1356a8 996a4c
+272c38 292c38 151423 282931 16131a e69a18
+9c7a6d b1907d 5e4a3d e3b6aa 90847c 222432
+7996b7 759ed0 445a85 e4d9ce 293140 252936
+9ba548 7386a4 e7f4ff f5d773 141820 343138
+9c5940 f4f0e3 e8d7bf a47745 78412d ffc357
+354986 436fa5 304082 4268d3 214479 f6543b
+784931 855235 573120 f3f0e9 40404b eadb65
+373945 3e4546 151b26 585368 222435 f3342d
+383949 545869 292a39 343747 242231 f0efe3
+885f33 e8d2a2 26262e fcf5de 31263e 507489
+766c64 856950 1d764d d0b992 4a372c 372f2f
+eeeeeb 373746 2b2e47 fbf5fe fcfcff 33293a
+5967b7 4166bc 242a49 e0dce0 181c25 f7652a
+739742 92a750 e99320 ffcb49 5f7252 f65d28
+5e3d41 72352e 382738 f5ded3 ae4225 382e30
+5cb630 2da948 156044 ffc236 3447b0 ff4825
+39aa32 4db53a 21783b ffbc22 ffc046 e19d1d
+91a940 416c85 232339 ffcc27 30384a 191c29
+b7341c ce4026 431f25 e94215 292839 e1b382
+101e2b 151720 10152c f9f9e7 15141f ff8b20
+17262a 243838 111521 fce369 1b202a fdb638
+fb3534 f5c128 0786cc ea3331 ee2625 ffeba8
+35a84c 37afa0 25413c e3444d 51aa70 252538
+3ba843 178a54 1f5540 e4462d 2249c9 e9542d
+5c7ac6 5e7ed0 36487a 822353 7697d0 323451
+fffef1 fffcf0 f9e88e fffef3 fffdff 323340
+47af46 258e4a 183027 f6de21 17372e 48a3ab
+965d3a 206b79 28578d 54cfd9 b44524 202834
+191c2e 262b3c 1c2135 f8f4de 333d4c ff703a
+fdf9f6 e4eaf0 21283a fff6ee f9f7f2 f6a838
+292f40 191e2a 141827 f9f5eb 181e29 393742
+865c45 845238 4e3023 e6e1d2 a7a1a8 445d88
+dde5eb cddbe2 252e46 f9fdff fffbfc edb432
+eeeef5 e5eced 243142 fffbfa 1a1d2a f53726
+513720 47301a 221524 f4eedc f4f0d9 fac631
+f2f5ed 272730 101827 f3f4ef f5f7ff 292533
+25222a 252639 15141e f4f0e9 161620 fe7330
+f1f4ec fdf9ee e5edec f7f5eb f8fbff 242832
+b57043 cd7c46 412d23 eebf8b 9ba9b6 efca72
+733f23 7d4b2c 392521 653820 b57636 d69d38
+b9bdc6 abb2c3 13151f fff9f5 f2f2ea e89b32
+7b614d 7e6545 efd49b d5b98d 806347 f3c37d
+f5f4ee fffff0 121624 f9faf5 e73d34 272734
+878c99 828b99 232432 9fa0aa 272126 332732
+79868a 899599 232635 849195 252330 272526
+282630 30313a f4f4f3 d0b99b c6b09b e0a377
+998959 a29262 615337 f2d08a b08d43 8a664c
+ad805e a57c55 553a29 efca91 936438 77523c
+`.trim().split('\n').map(row => row.split(' ').map(s => parseInt(s,16))));
+const waders = [0,6,21,28,30,33,53,55,59,60,61,64,66,67,68,69];
+const owls = [5,19,65];
+const forked = [9,11,51,57];
+const longTails = [8,17,18,23,26,35,36,38,45];
+const bars = [2,4,7,8,13,14,15,20,23,26,27,29,31,33,36,41,44,49,59,60,62,65,66,69];
+const hook = [11,17,45,47,49,58,62,63,64];
+const thick = [13,17,20,34,43,44,45,47,49,52,53];
 function flight(scene, id, t) {
   const [back, wing, tip, neck, cap, bill] = birdPlumage[id];
-  const wader = id === 0 || id === 6,
-    owl = id === 5,
-    swift = id === 9;
+  const wader = waders.includes(id),
+    owl = owls.includes(id),
+    swift = forked.includes(id);
   const root = node(scene, 0, 0.105 * Math.sin(t - 1), 0);
   root.rotation.x = 0.058 * Math.cos(t);
   root.rotation.z = 0.044 * Math.cos(t);
@@ -314,7 +384,7 @@ function flight(scene, id, t) {
       orb(head, id === 1 ? red : white, s * 0.27, 0.1, 0.09, 0.055, 0.099, 0.121);
     orb(head, id === 0 || id === 11 ? red : gold, s * 0.208, 0.108, -0.19, 0.061, 0.078, 0.061);
     orb(head, dark, s * 0.225, 0.12, -0.201, 0.042, 0.053, 0.049);
-    const tail = swift ? 1.34 : id === 8 ? 1.24 : wader ? 0.57 : id === 3 ? 0.377 : 0.847;
+    const tail = swift ? 1.34 : longTails.includes(id) ? 1.24 : wader ? 0.57 : id === 3 ? 0.377 : 0.847;
     const rectrice = orb(
       root,
       id === 8 ? 0x164572 : id === 1 ? 0x60322a : tip,
@@ -354,7 +424,7 @@ function flight(scene, id, t) {
       const blade = node(hand, 0, -0.02 + 0.008 * i, (i - 2) * 0.059);
       blade.rotation.y = -s * a;
       orb(blade, tip, s * length * 0.442, 0, 0, length * 0.594, 0.062, 0.102);
-      if ([2, 4, 7, 8].includes(id)) {
+      if (bars.includes(id)) {
         orb(blade, white, s * length * 0.376, 0.021, 0, length * (id === 4 ? 0.114 : 0.2), 0.054, 0.089);
         if (id === 7 || id === 4)
           orb(blade, white, s * length * 0.745, 0.018, 0, length * 0.069, 0.041, 0.061);
@@ -367,7 +437,7 @@ function flight(scene, id, t) {
 function profile(scene, id, t) {
   // Smaller wing excursion and a rounder silhouette make the safe part of
   // the body easy to track at speed. The tail, head and both wing joints move.
-  const long = id === 0;
+  const long = waders.includes(id);
   const [back, wing, tip, neck, cap, bill] = birdPlumage[id];
   const body = node(scene, 0, 0.026 * Math.sin(t - 0.73), 0.06);
   body.rotation.x = 0.046 * Math.sin(t + 0.11);
@@ -378,6 +448,22 @@ function profile(scene, id, t) {
   orb(head, neck, 0, 0.033, 0, 0.493, 0.516, 0.513);
   orb(head, cap, 0, 0.22, -0.014, 0.491, 0.438, 0.544);
   const nose = node(head, 0, 0.078, -0.417);
+  if (thick.includes(id)) nose.scale.set(1.23, 1.55, id===43 || id===44 ? 1.87 : 1.16);
+  if (hook.includes(id)) strut(nose, bill, [0,-0.02,-0.343], [0,-0.23,-0.436], 0.066, 0.014);
+  if ([3,4,7,39,46,51,53,60,61].includes(id)) nose.scale.z = 1.84;
+  if (id === 61) orb(nose, bill, 0,-0.03,-0.551,0.162,0.043,0.116);
+  if ([13,20,34,52].includes(id)) nose.scale.y = 0.68;
+  if (owls.includes(id)) head.scale.setScalar(1.13);
+  if (forked.includes(id)) body.scale.set(0.92,0.85,1.02);
+  if (id === 7 || id === 49 || id === 67 || id === 48 || id === 23) {
+    for(let i=-3;i<=3;i++) {
+      const a = i*0.32;
+      const pt = [0.17*Math.sin(a),0.61+0.32*Math.cos(a),0.21+0.52*Math.sin(a)];
+      const accent = id===49 || id===67 ? yellow : id===7 ? orange : 0x438ad6;
+      strut(head,accent,[0,0.32,0],pt,0.044,0.082);
+      if(id!==49) orb(head,id===7?charcoal:accent,...pt,0.064,0.094,0.073);
+    }
+  }
   strut(nose, bill, [0, 0, 0], [0, -0.02, long ? -0.632 : -0.448], 0.17, 0.022);
   strut(nose, bill, [0, -0.082, 0], [0, -0.146, long ? -0.475 : -0.334], 0.103, 0.006);
   if (id === 1) {
@@ -395,12 +481,13 @@ function profile(scene, id, t) {
   const tail = node(body, 0, 0.032, 0.491);
   tail.rotation.x = 0.116 + 0.154 * Math.sin(t + 1.36);
   for (const i of [-1, 0, 1]) {
-    const a = orb(tail, tip, 0.127 * i, 0, 0.37, 0.166, 0.101, long ? 0.405 : 0.602);
-    a.rotation.y = 0.158 * i;
+    if (forked.includes(id) && i === 0) continue;
+    const a = orb(tail, tip, 0.127 * i, 0, longTails.includes(id)?0.55:0.37, 0.166, 0.101, long ? 0.405 : longTails.includes(id)?0.8:0.602);
+    a.rotation.y = (forked.includes(id)?0.52:0.158) * i;
   }
   for (const s of side) {
     if (long) {
-      strut(head, white, [0.105 * s, 0.543, 0.234], [0.26 * s, 0.396, 0.995], 0.049, 0.013);
+      if(id===0) strut(head, white, [0.105 * s, 0.543, 0.234], [0.26 * s, 0.396, 0.995], 0.049, 0.013);
       strut(body, 0xfcaa32, [s * 0.21, -0.213, 0.223], [s * 0.208, -0.215, 1.048], 0.045);
       strut(body, gold, [s * 0.21, -0.218, 1], [s * 0.219, -0.178, 1.217], 0.056, 0.016);
     } else {
@@ -419,6 +506,15 @@ function profile(scene, id, t) {
       orb(head, white, s * 0.397, 0.048, 0.032, 0.15, 0.217, 0.272);
       orb(head, red, s * 0.449, 0.183, 0.092, 0.11, 0.117, 0.16);
     }
+    if (owls.includes(id)) {
+      if(id===5) strut(head,back,[0.24*s,0.34,0],[0.46*s,0.89,0.21],0.135,0.021);
+      orb(head,0xffeabc,s*0.394,0.162,-0.178,0.118,0.276,0.259);
+    }
+    if ([3,4,10,13,14,15,17,18,20,26,27,35,37,41,43,45,52,65,68].includes(id))
+      orb(head,id===37?gold:white,s*0.421,0.086,0.105,0.11,0.165,0.194);
+    if (id===12 || id===37) orb(head,white,s*0.431,0.231,-0.218,0.155,0.215,0.211);
+    if (id===66 || id===4 || id===38) orb(head,red,0,0.592,-0.097,0.23,0.1,0.26);
+    if (id===18 || id===36 || id===35) strut(head,cap,[0,0.54,0],[0,0.55,0.907],0.183,0.027);
     orb(head, id === 0 ? red : gold, s * 0.412, 0.231, -0.218, 0.137, 0.166, 0.16);
     orb(head, 0x100e18, s * 0.473, 0.231, -0.223, 0.117, 0.142, 0.135);
     orb(head, white, s * 0.558, 0.283, -0.283, 0.046, 0.047, 0.049, true);
@@ -434,16 +530,16 @@ function profile(scene, id, t) {
       root.rotation.y = -s * (i - 2.6) * 0.204;
       const len = 0.958 - 0.03 * (i - 2.5) ** 2;
       orb(root, tip, s * len * 0.32, 0, 0, len * 0.638, 0.089, 0.147);
-      if (id === 2) orb(root, white, s * len * 0.316, 0.015, 0, 0.188, 0.093, 0.129);
+      if (bars.includes(id)) orb(root, white, s * len * 0.316, 0.015, 0, 0.188, 0.093, 0.129);
     }
     orb(hand, wing, 0.012 * s, 0.046, 0.042, 0.293, 0.115, 0.359);
   }
 }
-export function atlas(birds = false) {
+export function atlas(birds = false, page = -1) {
   const sideView = birds === 'side';
-  const cell = sideView ? 196 : birds ? 128 : 192,
-    n = sideView ? 14 : 10,
-    rows = sideView ? 3 : birds ? 12 : 9;
+  const cell = page >= 0 ? 104 : sideView ? 196 : birds ? 128 : 192,
+    n = sideView && page < 0 ? 14 : 10,
+    rows = page >= 0 ? 12 : sideView ? 3 : birds ? 12 : 9;
   const canvas = document.createElement('canvas');
   canvas.width = n * cell;
   canvas.height = rows * cell;
@@ -471,8 +567,9 @@ export function atlas(birds = false) {
         scene.add(l);
       }
       const theta = (tau * frame) / n;
-      if (sideView) profile(scene, row, theta);
-      else if (birds) flight(scene, row, theta);
+      const id = row + Math.max(0,page)*12;
+      if (sideView) profile(scene, id, theta);
+      else if (birds) flight(scene, id, theta);
       else if (row < 2) ranger(scene, row === 0, theta);
       else if (row < 6) crook(scene, row - 2, theta);
       else truck(scene, row - 6, theta);

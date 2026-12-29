@@ -257,7 +257,7 @@ export class SoundEngine {
     this.voiceState = undefined;
     previous?.('finished');
   }
-  private oneShot(path: string, volume: number, delay: number, state?: (status: VoiceStatus) => void) {
+  private oneShot(path: string, volume: number, delay: number, state?: (status: VoiceStatus) => void, preview=false) {
     this.stopCall();
     const ctx = this.getSfxContext();
     if (!ctx) {
@@ -293,7 +293,23 @@ export class SoundEngine {
         };
         this.activeCall = { source, mix };
         this.duck(true);
-        source.start(ctx.currentTime + delay);
+        const start=ctx.currentTime+delay;
+        if(preview){
+          const duration=Math.min(.35,buf.duration);
+          let offset=0;
+          // Trim silence, preserving the attack of the first call.
+          if(typeof buf.getChannelData==='function'){
+            const wave=buf.getChannelData(0);
+            const max=Math.min(wave.length,Math.floor(.75*buf.sampleRate));
+            let i=0;
+            while(i<max && Math.abs(wave[i])<.022)i++;
+            if(i<max)offset=Math.max(0,Math.min(buf.duration-duration,i/buf.sampleRate-.014));
+          }
+          mix.gain.setValueAtTime(volume,start);
+          mix.gain.setValueAtTime(volume,start+duration*.76);
+          mix.gain.linearRampToValueAtTime(0,start+duration);
+          source.start(start,offset,duration);
+        }else source.start(start);
         state?.('playing');
       } catch {
         if (this.voiceHandle === request) {
@@ -312,6 +328,13 @@ export class SoundEngine {
   }
   private birdFile(id: number) {
     return './calls/' + String(id).padStart(2, '0') + '.mp3';
+  }
+  private nextPairCall=0;
+  playPairCall(id:number){
+    const now=performance.now();
+    if(!this.sfxEnabled||!Number.isInteger(id)||id<0||id>=72||now<this.nextPairCall)return;
+    this.nextPairCall=now+410;
+    return this.oneShot(this.birdFile(id),.52,.018,undefined,true);
   }
   playBirdCall(id: number, state?: (status: VoiceStatus) => void) {
     if (!Number.isInteger(id) || id < 0 || id >= 72) {

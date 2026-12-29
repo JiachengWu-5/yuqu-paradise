@@ -38,6 +38,9 @@ export const GAME_REGISTRY: Record<GameId, GameMeta> = {
   flap: { id: 'flap', pause: true, resume: false },
   meadow: { id: 'meadow', pause: true, resume: true },
   plump: { id: 'plump', pause: true, resume: true },
+  survivor: { id: 'survivor', pause: true, resume: false },
+  rookery: { id: 'rookery', pause: true, resume: true },
+  chess: { id: 'chess', pause: true, resume: true },
   arkbirds: { id: 'arkbirds', pause: true, resume: true },
 };
 
@@ -52,6 +55,8 @@ export function liveExitContext(game: ActiveGame): ExitContext {
 }
 
 export function exitCopy(game: ActiveGame, ctx: ExitContext = liveExitContext(game)): string {
+  if (game === 'rookery') return '重返时从本波布阵继续，保留商店与候补。';
+  if (game === 'chess') return '棋谱会自动保留，重返时接着走。';
   if (game === 'watch') return '已保存的照片会留在相册里。';
   if (game === 'redfive') return '重返牌桌时，可从本机存档接着打。';
   if (game === 'ranger') return '未完成的远征可在出发页从本机存档继续。';

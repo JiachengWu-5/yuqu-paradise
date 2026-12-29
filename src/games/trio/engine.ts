@@ -77,17 +77,8 @@ function openingOrder(tiles: Tile[], removed: boolean[], random: () => number) {
 }
 function sequence(count: number, level: Difficulty, random: () => number) {
   const k = fields[level].kinds;
-  const identities = [
-    0,
-    1,
-    2,
-    ...shuffled(
-      speciesNames.slice(3).map((_, i) => i + 3),
-      random,
-    ).slice(0, k - 3),
-  ];
-  // Deal complete passes through the roster before repeating species. This
-  // guarantees that every layout contains the three lead birds, including easy.
+  // Draw from all 72, with a complete pass through the roster before repeats.
+  const identities=shuffled(speciesNames.map((_,i)=>i),random).slice(0,k);
   const output: number[] = [];
   let roster = identities.slice();
   for (let sets = count / 3; sets > 0; ) {

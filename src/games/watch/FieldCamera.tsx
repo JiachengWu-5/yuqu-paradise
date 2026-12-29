@@ -178,7 +178,7 @@ export function FieldCamera({
     el.addEventListener('pointercancel', cancel);
     el.addEventListener('lostpointercapture', cancel);
     setStatus('loading');
-    void sceneImages(spot, plan.groups.flat())
+    void sceneImages(spot, plan.groups.flat(),plan.flyers)
       .then((atlas) => {
         if (!mounted) return;
         assets = atlas;

@@ -257,6 +257,10 @@ export function canPlaceBird(state: MeadowState, defId: string, row: number, col
     if (state.dew < def.cost) return false;
     if ((state.cooldowns[defId] ?? 0) > 0) return false;
   }
+  return habitatFits(state,def,row,col);
+}
+function habitatFits(state:MeadowState,def:BirdDef,row:number,col:number){
+  if(!Number.isInteger(row)||!Number.isInteger(col)||row<0||col<0||row>=state.stage.rows||col>=COLS)return false;
   if (def.instant) return true;
   const isWater = state.stage.waterRows.includes(row);
   const existing = state.plants.filter((p) => p.row === row && p.col === col);
@@ -265,6 +269,35 @@ export function canPlaceBird(state: MeadowState, defId: string, row: number, col
     return existing.length === 1 && !!BIRD_DEF_MAP[existing[0].defId].carrier;
   }
   return existing.length === 0;
+}
+
+// Dragging the top bird off a lotus carrier leaves the carrier in its lane.
+export function canMoveBird(state:MeadowState,uid:number,row:number,col:number) {
+  const bird=state.plants.find(p=>p.uid===uid);
+  if(state.status!=='playing'||!bird||bird.hp<=0)return false;
+  if(state.plants.some(p=>p.uid!==uid&&p.row===bird.row&&p.col===bird.col&&p.onCarrier))return false;
+  return habitatFits(state,BIRD_DEF_MAP[bird.defId],row,col);
+}
+function arrivalSparkles(state: MeadowState, row: number, col: number) {
+  for (let n = 0; n < 8; n++) {
+    const angle = n * Math.PI / 4;
+    const x = Math.cos(angle), y = Math.sin(angle);
+    state.particles.push({
+      x: col + 0.5 + 0.28 * x, y: row + 0.62 + 0.19 * y,
+      vx: x * 0.77, vy: y * 0.54 - 0.42,
+      color: n % 2 ? '#fff6ad' : '#fffdf4',
+      life: 0, maxLife: 0.37, size: n % 2 ? 5 : 3,
+    });
+  }
+}
+
+export function moveBird(state:MeadowState,uid:number,row:number,col:number){
+  if(!canMoveBird(state,uid,row,col))return false;
+  const bird=state.plants.find(p=>p.uid===uid)!;
+  bird.onCarrier=state.plants.some(p=>p.row===row&&p.col===col&&BIRD_DEF_MAP[p.defId].carrier);
+  bird.row=row;bird.col=col;
+  arrivalSparkles(state, row, col);
+  return true;
 }
 
 export function placeBird(state: MeadowState, defId: string, row: number, col: number, conveyorIdx?: number): boolean {
@@ -299,7 +332,7 @@ export function placeBird(state: MeadowState, defId: string, row: number, col: n
     onCarrier: hasCarrier,
     recoil: 0,
   });
-  state.particles.push({ x: col + 0.5, y: row + 0.5, vx: 0, vy: -0.6, color: '#fff3a8', life: 0, maxLife: 0.35, size: 12 });
+  arrivalSparkles(state, row, col);
   return true;
 }
 
@@ -404,7 +437,9 @@ function dealEnemyDamage(state: MeadowState, e: MeadowEnemy, raw: number, pierce
   }
   if (e.hp <= 0) {
     state.kills++;
-    state.score += e.kind === 'boss' ? 2000 : e.kind === 'van' ? 250 : e.kind === 'cage' ? 180 : 60;
+    const points=e.kind==='boss'?2000:e.kind==='van'?250:e.kind==='cage'?180:60;
+    state.score+=points;
+    state.floats.push({x:Math.max(.7,Math.min(COLS-.7,e.x)),y:e.row+.72,text:'+'+points+'分',color:'#ffde7b',life:0,maxLife:.85});
     if (e.kind === 'cage') {
       state.cagesSaved++;
       const prevAw = state.awakens ?? 0;
@@ -432,6 +467,23 @@ function dealEnemyDamage(state: MeadowState, e: MeadowEnemy, raw: number, pierce
         size: 6,
       });
     }
+  }
+}
+
+// Run the last burst and score text to completion in planning mode.
+export function advanceMeadowFeedback(state: MeadowState, dt: number) {
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const p = state.particles[i];
+    p.life += dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    if (p.life >= p.maxLife) state.particles.splice(i, 1);
+  }
+  for (let i = state.floats.length - 1; i >= 0; i--) {
+    const f = state.floats[i];
+    f.life += dt;
+    f.y -= 0.45 * dt;
+    if (f.life >= f.maxLife) state.floats.splice(i, 1);
   }
 }
 
@@ -711,19 +763,7 @@ export function stepMeadow(state: MeadowState, dt: number) {
     state.plants.some(base => base.row === p.row && base.col === p.col && base.hp > 0 && BIRD_DEF_MAP[base.defId].carrier)));
   state.enemies = state.enemies.filter((e) => e.hp > 0);
 
-  for (let i = state.particles.length - 1; i >= 0; i--) {
-    const p = state.particles[i];
-    p.life += dt;
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-    if (p.life >= p.maxLife) state.particles.splice(i, 1);
-  }
-  for (let i = state.floats.length - 1; i >= 0; i--) {
-    const f = state.floats[i];
-    f.life += dt;
-    f.y -= 0.45 * dt;
-    if (f.life >= f.maxLife) state.floats.splice(i, 1);
-  }
+  advanceMeadowFeedback(state, dt);
 
   if (
     !state.stage.endless &&

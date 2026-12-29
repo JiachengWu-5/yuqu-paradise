@@ -16,10 +16,10 @@ async function decode(src: string) {
   await img.decode();
   return img;
 }
-export async function sceneImages(spot: number, ids: number[]) {
+export async function sceneImages(spot: number, ids: number[],flyers:number[]=[]) {
   const assets: Sprites = new Map();
   const branch = habitats[spot].branch;
-  const names = new Set(['birdside', ...ids.map((id) => 'birds-' + Math.floor(id / 6))]);
+  const names = new Set(['birdside', ...flyers.map(i=>'profile-'+Math.floor(i/12)), ...ids.map((id) => 'birds-' + Math.floor(id / 6))]);
   const files = [...names].map((n) => [n, './art/' + n + '.webp']);
   files.push(
     ['view', landscape(spot)],

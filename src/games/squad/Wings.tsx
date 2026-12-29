@@ -1,21 +1,25 @@
 import { useState } from 'react';
-import { ArrowLeftRight, Check, Route, X, Bird, Feather, RotateCcw } from 'lucide-react';
+import { ArrowLeftRight, Check, Route, X, Bird, Feather, ChevronRight } from 'lucide-react';
 import { BirdIcon } from '../birds/BirdIcon';
 import { birdArts } from '../birds/skills';
-import { birds, speciesNames } from '../birds/species';
+import { Roster } from '../birds/Roster';
+import { nextGuide } from './tactics';
+import { signature } from './signals';
+import { speciesNames, habitats, findHabitat } from '../birds/species';
 import type { SquadHud } from './Squad';
 import { weapons } from './gear';
 import { tracks, teamLinks, rankText } from './migration';
 
 type Interaction = { hud: SquadHud; choose: (id: string) => void };
 export function WingPanel({ hud, choose, close }: Interaction & { close: () => void }) {
-  const [slot, swap] = useState(0);
+  const [slot, swap] = useState(hud.team.length === 2 ? 1 : 0);
   const id = hud.team[slot + 1];
   const [selected, set] = useState(-1);
-  const unlocked = hud.freed.filter((b) => !hud.team.includes(b));
-  const change = id != null && unlocked.includes(selected);
+  const unlocked = [...new Set([...hud.allies,...hud.freed,...hud.released])].filter((b) => !hud.team.includes(b) && b!==hud.guide);
+  const change = slot+1 <= hud.team.length && unlocked.includes(selected);
   const next = hud.team.map((bird, i) => (i - 1 === slot && change ? selected : bird));
-  const links = teamLinks(next);
+  if(change && id==null) next.push(selected);
+  const links = teamLinks(next,hud.guide);
   return (
     <article className="sq-info sq-wings">
       <header>
@@ -32,8 +36,8 @@ export function WingPanel({ hud, choose, close }: Interaction & { close: () => v
             <button
               key={i}
               aria-label={['领队', '左翼', '右翼', '领航'][i]}
-              aria-pressed={slot + 1 === i && bird != null}
-              disabled={bird == null || i === 0 || i === 3}
+              aria-pressed={slot + 1 === i}
+              disabled={i > hud.team.length || i === 0 || i === 3}
               onClick={() => {
                 swap(i - 1);
                 set(-1);
@@ -44,7 +48,7 @@ export function WingPanel({ hud, choose, close }: Interaction & { close: () => v
                 <>
                   <BirdIcon id={bird} />
                   <b>{speciesNames[bird]}</b>
-                  <small>{birdArts[bird].skill}</small>
+                  <small>{habitats[findHabitat(bird)].tag} · {birdArts[bird].skill}</small>
                 </>
               ) : (
                 <>
@@ -74,9 +78,10 @@ export function WingPanel({ hud, choose, close }: Interaction & { close: () => v
               </p>
             ))
           ) : (
-            <p>夜鹭、红耳鹎和八哥，两两相遇都能开启合鸣。</p>
+            <p>领队、两翼和领航中凑齐三种同栖鸟，每 8 秒获得支援。</p>
           )}
         </div>
+        {hud.fieldPins.map(n=>{const p=signature(n,3);return <p key={n}>三星信物 · {speciesNames[n]}　{p.when}{p.label}</p>})}
         <h3>候补伙伴 · {unlocked.length}</h3>
         {unlocked.length === 0 ? (
           <p>救出的前两只新伙伴会飞到左右两翼。再救一只，就能在这里替换。</p>
@@ -89,7 +94,7 @@ export function WingPanel({ hud, choose, close }: Interaction & { close: () => v
                   <b>
                     {speciesNames[b]} · {hud.ranks[b]} 级
                   </b>
-                  <small>{rankText(b, hud.ranks[b])}</small>
+                  <small>{habitats[findHabitat(b)].tag} · {rankText(b, hud.ranks[b])}</small>
                 </span>
               </button>
             ))}
@@ -99,9 +104,9 @@ export function WingPanel({ hud, choose, close }: Interaction & { close: () => v
       <footer>
         <span>
           {change
-            ? birds[selected].tip
+            ? birdArts[selected].tag
             : id != null
-              ? birds[id].name + ' · ' + rankText(id, hud.ranks[id])
+              ? speciesNames[id] + ' · ' + rankText(id, hud.ranks[id])
               : '开笼救鸟，补齐两翼'}
         </span>
         <button
@@ -112,7 +117,7 @@ export function WingPanel({ hud, choose, close }: Interaction & { close: () => v
           }}
         >
           {change ? <Check /> : <ArrowLeftRight />}
-          {change ? '替换' + birds[id].name : '选择候补'}
+          {change ? (id == null ? '加入'+(slot?'右翼':'左翼') : '替换' + speciesNames[id]) : '选择候补'}
         </button>
       </footer>
     </article>
@@ -121,6 +126,7 @@ export function WingPanel({ hud, choose, close }: Interaction & { close: () => v
 
 export function FlightPlan({ hud, choose }: Interaction) {
   const guide = birdArts[hud.guide];
+  const [picking,setPicking]=useState(false);
   return (
     <>
       <nav className="sq-mode" aria-label="救援路线">
@@ -131,17 +137,18 @@ export function FlightPlan({ hud, choose }: Interaction) {
           快速救援 <small>12 道门</small>
         </button>
       </nav>
-      <button className="sq-escort" aria-label="换一只领航鸟" onClick={() => choose('guide')}>
+      {picking && <Roster title="领航鸟" value={hud.guide} allowed={n=>n!==hud.leader} onPick={id=>choose('guide-'+id)} onClose={()=>setPicking(false)} />}
+      <button className="sq-escort" aria-label="换一只领航鸟" onClick={() => setPicking(true)}>
         <BirdIcon id={guide.id} />
         <span>
-          <strong>领航 · {guide.name}</strong>
+          <strong>领航 · {guide.name} · {habitats[findHabitat(hud.guide)].tag}</strong>
           <small>
             {guide.skill}　{guide.tag}
           </small>
         </span>
         <em>
-          <RotateCcw />
-          换一只
+          <ChevronRight />
+          挑选
         </em>
       </button>
     </>
@@ -158,14 +165,15 @@ export function Trails({ hud, choose, open }: Interaction & { open: () => void }
       <div className="sq-trail-options">
         {hud.lastFlock.map((id, i) => {
           const path = tracks[i % 3],
-            art = birdArts[id];
+            guideId = nextGuide(id,hud.team,hud.lastFlock,hud.guide),
+            art = birdArts[guideId];
           return (
-            <button key={id} onClick={() => choose('route-' + i)} aria-label={art.name + '领航'}>
+            <button key={id} onClick={() => choose('route-' + i)} aria-label={art.name + '领航 · '+path.name}>
               <span>
-                <BirdIcon id={id} />
+                <BirdIcon id={guideId} />
                 <span>
                   <strong>{art.name}</strong>
-                  <b>{art.skill}</b>
+                  <b>{guideId!==id?'接替领航 · ':''}{art.skill}</b>
                 </span>
               </span>
               <p>{art.tag}</p>

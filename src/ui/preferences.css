@@ -204,3 +204,24 @@
     width: 7em;
   }
 }
+
+.modal-card.prefs .prefs-footer .prefs-backup.btn-chip,.backup-sheet .btn-chip{color:var(--ink)}
+.prefs-footer{flex-wrap:wrap;gap:.4em}
+.prefs-footer .btn-chip svg,.backup-sheet .btn-chip svg{height:1.16em;width:1.16em}
+.backup-sheet .modal-body{font-size:var(--normal);line-height:1.5}
+.backup-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1em}
+.backup-buttons button{background:#1a6052;border:1px solid #a5d5bc;color:#fff4dd;display:grid;place-items:center;padding:.72em;gap:.18em;border-radius:.92em;font:inherit;font-weight:850}
+.backup-buttons button+button{background:#e0ecdb;border-color:#a2c5a0;color:#224d43}
+.backup-buttons small{font-weight:500}
+.backup-sheet p{margin:.8em 0 0}
+.backup-sheet [role=status]{font-weight:800;color:var(--ink);text-align:center;margin-top:.52em}
+.backup-sheet pre{white-space:pre-wrap;user-select:text;font-size:.87em}
+.backup-preview b,.backup-preview>div{display:flex;gap:.45em;align-items:center;flex-wrap:wrap}
+.backup-preview>div{margin-top:.72em}
+.backup-preview span{background:var(--sheet);border:1px solid var(--surface-border);border-radius:.72em;padding:.35em .66em;font-weight:800}
+.backup-preview p{color:var(--danger)}
+@media(max-width:620px){.prefs-footer>span{font-size:11px}.prefs-footer>.btn-chip{padding-inline:.5em}}
+
+.prefs-haptic{display:flex;gap:.38em;align-items:center}
+.prefs-haptic button{padding:.25em .42em;min-height:var(--control);justify-content:center;font-size:var(--small)}
+.prefs-haptic button[aria-pressed=true]{background:#176052;color:#fff2ca;border-color:#ffc664}

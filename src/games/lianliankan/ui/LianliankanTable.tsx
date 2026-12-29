@@ -1,3 +1,4 @@
+import { badge,openingRng,openingSeed,recordDaily } from '../../../platform/daily';
 import { observe } from '../../birds/journal';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Hourglass, Lightbulb, RotateCcw, Shuffle, TimerOff } from 'lucide-react';
@@ -30,21 +31,24 @@ const modes = { static: '静止', down: '下落', left: '左靠' };
 type Step = { id: number; points: number; path: LlkPos[]; a: LlkPos; b: LlkPos; kind: number };
 let nextId = 0;
 const stamp = (grid: LlkGrid) => grid.map((row) => row.map((n) => (n ? ++nextId : 0)));
-const create = (diff: LlkDifficulty, page = 0) => {
+const create = (diff: LlkDifficulty, page = 0, random=Math.random) => {
   // Remap after dealing to keep identical pair counts and geometry in every album.
-  const grid = createLlkGrid(diff).map((row) => row.map((kind) => collections[page].ids[kind - 1] + 1));
+  const grid = createLlkGrid(diff,random).map((row) => row.map((kind) => collections[page].ids[kind - 1] + 1));
   return { grid, ids: stamp(grid) };
 };
 const same = (a: LlkPos | null | undefined, b: LlkPos) => a?.r === b.r && a.c === b.c;
 
 export function LianliankanTable(props: MiniGameProps & { paused?: boolean }) {
-  const { settings, onGameReward, cheatSignalRef, paused } = props;
+  const { daily,settings, onGameReward, cheatSignalRef, paused } = props;
+  const todayPage=daily?openingSeed('lianliankan',daily.day)%collections.length:0;
+  const voiceEnd=useRef<(()=>void)|undefined>(undefined);
+  useEffect(()=>()=>voiceEnd.current?.(),[]);
   const [diff, setDiff] = useState<LlkDifficulty>('medium');
   const [mode, setMode] = useState<LlkGravity>('static');
   const [timed, setTimed] = useState(true);
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(todayPage);
   const [browse, setBrowse] = useState(false);
-  const [board, setBoard] = useState(() => create('medium'));
+  const [board, setBoard] = useState(() => create('medium',todayPage,openingRng('lianliankan',daily)));
   const { grid, ids } = board;
   const [selected, setSelected] = useState<LlkPos | null>(null);
   const [hint, setHint] = useState<LlkPair | null>(null);
@@ -101,6 +105,7 @@ export function LianliankanTable(props: MiniGameProps & { paused?: boolean }) {
       ? Math.round((150 + (timed ? time * 2 : 0) + score * 0.15) * bonus) * settings.cheats.multiplierBoost
       : 0;
     setResult({ won, coins });
+    recordDaily('lianliankan',daily?.day,won,score);
     onGameReward(won, score, coins);
     if (won) {
       soundEngine.playWin();
@@ -140,7 +145,7 @@ export function LianliankanTable(props: MiniGameProps & { paused?: boolean }) {
     setPage(collection);
     setBrowse(false);
     setDiff(d);
-    setBoard(create(d, collection));
+    setBoard(create(d, collection,openingRng('lianliankan',daily)));
     setResult(null);
     setScore(0);
     setCombo(0);
@@ -186,7 +191,7 @@ export function LianliankanTable(props: MiniGameProps & { paused?: boolean }) {
     if (timed) setTime((v) => Math.min(scale.seconds, v + 2));
     soundEngine.playLinkZap();
     if (chain > 1) soundEngine.playMatchPop(chain);
-    if (chain === 1 || chain % 4 === 0) soundEngine.playArcadeEffect('bird', kind % 3);
+    voiceEnd.current = soundEngine.playPairCall(kind-1) ?? voiceEnd.current;
     triggerHapticPattern(
       chain > 2 ? 'match_burst' : 'link_zap',
       settings.hapticsEnabled,
@@ -223,12 +228,12 @@ export function LianliankanTable(props: MiniGameProps & { paused?: boolean }) {
             {combo > 0 && <i />}
           </div>
         </section>
-        <button className="orchard-page" onClick={() => setBrowse(true)} aria-label="切换鸟群">
-          {collections[page].name} ›
+        <button className="orchard-page" disabled={!!daily} onClick={() => setBrowse(true)} aria-label="切换鸟群">
+          {daily?badge(daily):collections[page].name+' ›'}
         </button>
         <section className="orchard-opts">
           {(Object.keys(LLK_CONFIGS) as LlkDifficulty[]).map((d) => (
-            <button key={d} aria-pressed={d === diff} onClick={() => reset(d)}>
+            <button key={d} disabled={!!daily && d!==diff} aria-pressed={d === diff} onClick={() => reset(d)}>
               {LLK_CONFIGS[d].label}
             </button>
           ))}
@@ -290,7 +295,7 @@ export function LianliankanTable(props: MiniGameProps & { paused?: boolean }) {
       <aside>
         <GameTools {...props} />
         <button
-          className={'orchard-clock' + (timed && time < 20 ? ' urgent' : '')}
+          disabled={!!daily} className={'orchard-clock' + (timed && time < 20 ? ' urgent' : '')}
           type="button"
           onClick={() => {
             setTimed(!timed);
@@ -305,7 +310,7 @@ export function LianliankanTable(props: MiniGameProps & { paused?: boolean }) {
           {(Object.keys(modes) as LlkGravity[]).map((m) => (
             <button
               key={m}
-              aria-pressed={mode === m}
+              disabled={!!daily && mode!==m} aria-pressed={mode === m}
               onClick={() => {
                 setMode(m);
                 soundEngine.playSelectTick();

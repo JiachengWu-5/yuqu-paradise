@@ -1,3 +1,4 @@
+import { openingSeed, dayString } from '../../platform/daily';
 export interface PlumpTier {
   level: number;
   birdId: number;
@@ -19,17 +20,138 @@ export const GRACE_SECONDS = 3.0;
 export const FIXED_DT = 1 / 60;
 
 export const PLUMP_TIERS: readonly PlumpTier[] = [
-  { level: 1, birdId: 46, name: '红喉蜂鸟', radius: 16, mass: 1.0, restitution: 0.28, score: 2, fill: '#f9e3d8', rim: '#e07b63', cheek: '#ff9da6' },
-  { level: 2, birdId: 12, name: '暗绿绣眼鸟', radius: 22, mass: 1.5, restitution: 0.26, score: 4, fill: '#e6f5d5', rim: '#78b159', cheek: '#ffb3a7' },
-  { level: 3, birdId: 35, name: '长尾山雀', radius: 29, mass: 2.2, restitution: 0.24, score: 8, fill: '#fff8ef', rim: '#c7a495', cheek: '#ffaec0' },
-  { level: 4, birdId: 27, name: '大山雀', radius: 36, mass: 3.1, restitution: 0.22, score: 16, fill: '#fff4c4', rim: '#4f6d61', cheek: '#ffa08f' },
-  { level: 5, birdId: 1, name: '红耳鹎', radius: 44, mass: 4.2, restitution: 0.2, score: 32, fill: '#f9ebd9', rim: '#c9564b', cheek: '#ff7e7e' },
-  { level: 6, birdId: 3, name: '普通翠鸟', radius: 53, mass: 5.6, restitution: 0.18, score: 64, fill: '#d6f3fb', rim: '#2493b8', cheek: '#ff9e7d' },
-  { level: 7, birdId: 2, name: '八哥', radius: 63, mass: 7.3, restitution: 0.16, score: 128, fill: '#e2e6ef', rim: '#3a4658', cheek: '#f7c15a' },
-  { level: 8, birdId: 5, name: '领角鸮', radius: 74, mass: 9.4, restitution: 0.14, score: 256, fill: '#eee3d3', rim: '#8b684d', cheek: '#e8a87c' },
-  { level: 9, birdId: 0, name: '夜鹭', radius: 86, mass: 11.8, restitution: 0.12, score: 512, fill: '#e1ebf0', rim: '#2a5668', cheek: '#ff9885' },
-  { level: 10, birdId: 66, name: '丹顶鹤', radius: 99, mass: 14.5, restitution: 0.1, score: 1024, fill: '#fffaf3', rim: '#d94d4d', cheek: '#ff9e9e' },
-  { level: 11, birdId: 54, name: '帝企鹅王', radius: 114, mass: 18.0, restitution: 0.08, score: 2048, fill: '#dce8f6', rim: '#223859', cheek: '#f9b851' },
+  {
+    level: 1,
+    birdId: 46,
+    name: '红喉蜂鸟',
+    radius: 16,
+    mass: 1.0,
+    restitution: 0.28,
+    score: 2,
+    fill: '#f9e3d8',
+    rim: '#e07b63',
+    cheek: '#ff9da6',
+  },
+  {
+    level: 2,
+    birdId: 12,
+    name: '暗绿绣眼鸟',
+    radius: 22,
+    mass: 1.5,
+    restitution: 0.26,
+    score: 4,
+    fill: '#e6f5d5',
+    rim: '#78b159',
+    cheek: '#ffb3a7',
+  },
+  {
+    level: 3,
+    birdId: 35,
+    name: '长尾山雀',
+    radius: 29,
+    mass: 2.2,
+    restitution: 0.24,
+    score: 8,
+    fill: '#fff8ef',
+    rim: '#c7a495',
+    cheek: '#ffaec0',
+  },
+  {
+    level: 4,
+    birdId: 27,
+    name: '大山雀',
+    radius: 36,
+    mass: 3.1,
+    restitution: 0.22,
+    score: 16,
+    fill: '#fff4c4',
+    rim: '#4f6d61',
+    cheek: '#ffa08f',
+  },
+  {
+    level: 5,
+    birdId: 1,
+    name: '红耳鹎',
+    radius: 44,
+    mass: 4.2,
+    restitution: 0.2,
+    score: 32,
+    fill: '#f9ebd9',
+    rim: '#c9564b',
+    cheek: '#ff7e7e',
+  },
+  {
+    level: 6,
+    birdId: 3,
+    name: '普通翠鸟',
+    radius: 53,
+    mass: 5.6,
+    restitution: 0.18,
+    score: 64,
+    fill: '#d6f3fb',
+    rim: '#2493b8',
+    cheek: '#ff9e7d',
+  },
+  {
+    level: 7,
+    birdId: 2,
+    name: '八哥',
+    radius: 63,
+    mass: 7.3,
+    restitution: 0.16,
+    score: 128,
+    fill: '#e2e6ef',
+    rim: '#3a4658',
+    cheek: '#f7c15a',
+  },
+  {
+    level: 8,
+    birdId: 5,
+    name: '领角鸮',
+    radius: 74,
+    mass: 9.4,
+    restitution: 0.14,
+    score: 256,
+    fill: '#eee3d3',
+    rim: '#8b684d',
+    cheek: '#e8a87c',
+  },
+  {
+    level: 9,
+    birdId: 0,
+    name: '夜鹭',
+    radius: 86,
+    mass: 11.8,
+    restitution: 0.12,
+    score: 512,
+    fill: '#e1ebf0',
+    rim: '#2a5668',
+    cheek: '#ff9885',
+  },
+  {
+    level: 10,
+    birdId: 66,
+    name: '丹顶鹤',
+    radius: 99,
+    mass: 14.5,
+    restitution: 0.1,
+    score: 1024,
+    fill: '#fffaf3',
+    rim: '#d94d4d',
+    cheek: '#ff9e9e',
+  },
+  {
+    level: 11,
+    birdId: 54,
+    name: '帝企鹅王',
+    radius: 114,
+    mass: 18.0,
+    restitution: 0.08,
+    score: 2048,
+    fill: '#dce8f6',
+    rim: '#223859',
+    cheek: '#f9b851',
+  },
 ];
 
 export type PlumpMode = 'classic' | 'lotus' | 'daily' | 'frenzy';
@@ -45,10 +167,39 @@ export interface PlumpModeInfo {
 }
 
 export const PLUMP_MODES: Record<PlumpMode, PlumpModeInfo> = {
-  classic: { id: 'classic', name: '经典无限窝', desc: '温暖原木鸟窝，标准重力', gravity: 980, friction: 0.996, maxDropLevel: 5 },
-  lotus: { id: 'lotus', name: '荷塘浮力窝', desc: '轻盈浮水，低重力高弹性', gravity: 740, buoyancyY: 365, friction: 0.985, maxDropLevel: 5 },
-  daily: { id: 'daily', name: '每日挑战', desc: '今日固定掉落序列，纯离线刷分', gravity: 980, friction: 0.996, maxDropLevel: 5 },
-  frenzy: { id: 'frenzy', name: '极速狂欢', desc: '开局自带八哥，高阶连续掉落', gravity: 1020, friction: 0.995, maxDropLevel: 6 },
+  classic: {
+    id: 'classic',
+    name: '经典无限窝',
+    desc: '温暖原木鸟窝，标准重力',
+    gravity: 980,
+    friction: 0.996,
+    maxDropLevel: 5,
+  },
+  lotus: {
+    id: 'lotus',
+    name: '荷塘浮力窝',
+    desc: '轻盈浮水，低重力高弹性',
+    gravity: 740,
+    buoyancyY: 365,
+    friction: 0.985,
+    maxDropLevel: 5,
+  },
+  daily: {
+    id: 'daily',
+    name: '每日挑战',
+    desc: '今日固定掉落序列，纯离线刷分',
+    gravity: 980,
+    friction: 0.996,
+    maxDropLevel: 5,
+  },
+  frenzy: {
+    id: 'frenzy',
+    name: '极速狂欢',
+    desc: '开局自带八哥，高阶连续掉落',
+    gravity: 1020,
+    friction: 0.995,
+    maxDropLevel: 6,
+  },
 };
 
 export interface PlumpBall {
@@ -65,6 +216,7 @@ export interface PlumpBall {
   squash: number;
   scale: number;
   merging?: boolean;
+  dropping?: boolean;
 }
 
 export interface PlumpParticle {
@@ -98,10 +250,13 @@ export interface PlumpMergeEvent {
   combo: number;
   shiny: boolean;
   grandRelease: boolean;
+  multiplier: number;
+  bonus: number;
 }
 
 export interface PlumpState {
   mode: PlumpMode;
+  dailyDate?: string;
   seed: number;
   dropSeed: number;
   nextId: number;
@@ -132,13 +287,7 @@ export interface PlumpState {
 }
 
 export function dailySeed(date = new Date()): number {
-  const key = `plump:${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-  let h = 2166136261;
-  for (let i = 0; i < key.length; i++) {
-    h ^= key.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return (Math.abs(h) % 2147483645) + 1;
+  return openingSeed('plump', dayString(date));
 }
 
 function nextRand(state: PlumpState): number {
@@ -169,6 +318,7 @@ export function createPlumpState(mode: PlumpMode, seed?: number): PlumpState {
   const baseSeed = seed ?? (mode === 'daily' ? dailySeed() : Math.floor(Math.random() * 2000000000) + 1);
   const s: PlumpState = {
     mode,
+    dailyDate: mode === 'daily' ? dayString() : undefined,
     seed: Math.max(1, baseSeed % 2147483647),
     dropSeed: Math.max(1, baseSeed % 2147483647),
     nextId: 1,
@@ -242,6 +392,7 @@ export function dropPlumpBird(state: PlumpState, x?: number): PlumpBall | null {
     y: DROP_Y,
     vx: 0,
     vy: 60,
+    dropping: true,
     angle: 0,
     angVel: (nextRand(state) - 0.5) * 0.4,
     shiny: state.currentShiny,
@@ -250,6 +401,7 @@ export function dropPlumpBird(state: PlumpState, x?: number): PlumpBall | null {
     scale: 1,
   };
   state.balls.push(ball);
+  state.bestLevel = Math.max(state.bestLevel, level);
   if (!state.discovered.includes(t.birdId)) state.discovered.push(t.birdId);
   state.combo = 0;
   state.dropX = px;
@@ -259,6 +411,7 @@ export function dropPlumpBird(state: PlumpState, x?: number): PlumpBall | null {
   state.currentShiny = state.nextShiny;
   state.nextLevel = next.level;
   state.nextShiny = next.shiny;
+  state.dropX = clampDropX(px, state.currentLevel);
   return ball;
 }
 
@@ -340,7 +493,16 @@ function spawnFeathers(state: PlumpState, x: number, y: number, color: string, c
   }
 }
 
-export function stepPlump(state: PlumpState, dt: number): PlumpMergeEvent[] {
+export function stepPlump(
+  state: PlumpState,
+  dt: number,
+  onLand?: (level: number) => void,
+): PlumpMergeEvent[] {
+  const land = (b: PlumpBall) => {
+    if (!b.dropping) return;
+    b.dropping = false;
+    onLand?.(b.level);
+  };
   const events: PlumpMergeEvent[] = [];
   if (state.gameOver) return events;
   const cfg = PLUMP_MODES[state.mode];
@@ -381,6 +543,7 @@ export function stepPlump(state: PlumpState, dt: number): PlumpMergeEvent[] {
       }
       if (b.y + t.radius > PLUMP_H) {
         b.y = PLUMP_H - t.radius;
+        land(b);
         if (b.vy > 95 && iter === 0) b.squash = Math.min(0.16, b.vy / 2600);
         if (b.vy > 0) {
           b.vy = Math.abs(b.vy) < 18 ? 0 : -b.vy * t.restitution;
@@ -409,6 +572,8 @@ export function stepPlump(state: PlumpState, dt: number): PlumpMergeEvent[] {
           mergeQueue.push([a, b]);
           continue;
         }
+        land(a);
+        land(b);
         if (dist < 0.001) {
           dx = 1;
           dy = 0;
@@ -464,13 +629,7 @@ export function stepPlump(state: PlumpState, dt: number): PlumpMergeEvent[] {
       state.combo++;
       state.maxCombo = Math.max(state.maxCombo, state.combo);
       state.merges++;
-      const wasFever = (state.feverTimer ?? 0) > 0;
-      if (state.combo >= 3) {
-        state.feverTimer = Math.max(state.feverTimer ?? 0, 6.0);
-        if (!wasFever) {
-          state.floats.push({ x: PLUMP_W / 2, y: 128, text: '🔥 狂热时刻 1.5×!', color: '#ffe566', life: 0, maxLife: 1.3, big: true });
-        }
-      }
+      if (state.combo >= 3) state.feverTimer = Math.max(state.feverTimer ?? 0, 6.0);
       const inFever = (state.feverTimer ?? 0) > 0;
       const mult = Math.min(4, 1 + (state.combo - 1) * 0.5) * (shiny ? 3 : 1) * (inFever ? 1.5 : 1);
       if (a.level === 11) {
@@ -481,13 +640,33 @@ export function stepPlump(state: PlumpState, dt: number): PlumpMergeEvent[] {
         state.shakeTimer = 0.45;
         state.shakeAmp = 10;
         spawnFeathers(state, mx, my, '#ffdd73', 28);
-        state.floats.push({ x: mx, y: my, text: `满窝放飞 +${pts}!`, color: '#ffe57f', life: 0, maxLife: 1.4, big: true });
-        events.push({ level: 11, birdId: 54, x: mx, y: my, score: pts, combo: state.combo, shiny, grandRelease: true });
+        state.floats.push({
+          x: mx,
+          y: my,
+          text: `+${pts}!`,
+          color: '#ffe57f',
+          life: 0,
+          maxLife: 1.4,
+          big: true,
+        });
+        events.push({
+          level: 11,
+          birdId: 54,
+          x: mx,
+          y: my,
+          score: pts,
+          combo: state.combo,
+          shiny,
+          multiplier: mult,
+          bonus: 0,
+          grandRelease: true,
+        });
         continue;
       }
       const nextLv = a.level + 1;
       const nt = PLUMP_TIERS[nextLv - 1];
-      const pts = Math.round(nt.score * mult);
+      const bonus = nextLv >= 5 && nextLv > state.bestLevel ? 20 * nextLv : 0;
+      const pts = Math.round(nt.score * mult) + bonus;
       state.score += pts;
       state.bestLevel = Math.max(state.bestLevel, nextLv);
       if (shiny) state.shinyCount++;
@@ -528,13 +707,24 @@ export function stepPlump(state: PlumpState, dt: number): PlumpMergeEvent[] {
       state.floats.push({
         x: newborn.x,
         y: newborn.y - nt.radius * 0.4,
-        text: `+${pts}${state.combo > 1 ? ` ×${state.combo}` : ''}${shiny ? ' ★' : ''}`,
+        text: '+' + pts + (shiny ? ' ★' : ''),
         color: shiny ? '#ffe566' : nextLv >= 8 ? '#ffd36b' : '#ffffff',
         life: 0,
         maxLife: 0.85,
         big: nextLv >= 8 || state.combo >= 3,
       });
-      events.push({ level: nextLv, birdId: nt.birdId, x: newborn.x, y: newborn.y, score: pts, combo: state.combo, shiny, grandRelease: false });
+      events.push({
+        level: nextLv,
+        birdId: nt.birdId,
+        x: newborn.x,
+        y: newborn.y,
+        score: pts,
+        combo: state.combo,
+        shiny,
+        multiplier: mult,
+        bonus,
+        grandRelease: false,
+      });
     }
   }
 

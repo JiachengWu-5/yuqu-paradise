@@ -1,4 +1,4 @@
-import { birdArts, drawPortrait } from '../birds/skills';
+import { birdArts } from '../birds/skills';
 import { birds } from '../birds/species';
 import { birdFlight } from '../birds/flight';
 import { clamp, disk, rect, TAU, type Hud, type Paint, type Sprites } from './core';
@@ -33,6 +33,9 @@ export interface AirHud extends Hud {
   casting: { id: number; name: string; tip: string } | null;
   focused?: boolean;
   grazes?: number;
+  pulseLevel: number;
+  ionLevel: number;
+  evolution: boolean;
 }
 export interface Trace {
   id: number;
@@ -69,11 +72,10 @@ export function trails(g: Blaster, c: Paint, assets: Sprites) {
     const side = i ? 1 : -1;
     const x = clamp(g.hero + (i === 2 ? 0 : side * 86) * unit, 32, g.w - 32);
     const y = h - (i === 2 ? 77 : 8) * unit + (g.reduced ? 0 : Math.sin(g.time * 3.42 + i) * 5);
-    const size = (i === 2 ? 51 : 64) * unit;
+    const size = (i === 2 ? 61 : 79) * unit;
     const active = g.waves.some((a) => a.id === id);
-    if (active) ring(c, x, y, size * 0.51, birdArts[id].color, 2.3);
-    if (id < 3) birdFlight(c, assets, id, x, y, size, g.reduced ? 0 : g.time, i === 1);
-    else drawPortrait(c, assets, id, x, y, size * 0.9, true);
+    if (active) streak(c, birdArts[id].color, 3, [[x-15,y+18],[x,y+22],[x+15,y+18]]);
+    birdFlight(c, assets, id, x, y, size, g.reduced ? 0 : g.time, i === 1);
   }
   if (g.silence > 0) {
     c.fillStyle = '#65c8f426';
@@ -155,8 +157,7 @@ export function trails(g: Blaster, c: Paint, assets: Sprites) {
     const fly = g.reduced ? 0 : Math.sin(Math.PI * p);
     const tx = clamp(x + (fx.target - x) * fly, 55, g.w - 55),
       ty = y - (y - Math.max(68, targetY)) * fly;
-    if (fx.id < 3) birdFlight(c, assets, fx.id, tx, ty, 105 * unit, g.reduced ? 0 : g.time, fx.target < x);
-    else drawPortrait(c, assets, fx.id, tx, ty, 76 * unit, true);
+    birdFlight(c, assets, fx.id, tx, ty, 119 * unit, g.reduced ? 0 : g.time, fx.target < x);
     c.restore();
   }
 }

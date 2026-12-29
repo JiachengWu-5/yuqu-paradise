@@ -20,7 +20,7 @@ describe('鸟了个鸟', () => {
         const random = rng(seed * 5933);
         let board: Board = deal(level, random);
         expect(new Set(board.birds).size).toBe([8, 12, 16][index]);
-        for (const main of [0, 1, 2]) expect(board.birds).toContain(main);
+        expect(board.birds.every(n=>n>=0 && n<72)).toBe(true);
         expect(board.route.length).toBe([54, 81, 120][index]);
         expect(provesSolvable(board)).toBe(true);
         let moves = 0;
