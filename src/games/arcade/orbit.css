@@ -276,6 +276,39 @@
   font-size: 0.91em;
   margin-top: 0.25em;
 }
+.sky-stance {
+  position: absolute;
+  right: 1.3%;
+  bottom: 4%;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.14em;
+  padding: 0.45em 0.85em;
+  border-radius: 0.84em;
+  border: 1.5px solid #9be4d76e;
+  background: #0b2d2ee0;
+  color: #e6fff8;
+  font: inherit;
+  cursor: pointer;
+}
+.sky-stance[aria-pressed='true'] {
+  border-color: #ffd970;
+  background: #3d2e0be8;
+  color: #fff2be;
+}
+.sky-stance b {
+  font-size: 0.9em;
+  font-weight: 800;
+}
+.sky-stance small {
+  font-size: 0.72em;
+  color: #a8dbd0;
+}
+.sky-stance[aria-pressed='true'] small {
+  color: #ffe094;
+}
 .sky-choices {
   background: #092c31d9;
   color: #fff4d8;

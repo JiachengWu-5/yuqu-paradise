@@ -417,6 +417,7 @@ export interface ArkState {
   autoSkill: boolean;
   eliteIds: string[];
   usedBirds: number[];
+  waveOffset?: number;
 }
 
 export function createArkState(mapIndex: number, challenge = false, eliteIds: string[] = []): ArkState {
@@ -445,12 +446,43 @@ export function createArkState(mapIndex: number, challenge = false, eliteIds: st
     autoSkill: false,
     eliteIds: eliteIds.slice(),
     usedBirds: [],
+    waveOffset: 0,
   };
 }
 
 export function tileAt(map: ArkMapDef, col: number, row: number): TileKind {
   if (row < 0 || row >= MAP_ROWS || col < 0 || col >= MAP_COLS) return '#';
   return (map.grid[row][col] as TileKind) ?? '#';
+}
+
+export function rushNextWave(state: ArkState): boolean {
+  if (state.status !== 'playing') return false;
+  const offset = state.waveOffset ?? 0;
+  let earliestDue = Infinity;
+  for (let i = 0; i < state.map.waves.length; i++) {
+    const w = state.map.waves[i];
+    if (state.waveSent[i] >= w.count) continue;
+    const due = w.at + state.waveSent[i] * w.gap - offset;
+    if (due < earliestDue) earliestDue = due;
+  }
+  if (!Number.isFinite(earliestDue) || earliestDue <= state.elapsed + 0.05) return false;
+  const delta = earliestDue - state.elapsed;
+  state.waveOffset = offset + delta;
+  state.dp = Math.min(99, state.dp + 4);
+  state.floats.push({ x: MAP_COLS / 2, y: 0.7, text: '迎敌 +4费!', color: '#ffe066', life: 0, maxLife: 1.0 });
+  return true;
+}
+
+export function canRushWave(state: ArkState): boolean {
+  if (state.status !== 'playing') return false;
+  const offset = state.waveOffset ?? 0;
+  for (let i = 0; i < state.map.waves.length; i++) {
+    const w = state.map.waves[i];
+    if (state.waveSent[i] >= w.count) continue;
+    const due = w.at + state.waveSent[i] * w.gap - offset;
+    if (due > state.elapsed + 0.05) return true;
+  }
+  return false;
 }
 
 export function canDeploy(state: ArkState, defId: string, col: number, row: number): boolean {
@@ -665,10 +697,11 @@ export function stepArk(state: ArkState, dt: number) {
   }
 
   // Spawn waves
+  const offset = state.waveOffset ?? 0;
   for (let i = 0; i < state.map.waves.length; i++) {
     const w = state.map.waves[i];
     if (state.waveSent[i] >= w.count) continue;
-    const due = w.at + state.waveSent[i] * w.gap;
+    const due = w.at + state.waveSent[i] * w.gap - offset;
     if (state.elapsed >= due) {
       spawnArkEnemy(state, w.kind, w.pathIdx);
       state.waveSent[i]++;

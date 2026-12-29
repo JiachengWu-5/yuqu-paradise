@@ -1,5 +1,11 @@
 import { memo } from 'react';
-import { MAX_OUTER_PROGRESS, planeTrackIndex, type LudoColor, type LudoState } from '../engine/ludoEngine';
+import {
+  MAX_OUTER_PROGRESS,
+  planeTrackIndex,
+  TAILWIND_TRACKS,
+  type LudoColor,
+  type LudoState,
+} from '../engine/ludoEngine';
 
 /**
  * Generates exact 15x15 cross-board grid coordinates for the 52-cell Aeroplane Chess outer track.
@@ -259,6 +265,11 @@ const Runways=memo(function Runways(){
             {!isStart && isSfLaunch && (
               <text x={cx(pt.c)} y={cy(pt.r) + 7} textAnchor="middle" fontSize="19" fontWeight="900" fill={pal.deep}>
                 ★
+              </text>
+            )}
+            {!isStart && !isSfLaunch && TAILWIND_TRACKS.has(idx) && (
+              <text x={cx(pt.c)} y={cy(pt.r) + 6} textAnchor="middle" fontSize="18" fontWeight="900" fill={pal.deep}>
+                »
               </text>
             )}
           </g>

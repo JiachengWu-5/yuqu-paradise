@@ -429,15 +429,19 @@ html[data-power='oled-eco'] *::after {
 .bird-icon[data-shot]::after {
   content: '';
   position: absolute;
-  right: -1px;
-  bottom: -1px;
-  width: 0.72em;
-  height: 0.72em;
+  right: 4%;
+  bottom: 4%;
+  width: 24%;
+  height: 24%;
+  min-width: 7px;
+  min-height: 7px;
+  max-width: 15px;
+  max-height: 15px;
   border-radius: 50%;
   background:
     radial-gradient(circle at 50% 55%, #fff6d2 0 28%, transparent 30%),
     #d4a017;
-  box-shadow: 0 0 0 1px #7a5410;
+  box-shadow: 0 0 0 1.2px #5c3d08, 0 1px 3px #0006;
   pointer-events: none;
 }
 .portrait-1 {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   OPERATORS,
   canDeploy,
+  canRushWave,
   computeRangeCells,
   configureOpRange,
   createArkState,
@@ -9,6 +10,7 @@ import {
   opRange,
   retreatOp,
   rotateOffset,
+  rushNextWave,
   stepArk,
   triggerOpSkill,
 } from '../src/games/arkbirds/engine';
@@ -110,5 +112,16 @@ describe('羽翼防线 · 明日方舟塔防', () => {
     expect(op.dir).toBe(2);
     expect(op.rangeMode).toBe('wide');
     expect(opRange(op).some(([c, r]) => c === 4 && r === 1)).toBe(true);
+  });
+
+  it('supports rushing the next wave for bonus DP and challenge modifiers', () => {
+    const s = createArkState(0, true);
+    expect(s.challenge).toBe(true);
+    expect(canRushWave(s)).toBe(true);
+    const beforeDp = s.dp;
+    expect(rushNextWave(s)).toBe(true);
+    expect(s.dp).toBe(beforeDp + 4);
+    stepArk(s, 0.05);
+    expect(s.enemies.length).toBeGreaterThanOrEqual(1);
   });
 });

@@ -87,7 +87,7 @@ export function FieldCamera({
         }
       }
       c.setTransform(el.width / width, 0, 0, el.height / height, 0, 0);
-      paintWorld(c, assets, frame);
+      paintWorld(c, assets, frame, time);
       viewfinder(c, frame, aim, focus, time);
     }
     function next(stamp: number) {

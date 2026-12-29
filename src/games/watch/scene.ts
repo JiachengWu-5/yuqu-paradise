@@ -116,8 +116,42 @@ export function preview(canvas: HTMLCanvasElement, assets: Sprites, spot: number
   support(c, assets, b, w, h, spot);
   portrait(c, assets, b);
 }
-export function paintWorld(c: Paint, assets: Sprites, f: Frame) {
+function drawShinyAura(c: Paint, x: number, y: number, size: number, time: number) {
+  c.save();
+  const r = size * 0.62;
+  const glow = c.createRadialGradient(x, y, size * 0.14, x, y, r);
+  glow.addColorStop(0, 'rgba(255, 224, 102, 0.52)');
+  glow.addColorStop(0.55, 'rgba(255, 200, 64, 0.2)');
+  glow.addColorStop(1, 'rgba(255, 200, 64, 0)');
+  c.fillStyle = glow;
+  c.beginPath();
+  c.arc(x, y, r, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = '#fff3b0';
+  c.strokeStyle = '#99600b';
+  c.lineWidth = 2;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  for (let i = 0; i < 3; i++) {
+    const angle = time * 1.4 + i * ((Math.PI * 2) / 3);
+    const sx = x + Math.cos(angle) * size * 0.44;
+    const sy = y + Math.sin(angle) * size * 0.38 - size * 0.08;
+    c.font = `bold ${Math.round(Math.max(15, size * 0.12))}px sans-serif`;
+    c.strokeText('✦', sx, sy);
+    c.fillText('✦', sx, sy);
+  }
+  c.restore();
+}
+
+export function paintWorld(
+  c: Paint,
+  assets: Sprites,
+  f: Frame,
+  time = 0,
+  forceShinySlot?: number,
+) {
   const { width: w, spot } = f;
+  const shinySlot = forceShinySlot ?? f.shinySlot;
   c.imageSmoothingEnabled = true;
   c.imageSmoothingQuality = 'high';
   background(c, assets.get('view')!, w, height, f.driftX * w * 0.39, f.driftY * 0.4);
@@ -125,9 +159,11 @@ export function paintWorld(c: Paint, assets: Sprites, f: Frame) {
   for (const i of [0, 2, 1]) {
     const b = birds[i];
     support(c, assets, b, w, height, spot);
+    if (shinySlot === i) drawShinyAura(c, b.x, b.y, b.size, time);
     portrait(c, assets, b);
   }
   const flying = birds[3];
+  if (shinySlot === 3) drawShinyAura(c, flying.x, flying.y, flying.size, time);
   birdFlight(c, assets, flying.id, flying.x, flying.y, flying.size, f.flightTime * 4.6, flying.left);
 }
 function corners(
@@ -182,7 +218,8 @@ export function viewfinder(c: Paint, f: Frame, aim: Point | null, focus: number,
   }
   if (aim) {
     const { subject } = aimAt(f, aim);
-    const color = subject ? (focus >= 1 ? '#ffe972' : '#80ffbe') : '#fffdfa';
+    const isShiny = Boolean(subject && f.shinySlot === subject.slot);
+    const color = subject ? (isShiny ? '#ffd54f' : focus >= 1 ? '#ffe972' : '#80ffbe') : '#fffdfa';
     const { x, y } = aim;
     const side = subject ? subject.size * 1.06 : 159;
     c.shadowColor = '#081619cc';
@@ -191,7 +228,11 @@ export function viewfinder(c: Paint, f: Frame, aim: Point | null, focus: number,
     ring(c, x, y, side * 0.45, 1, '#ffffff72', 2.5);
     ring(c, x, y, side * 0.45, focus, color, 6);
     if (subject) {
-      const tag = speciesNames[subject.id] + ' · ' + (focus >= 1 ? '精准' : Math.floor(focus * 100) + '%');
+      const tag =
+        (isShiny ? '✦异色 · ' : '') +
+        speciesNames[subject.id] +
+        ' · ' +
+        (focus >= 1 ? '精准' : Math.floor(focus * 100) + '%');
       c.font = 'bold 22px sans-serif';
       c.textAlign = 'center';
       c.fillStyle = color;
@@ -224,6 +265,6 @@ export function printPhoto(canvas: HTMLCanvasElement, assets: Sprites, p: Photo)
   c.save();
   c.scale(canvas.width / w, canvas.height / h);
   c.translate(-x, -y);
-  paintWorld(c, assets, p.frame);
+  paintWorld(c, assets, p.frame, 0, p.shiny ? p.slot : undefined);
   c.restore();
 }

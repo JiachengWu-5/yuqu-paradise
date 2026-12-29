@@ -9,6 +9,7 @@ import {
   grantAllMonopolyItems,
   monopolyPath,
   rollMonopolyTurn,
+  sanctuaryCount,
   useMonopolyItem,
   type MonopolyState,
 } from '../engine/monopolyEngine';
@@ -119,7 +120,7 @@ export function MonopolyTable(props: MiniGameProps & { paused: boolean }) {
     soundEngine.playDiceRoll();
     setToss(true);
     setDice(next.lastDice);
-    const path = monopolyPath(actor.position, next.lastDice, state.roadblocks);
+    const path = monopolyPath(actor.position, next.lastDice, state.roadblocks, state.season === '冬');
     const queue: TimedStep[] = [{ delay: (me ? 305 : 230) / speed, run: () => setToss(false) }];
     path.forEach((pos, i) =>
       queue.push({
@@ -194,6 +195,7 @@ export function MonopolyTable(props: MiniGameProps & { paused: boolean }) {
         </div>
         {state.players.map((p, i) => {
           const n = Object.values(state.properties).filter((a) => a.owner === i).length;
+          const sanctuaries = sanctuaryCount(state, i);
           return (
             <article
               key={i}
@@ -206,7 +208,9 @@ export function MonopolyTable(props: MiniGameProps & { paused: boolean }) {
               <div>
                 <b>
                   {p.name}
-                  <span>{p.bankrupt ? '出局' : n + ' 处'}</span>
+                  <span>
+                    {p.bankrupt ? '出局' : n + ' 处' + (sanctuaries > 0 ? ' · 保护区 ' + sanctuaries + '/4' : '')}
+                  </span>
                 </b>
                 <strong>{cash(p.cash)}</strong>
                 <small>总资产 {cash(computeNetWorth(state, i))}</small>

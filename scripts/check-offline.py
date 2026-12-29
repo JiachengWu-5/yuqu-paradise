@@ -66,6 +66,11 @@ def check(base: str, captures: Path | None) -> None:
             response = page.goto(base + "?demo=" + game)
             if not response.from_service_worker or page.evaluate("navigator.onLine"):
                 raise RuntimeError(f"Expected an offline navigation for {game}")
+            page.wait_for_selector(".bird-opening", state="hidden")
+            if game != "lobby" and page.locator(".app-shell").get_attribute("data-game") == "lobby":
+                card = page.locator(f".cover-play[data-game={game}]")
+                card.scroll_into_view_if_needed()
+                card.tap()
             page.wait_for_selector(f".app-shell[data-game={game}]")
             page.wait_for_selector(".bird-opening", state="hidden")
             if game == "lobby":

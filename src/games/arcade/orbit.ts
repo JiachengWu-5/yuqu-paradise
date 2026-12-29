@@ -31,6 +31,8 @@ export interface AirHud extends Hud {
   level: number;
   rescued: number;
   casting: { id: number; name: string; tip: string } | null;
+  focused?: boolean;
+  grazes?: number;
 }
 export interface Trace {
   id: number;

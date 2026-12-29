@@ -128,6 +128,7 @@ export interface PlumpState {
   gameOver: boolean;
   grandReleases: number;
   discovered: number[];
+  feverTimer?: number;
 }
 
 export function dailySeed(date = new Date()): number {
@@ -194,6 +195,7 @@ export function createPlumpState(mode: PlumpMode, seed?: number): PlumpState {
     gameOver: false,
     grandReleases: 0,
     discovered: [],
+    feverTimer: 0,
   };
   const a = rollDrop(s);
   const b = rollDrop(s);
@@ -344,6 +346,7 @@ export function stepPlump(state: PlumpState, dt: number): PlumpMergeEvent[] {
   const cfg = PLUMP_MODES[state.mode];
   state.dropCooldown = Math.max(0, state.dropCooldown - dt);
   if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+  if ((state.feverTimer ?? 0) > 0) state.feverTimer = Math.max(0, (state.feverTimer ?? 0) - dt);
 
   for (const b of state.balls) {
     b.age += dt;
@@ -461,12 +464,20 @@ export function stepPlump(state: PlumpState, dt: number): PlumpMergeEvent[] {
       state.combo++;
       state.maxCombo = Math.max(state.maxCombo, state.combo);
       state.merges++;
-      const mult = Math.min(4, 1 + (state.combo - 1) * 0.5) * (shiny ? 3 : 1);
+      const wasFever = (state.feverTimer ?? 0) > 0;
+      if (state.combo >= 3) {
+        state.feverTimer = Math.max(state.feverTimer ?? 0, 6.0);
+        if (!wasFever) {
+          state.floats.push({ x: PLUMP_W / 2, y: 128, text: '🔥 狂热时刻 1.5×!', color: '#ffe566', life: 0, maxLife: 1.3, big: true });
+        }
+      }
+      const inFever = (state.feverTimer ?? 0) > 0;
+      const mult = Math.min(4, 1 + (state.combo - 1) * 0.5) * (shiny ? 3 : 1) * (inFever ? 1.5 : 1);
       if (a.level === 11) {
         const pts = Math.round(5000 * mult);
         state.score += pts;
         state.grandReleases++;
-        state.energy = Math.min(300, state.energy + 80);
+        state.energy = Math.min(300, state.energy + Math.round(80 * (inFever ? 1.6 : 1)));
         state.shakeTimer = 0.45;
         state.shakeAmp = 10;
         spawnFeathers(state, mx, my, '#ffdd73', 28);
@@ -480,7 +491,7 @@ export function stepPlump(state: PlumpState, dt: number): PlumpMergeEvent[] {
       state.score += pts;
       state.bestLevel = Math.max(state.bestLevel, nextLv);
       if (shiny) state.shinyCount++;
-      state.energy = Math.min(300, state.energy + 12 + nextLv * 2);
+      state.energy = Math.min(300, state.energy + Math.round((12 + nextLv * 2) * (inFever ? 1.6 : 1)));
       if (!state.discovered.includes(nt.birdId)) state.discovered.push(nt.birdId);
       const newborn: PlumpBall = {
         id: state.nextId++,

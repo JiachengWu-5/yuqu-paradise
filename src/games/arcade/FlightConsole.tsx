@@ -109,6 +109,18 @@ export function FlightConsole({
             </div>
           </div>
         )}
+        <button
+          type="button"
+          className="sky-stance"
+          aria-pressed={Boolean(hud.focused)}
+          onClick={() => choose('stance')}
+          title="切换阵型（Space / Shift）"
+        >
+          <b>{hud.focused ? '集中 · 1.22×' : '散射 · 广域'}</b>
+          <small>
+            {(hud.grazes ?? 0) > 0 ? `擦羽 ${hud.grazes} · -1s` : 'Space 切换'}
+          </small>
+        </button>
       </div>
     );
   }

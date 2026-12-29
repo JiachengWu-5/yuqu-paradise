@@ -184,6 +184,36 @@
   background: linear-gradient(90deg, #ffe7aa, #ffd27a);
   color: #592d07;
 }
+.mw-tool-btn.awaken[aria-pressed='true'] {
+  background: #d8ff9e;
+  color: #16441c;
+  border-color: #9bf04a;
+}
+.mw-resume-chip {
+  position: fixed;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: #143f35ee;
+  color: #fff6d6;
+  border: 1px solid #ffd97888;
+  font-size: 11px;
+  font-weight: 800;
+}
+.mw-resume-chip button {
+  background: transparent;
+  border: none;
+  color: #ffe08a;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
 .mw-brief .bird-icon {
   width: 22px;
   height: 22px;

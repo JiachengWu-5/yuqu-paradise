@@ -21,7 +21,13 @@ import { speciesNames } from '../../birds/species';
 import { Avatar } from '../../../ui/Tools';
 import { DiceTray } from '../../../ui/DiceTable';
 import { MONOPOLY_TILES, tileToGridPos, type BoardTile } from '../engine/boardData';
-import { computeTileRent, type MonopolyState } from '../engine/monopolyEngine';
+import {
+  computeTileRent,
+  isIceTile,
+  SEASON_RULES,
+  upgradeCostOf,
+  type MonopolyState,
+} from '../engine/monopolyEngine';
 
 const Icons = {
   start: Flag,
@@ -87,7 +93,8 @@ function Details({ state, tile, onClose }: { state: MonopolyState; tile: BoardTi
               : state.players[prop.owner].name + ' · ' + (prop.mortgaged ? '已抵押' : levels[prop.level])}
           </span>
           <b>
-            认护 {cash(tile.price!)} · 升级 {cash(tile.upgradeCost!)}
+            认护 {cash(tile.price!)} · 升级 {cash(upgradeCostOf(state, tile.index))}
+            {(state.season ?? '春') === '春' ? '（春八折）' : ''}
           </b>
           <span>
             {prop.owner != null
@@ -170,6 +177,7 @@ export function MonopolyBoard({
               data-choice={select && target}
               data-focus={focus === idx || inspect === idx}
               data-special={!prop}
+              data-ice={(state.season ?? '春') === '冬' && isIceTile(idx)}
               data-occupied={!!tokens.length}
               style={
                 {
@@ -197,7 +205,8 @@ export function MonopolyBoard({
         <div className="city-center">
           <div className="city-round">
             <span>
-              <Dices />第 {Math.min(state.maxTurns, state.turnNumber)} / {state.maxTurns} 回合 · {state.season ?? '春'}
+              <Dices />第 {Math.min(state.maxTurns, state.turnNumber)} / {state.maxTurns} 回合 ·{' '}
+              {state.season ?? '春'}·{SEASON_RULES[state.season ?? '春']}
             </span>
             <span>
               <Gift />

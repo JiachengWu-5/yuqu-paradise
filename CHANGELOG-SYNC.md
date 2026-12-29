@@ -93,3 +93,15 @@
 - 红耳鹎光环按实际射程和朝向生效，开技能后攻速增益从 25% 提至 45%。远距模式攻击间隔精确增加 12%。
 - 羽林远征遗物预览按已有鸟牌的升级状态计算，同种鸟的基础牌和升级牌同时存在时分别列出效果。
 - 33 个测试文件共 267 项通过。Android versionCode 18，签名与 3.5.1 一致。
+
+## 六、PR #1 审查修复与玩法增强（2026-12-29，保持 3.5.2 基线）
+
+- **审查发现修复**：
+  - [theme.css](src/ui/theme.css)：修正圆形头像容器下 `.bird-icon[data-shot]::after` 相机角标贴边被裁切的问题，改用百分比内缩定位与 `min/max` 尺寸限制。
+  - [monopolyEngine.ts](src/games/monopoly/engine/monopolyEngine.ts) / [MonopolyBoard.tsx](src/games/monopoly/ui/MonopolyBoard.tsx) / [MonopolyTable.tsx](src/games/monopoly/ui/MonopolyTable.tsx) / [city.css](src/games/monopoly/ui/city.css)：冬季结冰滑行限定为水乡地块（`isIceTile`）并同步进 `monopolyPath` 动画与经过起点结算；修正事件卡直达起点秋季双薪与详情框春季八折升级价；新增顶部四季规则提示、冰面着色与过起点**保护区生态分红（+¥500/处）**。
+  - [ludoEngine.ts](src/games/ludo/engine/ludoEngine.ts) / [LudoBoard.tsx](src/games/ludo/ui/LudoBoard.tsx) / [LudoTable.tsx](src/games/ludo/ui/LudoTable.tsx)：修复定身跳过时未递减技能冷却且误播掷骰动画；补齐八哥/翠鸟领队技选领先鸟、占位与夺冠结算；新增 `maybeCastAiLudoSkill` 令 AI 择机施技；移除 `choose_plane` 下不可达的死 JSX，并在掷骰与选子阶段统一保留夜鹭技能按钮；新增 4 处外圈**顺风气流格**（`»`，落点再滑 +3）。
+  - [engine.ts](src/games/watch/engine.ts) / [scene.ts](src/games/watch/scene.ts) / [FieldCamera.tsx](src/games/watch/FieldCamera.tsx) / [WatchTable.tsx](src/games/watch/WatchTable.tsx)：将异色鸟判定前置至 `Plan.shinySlots` / `Frame.shinySlot`，在取景器与导出照片中绘制金色光环与 `✦` 闪烁，结算卡片补齐 `姿` 评级与 `✦异色` 标签，并在相册 `collect()` 中保护异色照片不被低增幅普通高分覆盖。
+- **玩法增强**：
+  - [blaster.ts](src/games/arcade/blaster.ts) / [FlightConsole.tsx](src/games/arcade/FlightConsole.tsx) / [orbit.ts](src/games/arcade/orbit.ts) / [orbit.css](src/games/arcade/orbit.css) / [useArcadeCanvas.ts](src/games/arcade/useArcadeCanvas.ts)：新增**集中 / 散射阵型切换**（按钮或 `Space`/`Shift`，集中火力 1.22× 并绘制聚拢瞄准线）与**擦羽蓄能**（近距离躲避激光或敌机 +35 分并缩短全队鸟技冷却 1s）。
+  - **三款新游断点续玩打磨与新机制**：初始化 `hud` 直接读取恢复快照、首步操作自动收起提示条、切后台/卸载即时落盘；《鸟战盗猎》新增**觉醒**（破笼 +1，上限 3）角色爆发技；《羽翼防线》开放**突袭模式**切换（通关 +50% 金币）与**迎敌 +4 费**；《合成大肥鸟》连合 ≥3 触发 **6 秒狂热**（1.5× 积分、1.6× 羽能）。
+- **验证结果**：`npm test` **39 文件 / 286 用例全通过**；`npm run build` 零错误通过（`Offline cache v32-59da9d67dd40f058 · 260 assets · 17.35 MiB`）；同步更新 [check-offline.py](scripts/check-offline.py) 兼容生产构建禁用 `?demo=` 的改动（离线大厅点击进入各馆），官方脚本通过 **260/260 项离线资源 + 21/21 款游戏零错误**校验；已逐张目视复核 7 张实机截图（含突袭开关 `.active` 青绿高亮）。

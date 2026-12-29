@@ -117,7 +117,8 @@ function Receipt({ value: v }: { value: Response }) {
             </b>
             <Rating n={p.stars} />
             <strong>
-              {p.moment} · {v.hit ? '目标达成' : '拍到同伴'}
+              {p.moment} · 姿{p.poseGrade ?? 1}
+              {p.shiny ? ' · ✦异色' : ''} · {v.hit ? '目标达成' : '拍到同伴'}
             </strong>
             {v.hit && (
               <small>

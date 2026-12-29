@@ -272,6 +272,47 @@
   border-color: #145f50;
   color: #fff6db;
 }
+.ark-chip.rush:not(:disabled) {
+  background: #3d2e08;
+  border-color: #f3c85c;
+  color: #ffe799;
+}
+.ark-challenge-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.ark-challenge-bar small {
+  color: #4f6c60;
+  font-size: 11.5px;
+}
+.ark-resume-chip {
+  position: fixed;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: #123632ee;
+  color: #fff5d6;
+  border: 1px solid #ffd97888;
+  font-size: 11px;
+  font-weight: 800;
+}
+.ark-resume-chip button {
+  background: transparent;
+  border: none;
+  color: #ffe08a;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
 .ark-dock {
   flex: none;
   display: flex;

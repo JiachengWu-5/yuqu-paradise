@@ -30,6 +30,7 @@ interface Invader {
   hit: number;
   age: number;
   bird?: number;
+  grazed?: boolean;
 }
 interface Shot {
   x: number;
@@ -45,6 +46,7 @@ interface Ray {
   width: number;
   left: number;
   fired: boolean;
+  grazed?: boolean;
 }
 const spriteIndex = { orb: 1, wing: 2, armor: 3, boss: 4, box: 5 };
 const candy = { orb: '#f6dea3', wing: '#ff8f72', armor: '#99cfcc', boss: '#d95c37', box: '#ffc967' };
@@ -60,6 +62,8 @@ export class Blaster extends ArcadeScene {
   timers = [2.45, 5.35, 9];
   silence = 0;
   waves: Trace[] = [];
+  focused = false;
+  grazes = 0;
 
   private rescued: number[] = [];
   private song = 0;
@@ -80,6 +84,8 @@ export class Blaster extends ArcadeScene {
       level: this.level,
       rescued: this.freed.count,
       casting: this.note && this.time < this.note.until ? this.note : null,
+      focused: this.focused,
+      grazes: this.grazes,
     };
   }
   private nextBird(skip: number[] = []) {
@@ -317,7 +323,15 @@ export class Blaster extends ArcadeScene {
   }
   private info() {
     this.status = '第 ' + this.wave + ' / ' + lastWave + ' 波';
-    this.detail = this.damage + ' 攻 · ' + this.barrels + ' 路 · ' + this.fireRate.toFixed(1) + '/秒';
+    this.detail =
+      (this.focused ? '集中 · ' : '散射 · ') +
+      this.damage +
+      ' 攻 · ' +
+      this.barrels +
+      ' 路 · ' +
+      this.fireRate.toFixed(1) +
+      '/秒' +
+      (this.grazes > 0 ? ' · 擦羽 ' + this.grazes : '');
     const boss = this.boss;
     this.progress = boss ? 1 - boss.hp / boss.max : this.waveClears / Math.max(1, this.waveTotal);
   }
@@ -413,7 +427,19 @@ export class Blaster extends ArcadeScene {
     if (type === 'down' || type === 'move')
       this.target = clamp(x - 20 * this.unit, this.left + 20 * this.unit, this.right - 40 * this.unit);
   }
-  key() {}
+  key() {
+    if (this.stage === 'playing') this.select('stance');
+  }
+  private triggerGraze(x: number, y: number) {
+    this.grazes += 1;
+    this.score += 35;
+    this.timers = this.timers.map((t, i) => Math.max(i === 0 ? 0.12 : 0.35, t - 1.0));
+    this.sound('hit', 4);
+    this.ring(this.hero, heroY, '#7ef9ff', 68);
+    this.burst((this.hero + x) / 2, (heroY + y) / 2, '#9ffcff', 6, 175);
+    this.text('擦羽 +35', this.hero, heroY - 70, '#7ef9ff', 22);
+    this.info();
+  }
   private fire() {
     this.fireIn += 1 / this.fireRate;
     this.firePulse = 1;
@@ -421,8 +447,9 @@ export class Blaster extends ArcadeScene {
       origin = this.cannon;
     this.sound('fire', n);
     for (let i = 0; i < n; i++) {
-      const angle = (i - (n - 1) * 0.5) * (n <= 3 ? 0.115 : 0.098);
-      const x = origin + (i - (n - 1) * 0.5) * 7;
+      const spreadStep = this.focused ? (n <= 3 ? 0.042 : 0.036) : n <= 3 ? 0.115 : 0.098;
+      const angle = (i - (n - 1) * 0.5) * spreadStep;
+      const x = origin + (i - (n - 1) * 0.5) * (this.focused ? 4.5 : 7);
       let angleX = Math.sin(angle);
       // A narrow capture cone corrects the muzzle offset on small touch screens.
       if (Math.abs(angle) < 0.07) {
@@ -436,7 +463,7 @@ export class Blaster extends ArcadeScene {
         y: this.muzzleY,
         vx: angleX * 940,
         vy: -Math.cos(angle) * 940,
-        power: Math.round(this.damage * (this.sight > 0 ? 1.5 : 1)),
+        power: Math.round(this.damage * (this.sight > 0 ? 1.5 : 1) * (this.focused ? 1.22 : 1)),
         through: this.pierce + (this.needle > 0 ? 3 : 0),
         hit: [],
       });
@@ -590,6 +617,19 @@ export class Blaster extends ArcadeScene {
     this.axis = 0;
   }
   select(id: string) {
+    if (this.stage === 'playing' && id === 'stance') {
+      this.focused = !this.focused;
+      this.sound('boost', 0.4);
+      this.text(
+        this.focused ? '集中阵型 · 1.22×' : '散射阵型',
+        this.hero,
+        heroY - 62,
+        this.focused ? '#ffe57f' : '#80f5ff',
+        22,
+      );
+      this.info();
+      return;
+    }
     if (this.stage === 'ready') {
       if (/^bird-[012]$/.test(id)) {
         const bird = +id.slice(-1);
@@ -665,7 +705,12 @@ export class Blaster extends ArcadeScene {
         ray.fired = true;
         this.impact(4, '#ff6c93');
         this.sound('boom', 0.4);
-        if (Math.abs(this.hero - ray.x) < ray.width / 2 + 11 * this.unit) this.loseLife(this.hero, heroY);
+        const dist = Math.abs(this.hero - ray.x);
+        if (dist < ray.width / 2 + 11 * this.unit) this.loseLife(this.hero, heroY);
+        else if (!ray.grazed && dist < ray.width / 2 + 54 * this.unit) {
+          ray.grazed = true;
+          this.triggerGraze(ray.x, heroY);
+        }
       }
     }
     this.rays = this.rays.filter((r) => r.left > -0.22);
@@ -703,6 +748,13 @@ export class Blaster extends ArcadeScene {
         f.y += f.vy * dt * drift;
         const sway = f.kind === 'wing' ? 43 : f.kind === 'box' ? 0 : 15;
         f.x = f.lane + Math.sin(f.id + f.age * (f.kind === 'wing' ? 2.25 : 1.55)) * sway * this.unit;
+        if (f.kind !== 'box' && !f.grazed && f.y >= heroY - 46 && f.y <= heroY + f.r * 0.5) {
+          const dx = Math.abs(this.hero - f.x);
+          if (dx >= f.r + 12 && dx <= f.r + 58) {
+            f.grazed = true;
+            this.triggerGraze(f.x, f.y);
+          }
+        }
         if (f.y + f.r * 0.52 >= heroY) {
           f.hp = 0;
           if (f.kind !== 'box') this.loseLife(f.x, heroY - 12);
@@ -887,6 +939,19 @@ function drawBlaster(g: Blaster, c: Paint, assets: Sprites, pulse: number) {
       label(c, '超频 ' + g.boost.toFixed(1), tx, heroY + 19, 20, '#ffed74');
       rect(c, tx - 46, heroY + 37, 92 * Math.min(1, g.boost / 3.2), 6, 3, '#ffe579');
     }
+  }
+  if (g.stage === 'playing' && g.focused) {
+    c.save();
+    c.setLineDash([7, 10]);
+    c.strokeStyle = '#ffe68468';
+    c.lineWidth = 2;
+    for (const sign of [-1, 1]) {
+      c.beginPath();
+      c.moveTo(x + sign * 26 * unit, g.muzzleY);
+      c.lineTo(x + sign * 11 * unit, 68);
+      c.stroke();
+    }
+    c.restore();
   }
   if (g.stage === 'ready') {
     c.save();

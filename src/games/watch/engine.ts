@@ -28,6 +28,7 @@ export type Frame = {
   driftY: number;
   flightTime: number;
   flyer: number;
+  shinySlot?: number;
 };
 export interface Photo {
   frame: Frame;
@@ -54,6 +55,7 @@ export type Plan = {
   targets: number[];
   groups: number[][];
   flyers: number[];
+  shinySlots?: number[];
 };
 export type Tour = {
   plan: Plan;
@@ -85,8 +87,9 @@ export function startTour(bird: number, difficulty: Difficulty, random = Math.ra
     shuffle([target, rest[(2 * i) % rest.length], rest[(2 * i + 1) % rest.length]], random),
   );
   const flyers = targets.map((_, i) => (spot + i) % 3);
+  const shinySlots = targets.map(() => (random() < 0.08 ? Math.floor(random() * 4) : -1));
   return {
-    plan: { spot, difficulty, targets, groups, flyers },
+    plan: { spot, difficulty, targets, groups, flyers, shinySlots },
     index: 0,
     film,
     score: 0,
@@ -107,7 +110,8 @@ export function reward(t: Tour) {
 export function frameAt(t: Tour, width: number, time: number, calm = false): Frame {
   const { index: i, plan: p } = t;
   const angle = time * settings[p.difficulty].pan * (calm ? 0.57 : 1);
-  return {
+  const shinySlot = p.shinySlots?.[i];
+  const frame: Frame = {
     width,
     spot: p.spot,
     ids: p.groups[i],
@@ -118,6 +122,8 @@ export function frameAt(t: Tour, width: number, time: number, calm = false): Fra
     driftY: Math.sin(angle * 0.95) * 11,
     flightTime: (angle * 0.18 + 0.096) % 1,
   };
+  if (shinySlot !== undefined && shinySlot >= 0) frame.shinySlot = shinySlot;
+  return frame;
 }
 export function subjects(frame: Frame): Subject[] {
   const { width: w, ids, driftX: dx, driftY: dy, light, flightTime: t, flyer } = frame;
@@ -164,7 +170,7 @@ export function capture(f: Frame, aim: Point, focus: number, date = Date.now(), 
   const sharp = clamp(focus, 0, 1);
   const moment = subject.flight ? '展翅' : subject.special ? '鸣唱' : '停驻';
   const poseGrade = poseGradeOf(moment);
-  const shiny = random() < 0.01;
+  const shiny = f.shinySlot === subject.slot || random() < 0.01;
   const merit = alignment * 0.46 + sharp * 0.31 + (subject.flight ? 0.32 : subject.special ? 0.23 : 0);
   const stars = merit >= 0.83 ? 5 : merit >= 0.66 ? 4 : merit >= 0.43 ? 3 : merit >= 0.22 ? 2 : 1;
   return {
@@ -226,6 +232,7 @@ export function isPhoto(p: Photo) {
     f.flightTime >= 0 &&
     f.flightTime <= 1 &&
     valid(f.light, 0, 3) &&
+    (f.shinySlot === undefined || valid(f.shinySlot, 0, 3)) &&
     valid(p.slot, 0, 3) &&
     valid(p.bird, 0, speciesNames.length - 1) &&
     subjects(f)[p.slot].id === p.bird &&
@@ -243,7 +250,7 @@ export function isPhoto(p: Photo) {
     p.alignment >= 0 &&
     p.alignment <= 1 &&
     valid(p.stars, 1, 5) &&
-    valid(p.points, 0, 1000) &&
+    valid(p.points, 0, 1100) &&
     ['展翅', '鸣唱', '停驻'].includes(p.moment) &&
     valid(p.date, 0, 9e15) &&
     (p.poseGrade === undefined || p.poseGrade === 1 || p.poseGrade === 2 || p.poseGrade === 3) &&
@@ -268,7 +275,11 @@ export function readPhotos(): Collection {
 // of base64 and any best shot can be re-rendered at export resolution.
 export function collect(photos: Collection, p: Photo): Collection {
   const old = photos.find((item) => item.bird === p.bird);
-  if (old && old.points >= p.points) return photos;
+  if (old) {
+    if (p.shiny && !old.shiny) return [p, ...photos.filter((item) => item.bird !== p.bird)];
+    if (old.shiny && !p.shiny && p.points < old.points + 120) return photos;
+    if (old.points >= p.points) return photos;
+  }
   return [p, ...photos.filter((item) => item.bird !== p.bird)];
 }
 export function storePhotos(photos: Collection) {

@@ -38,6 +38,7 @@ export interface LudoMoveOutcome {
   tookOff: boolean;
   jumped: boolean;
   superFlight: boolean;
+  tailwind?: boolean;
   capturedCount: number;
   finishedNow: boolean;
 }
@@ -69,6 +70,7 @@ export const LUDO_SKILLS: ReadonlyArray<{ name: string; desc: string }> = [
 export const OUTER_LEN = 52;
 export const MAX_OUTER_PROGRESS = 50;
 export const FINISH_PROGRESS = 56; // 51,52,53,54,55,56 (6 steps in home lane; 56 = arrived!)
+export const TAILWIND_TRACKS = new Set([6, 19, 32, 45]);
 
 export function planeTrackIndex(owner: LudoColor, progress: number): number | null {
   if (progress < 0 || progress > MAX_OUTER_PROGRESS) return null;
@@ -129,12 +131,14 @@ export function rollLudoDice(state: LudoState, forcedDice = 0): LudoState {
   const seat = state.currentSeat;
   if (state.frozenSeat === seat) {
     const nextSeat = ((seat + 1) % 4) as LudoColor;
+    const skillCooldown = skillsOf(state).map((n, i) => (i === seat ? Math.max(0, n - 1) : n));
     const msg = `${LUDO_COLORS[seat].name}被定身，本回合停飞`;
     return {
       ...state,
       frozenSeat: null,
       currentSeat: nextSeat,
       bonusCount: 0,
+      skillCooldown,
       lastEvent: msg,
       log: [msg, ...state.log].slice(0, 12),
     };
@@ -211,11 +215,41 @@ export function castLudoSkill(state: LudoState): LudoState {
   if (seat === 1) return nudgeLudoDice({ ...state, skillCooldown: skillsOf(state) }, 1);
   if (seat === 2 || seat === 3) {
     const planes = state.planes.map((arr) => arr.map((p) => ({ ...p })));
-    const flyer = planes[seat].find((p) => p.progress >= 0 && p.progress < FINISH_PROGRESS);
+    const flyers = planes[seat]
+      .filter((p) => p.progress >= 0 && p.progress < FINISH_PROGRESS)
+      .sort((a, b) => b.progress - a.progress);
+    const flyer = flyers[0];
     if (!flyer) return state;
-    flyer.progress = Math.min(FINISH_PROGRESS, flyer.progress + (seat === 2 ? 3 : 1));
-    const msg = seat === 2 ? '八哥拟声跃迁，前进 3 格' : '翠鸟唤来顺风，前进 1 格';
-    return { ...state, planes, skillCooldown, lastEvent: msg, log: [msg, ...state.log].slice(0, 12) };
+    const delta = seat === 2 ? 3 : 1;
+    const nextProgress = Math.min(FINISH_PROGRESS, flyer.progress + delta);
+    planes[seat][flyer.id] = { ...flyer, progress: nextProgress };
+    let capturedCount = 0;
+    if (nextProgress <= MAX_OUTER_PROGRESS) {
+      const destIdx = planeTrackIndex(seat, nextProgress)!;
+      capturedCount = captureAtTrack(planes, seat, destIdx);
+    }
+    const baseMsg = seat === 2 ? '八哥拟声跃迁，前进 3 格' : '翠鸟唤来顺风，前进 1 格';
+    const extras: string[] = [];
+    if (capturedCount > 0) extras.push(`抢先占位 ×${capturedCount}`);
+    if (nextProgress === FINISH_PROGRESS) extras.push(`${flyer.id + 1} 号抵达越冬地`);
+    const allDone = planes[seat].every((p) => p.progress >= FINISH_PROGRESS);
+    const msg = allDone
+      ? `${baseMsg}，${LUDO_COLORS[seat].name}完成迁徙，夺得冠军`
+      : [baseMsg, ...extras].join(' · ');
+    const movablePlaneIds =
+      state.phase === 'choose_plane' && state.lastDice != null
+        ? getMovablePlaneIds({ ...state, planes }, seat, state.lastDice)
+        : state.movablePlaneIds;
+    return {
+      ...state,
+      planes,
+      skillCooldown,
+      movablePlaneIds: allDone ? [] : movablePlaneIds,
+      phase: allDone ? 'finished' : state.phase,
+      winner: allDone ? seat : state.winner,
+      lastEvent: msg,
+      log: [msg, ...state.log].slice(0, 12),
+    };
   }
   return state;
 }
@@ -276,6 +310,7 @@ export function moveLudoPlane(
   let tookOff = false;
   let jumped = false;
   let superFlight = false;
+  let tailwind = false;
   let capturedCount = 0;
   let finishedNow = false;
   let nextProgress = plane.progress;
@@ -319,6 +354,13 @@ export function moveLudoPlane(
           events.push(`${LUDO_COLORS[seat].name}同色跳 4 格`);
         }
       }
+      if (!jumped && !superFlight && TAILWIND_TRACKS.has(landIdx) && nextProgress + 3 <= MAX_OUTER_PROGRESS) {
+        tailwind = true;
+        nextProgress += 3;
+        const destIdx = planeTrackIndex(seat, nextProgress)!;
+        capturedCount += captureAtTrack(planes, seat, destIdx);
+        events.push(`${LUDO_COLORS[seat].name}乘顺风滑 3 格`);
+      }
     }
   }
 
@@ -346,7 +388,7 @@ export function moveLudoPlane(
         lastEvent: msg,
         log: [msg, ...state.log].slice(0, 12),
       },
-      outcome: { planeId, events, tookOff, jumped, superFlight, capturedCount, finishedNow },
+      outcome: { planeId, events, tookOff, jumped, superFlight, tailwind, capturedCount, finishedNow },
     };
   }
 
@@ -372,7 +414,7 @@ export function moveLudoPlane(
       lastEvent: `${summary}${turnNote}`,
       log: [`${summary}${turnNote}`, ...state.log].slice(0, 12),
     },
-    outcome: { planeId, events, tookOff, jumped, superFlight, capturedCount, finishedNow },
+    outcome: { planeId, events, tookOff, jumped, superFlight, tailwind, capturedCount, finishedNow },
   };
 }
 
@@ -387,9 +429,8 @@ export function flightPath(state:LudoState, planeId:number, next:LudoState):numb
   return steps;
 }
 
-/** Smart heuristic AI selector for Ludo */
-export function chooseLudoAiPlane(state: LudoState): number | null {
-  if (state.movablePlaneIds.length === 0) return null;
+function bestAiScore(state: LudoState): { id: number | null; score: number } {
+  if (state.movablePlaneIds.length === 0) return { id: null, score: -1e9 };
   let bestId = state.movablePlaneIds[0];
   let bestScore = -1e9;
   for (const id of state.movablePlaneIds) {
@@ -400,6 +441,7 @@ export function chooseLudoAiPlane(state: LudoState): number | null {
     if (outcome.capturedCount > 0) score += 500 * outcome.capturedCount;
     if (outcome.superFlight) score += 320;
     if (outcome.jumped) score += 140;
+    if (outcome.tailwind) score += 110;
     if (outcome.tookOff) score += 220;
     if (p.progress >= 51) score += 80;
     if (score > bestScore) {
@@ -407,5 +449,48 @@ export function chooseLudoAiPlane(state: LudoState): number | null {
       bestId = id;
     }
   }
-  return bestId;
+  return { id: bestId, score: bestScore };
+}
+
+/** Smart heuristic AI selector for Ludo */
+export function chooseLudoAiPlane(state: LudoState): number | null {
+  return bestAiScore(state).id;
+}
+
+/** AI casts its species skill when it clearly wins, captures, or advances a lead flyer. */
+export function maybeCastAiLudoSkill(state: LudoState): LudoState | null {
+  const seat = state.currentSeat;
+  if (state.phase === 'finished' || seat === 0 || (skillsOf(state)[seat] ?? 0) > 0) return null;
+  if (seat === 1 && state.phase === 'choose_plane' && state.lastDice != null) {
+    const base = bestAiScore(state).score;
+    let bestState: LudoState | null = null;
+    let bestScore = base;
+    for (const delta of [-1, 1] as const) {
+      const nudged = nudgeLudoDice(state, delta);
+      if (nudged === state) continue;
+      const s = bestAiScore(nudged).score;
+      if (s > bestScore) {
+        bestScore = s;
+        bestState = nudged;
+      }
+    }
+    return bestState && bestScore - base >= 200 ? bestState : null;
+  }
+  if ((seat === 2 || seat === 3) && state.phase === 'roll') {
+    const flyers = state.planes[seat]
+      .filter((p) => p.progress >= 0 && p.progress < FINISH_PROGRESS)
+      .sort((a, b) => b.progress - a.progress);
+    const lead = flyers[0];
+    if (!lead) return null;
+    const after = castLudoSkill(state);
+    if (after === state) return null;
+    const leadAfter = after.planes[seat][lead.id];
+    const captured =
+      after.planes.flat().filter((p) => p.progress === -1).length >
+      state.planes.flat().filter((p) => p.progress === -1).length;
+    if (after.phase === 'finished' || captured || leadAfter.progress === FINISH_PROGRESS || lead.progress >= 25) {
+      return after;
+    }
+  }
+  return null;
 }

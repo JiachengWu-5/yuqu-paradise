@@ -8,6 +8,7 @@ import {
   flightPath,
   LUDO_COLORS,
   LUDO_SKILLS,
+  maybeCastAiLudoSkill,
   moveLudoPlane,
   rollLudoDice,
 } from '../engine/ludoEngine';
@@ -53,11 +54,16 @@ export function LudoTable(props: MiniGameProps & { paused: boolean }) {
 
   const roll = () => {
     if (state.phase !== 'roll' || stopped || busy) return;
+    const next = rollLudoDice(state, me ? counter : 0);
+    if (state.frozenSeat === seat) {
+      setLanded('停飞一回合');
+      setState(next);
+      return;
+    }
     soundEngine.playDiceRoll();
     if (me) triggerHapticPattern('dice_roll', settings.hapticsEnabled, settings.powerMode);
     setLanded('');
     setToss(true);
-    const next = rollLudoDice(state, me ? counter : 0);
     setSteps([
       {
         delay: (me ? 315 : 240) / speed,
@@ -129,6 +135,13 @@ export function LudoTable(props: MiniGameProps & { paused: boolean }) {
     if (stopped || busy || state.phase === 'finished' || me) return;
     const timer = window.setTimeout(
       () => {
+        const skilled = maybeCastAiLudoSkill(state);
+        if (skilled) {
+          soundEngine.playArcadeEffect('flap', seat);
+          setLanded(skilled.lastEvent);
+          setState(skilled);
+          return;
+        }
         if (state.phase === 'roll') roll();
         else {
           const id = chooseLudoAiPlane(state);
@@ -262,19 +275,27 @@ export function LudoTable(props: MiniGameProps & { paused: boolean }) {
                 <Dices />
                 {me ? (counter ? '遥控掷 ' + counter : '掷骰子') : '等待对手'}
               </button>
-              {me && !busy && (state.skillCooldown?.[0] ?? 0) === 0 && state.phase !== 'finished' && (
-                <button
-                  type="button"
-                  className="btn-chip"
-                  onClick={() => setState(castLudoSkill(state))}
-                >
-                  {LUDO_SKILLS[0].name}
-                </button>
-              )}
-              {me && !busy && state.phase === 'choose_plane' && state.currentSeat === 0 && (
-                <span className="dice-info">连续两次未能起飞时，第三次会补发顺风 6 点</span>
-              )}
+              {me &&
+                !busy &&
+                state.phase === 'roll' &&
+                state.planes[0].every((p) => p.progress === -1 || p.progress >= 56) &&
+                (state.hangarMisses?.[0] ?? 0) > 0 && (
+                  <span className="dice-info">顺风保底 {state.hangarMisses[0]}/2</span>
+                )}
             </>
+          )}
+          {me && !busy && state.phase !== 'finished' && (
+            <button
+              type="button"
+              className="btn-chip"
+              disabled={(state.skillCooldown?.[0] ?? 0) > 0 || state.frozenSeat === ((seat + 1) % 4)}
+              title={LUDO_SKILLS[0].desc}
+              onClick={() => setState(castLudoSkill(state))}
+            >
+              {(state.skillCooldown?.[0] ?? 0) > 0
+                ? `${LUDO_SKILLS[0].name} (${state.skillCooldown[0]})`
+                : LUDO_SKILLS[0].name}
+            </button>
           )}
         </section>
         <section className="dice-panel dice-log">

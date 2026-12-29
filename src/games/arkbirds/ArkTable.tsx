@@ -34,12 +34,14 @@ import {
   RANGE_MODES,
   arkCheat,
   canDeploy,
+  canRushWave,
   computeRangeCells,
   configureOpRange,
   createArkState,
   deployOp,
   opRange,
   retreatOp,
+  rushNextWave,
   stepArk,
   tileAt,
   triggerOpSkill,
@@ -105,6 +107,7 @@ export function ArkTable({
   const [resumeOffer, setResumeOffer] = useState(() => restored);
   const [mapIdx, setMapIdx] = useState(() => restored?.map.index ?? 0);
   const [challenge, setChallenge] = useState(() => restored?.challenge ?? false);
+  const [challengePick, setChallengePick] = useState(() => restored?.challenge ?? false);
   const [picker, setPicker] = useState(false);
   const [codex, setCodex] = useState(false);
   const [codexTab, setCodexTab] = useState<'ops' | 'enemies'>('ops');
@@ -119,20 +122,23 @@ export function ArkTable({
     rangeMode: RangeMode;
   } | null>(null);
   const [selectedUid, setSelectedUid] = useState<number | null>(null);
-  const [hud, setHud] = useState({
-    dp: ARK_MAPS[0].startDp,
-    life: ARK_MAPS[0].life,
-    defeated: 0,
-    total: 0,
-    score: 0,
-    pits: 0,
-    status: 'playing' as ArkState['status'],
-    cds: {} as Record<string, number>,
-    deployed: [] as string[],
-  });
-
   const [initial] = useState(() => restored ?? createArkState(0, false, save.elites));
   const stateRef = useRef<ArkState>(initial);
+  const [hud, setHud] = useState(() => {
+    const s = stateRef.current;
+    return {
+      dp: Math.floor(s.dp),
+      life: s.life,
+      defeated: s.defeated,
+      total: s.totalEnemies,
+      score: s.score,
+      pits: s.pits,
+      status: s.status,
+      cds: { ...s.redeployCd },
+      deployed: s.ops.map((o) => o.defId),
+      canRush: canRushWave(s),
+    };
+  });
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const bgRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const sheetsRef = useRef<Map<number, HTMLImageElement>>(new Map());
@@ -159,7 +165,22 @@ export function ArkTable({
       status: s.status,
       cds: { ...s.redeployCd },
       deployed: s.ops.map((o) => o.defId),
+      canRush: canRushWave(s),
     });
+  }, []);
+
+  useEffect(() => {
+    const flush = () => {
+      if (stateRef.current.status === 'playing') saveArkRun(stateRef.current);
+    };
+    const onVis = () => {
+      if (document.hidden) flush();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      flush();
+    };
   }, []);
 
   const startMap = useCallback(
@@ -221,6 +242,7 @@ export function ArkTable({
     if (deployOp(stateRef.current, dockId, aimCell.col, aimCell.row, aimCell.dir, aimCell.rangeMode)) {
       soundEngine.playArcadeEffect('bird', OP_MAP[dockId].birdId);
       triggerHapticPattern('card_play', settings.hapticsEnabled, settings.powerMode);
+      setResumeOffer(null);
       syncHud();
     }
     setDockId(null);
@@ -296,7 +318,8 @@ export function ArkTable({
           } else {
             soundEngine.playLose();
           }
-          const coins = (won ? 140 + (s.leaked === 0 ? 60 : 0) : 20) * settings.cheats.multiplierBoost;
+          const baseCoins = won ? 140 + (s.leaked === 0 ? 60 : 0) : 20;
+          const coins = Math.round(baseCoins * (won && s.challenge ? 1.5 : 1)) * settings.cheats.multiplierBoost;
           onGameReward(won, s.score, coins);
           clearArkRun();
           syncHud();
@@ -645,10 +668,25 @@ export function ArkTable({
         <strong className="ark-brand">羽翼防线</strong>
         <button type="button" className="ark-chip" onClick={() => setPicker(true)}>
           {map.name}
+          {challenge ? ' [突袭]' : ''}
         </button>
         <span className="ark-chip dp">
           <Zap size={13} /> {hud.dp}
         </span>
+        <button
+          type="button"
+          className="ark-chip rush"
+          disabled={!hud.canRush || hud.status !== 'playing'}
+          onClick={() => {
+            if (rushNextWave(stateRef.current)) {
+              soundEngine.playCoin();
+              triggerHapticPattern('tap', settings.hapticsEnabled, settings.powerMode);
+              syncHud();
+            }
+          }}
+        >
+          ⚡ 迎敌+4费
+        </button>
         <span className="ark-chip">
           <Heart size={13} /> {hud.life}
         </span>
@@ -674,9 +712,12 @@ export function ArkTable({
       </GameBar>
 
       {resumeOffer && hud.status === 'playing' && (
-        <p className="ark-brief" role="status">
-          已恢复未完成的防线，可继续部署。
-        </p>
+        <div className="ark-resume-chip" role="status">
+          <span>已恢复上次防线</span>
+          <button type="button" onClick={() => setResumeOffer(null)} aria-label="知道了">
+            ×
+          </button>
+        </div>
       )}
       <main className="ark-board-wrap">
         <canvas
@@ -896,13 +937,29 @@ export function ArkTable({
               </button>
             </div>
             <div className="modal-body ark-modal-body">
+              <div className="ark-challenge-bar">
+                <button
+                  type="button"
+                  className={'btn-chip' + (challengePick ? ' active' : '')}
+                  aria-pressed={challengePick}
+                  onClick={() => setChallengePick((v) => !v)}
+                >
+                  {challengePick ? '✓ 突袭模式已开启 (+50% 金币)' : '开启突袭模式 (+50% 金币)'}
+                </button>
+                <small>开启后按各关突袭词条强化敌军或限制回复</small>
+              </div>
               <div className="ark-maps">
                 {ARK_MAPS.map((m) => (
-                  <button key={m.index} type="button" aria-pressed={mapIdx === m.index} onClick={() => startMap(m.index, false)}>
+                  <button
+                    key={m.index}
+                    type="button"
+                    aria-pressed={mapIdx === m.index}
+                    onClick={() => startMap(m.index, challengePick)}
+                  >
                     <b>
                       <Trophy size={13} /> {m.name} {'★'.repeat(save.stars[m.index] ?? 0)}
                     </b>
-                    <small>{m.hint}</small>
+                    <small>{challengePick ? m.challengeNote : m.hint}</small>
                   </button>
                 ))}
               </div>
@@ -1015,7 +1072,12 @@ export function ArkTable({
           title={hud.status === 'won' ? '栖息地安然无恙' : '防线失守'}
           score={hud.score}
           best={Math.max(best, hud.score)}
-          coins={(hud.status === 'won' ? 140 + (stateRef.current.leaked === 0 ? 60 : 0) : 20) * settings.cheats.multiplierBoost}
+          coins={
+            Math.round(
+              (hud.status === 'won' ? 140 + (stateRef.current.leaked === 0 ? 60 : 0) : 20) *
+                (hud.status === 'won' && challenge ? 1.5 : 1),
+            ) * settings.cheats.multiplierBoost
+          }
           summary={`${map.name} · 击退 ${hud.defeated}/${hud.total} · 地形杀 ${hud.pits}`}
           onExit={onExitToLobby}
           onReplay={() => startMap(hud.status === 'won' && mapIdx < ARK_MAPS.length - 1 ? mapIdx + 1 : mapIdx, challenge)}

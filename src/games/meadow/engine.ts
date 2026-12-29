@@ -215,6 +215,7 @@ export interface MeadowState {
   status: 'playing' | 'won' | 'lost';
   elapsed: number;
   rescuedEvents: number[];
+  awakens?: number;
 }
 
 export function createMeadowState(stageIndex: number): MeadowState {
@@ -244,6 +245,7 @@ export function createMeadowState(stageIndex: number): MeadowState {
     status: 'playing',
     elapsed: 0,
     rescuedEvents: [],
+    awakens: 1,
   };
 }
 
@@ -405,8 +407,18 @@ function dealEnemyDamage(state: MeadowState, e: MeadowEnemy, raw: number, pierce
     state.score += e.kind === 'boss' ? 2000 : e.kind === 'van' ? 250 : e.kind === 'cage' ? 180 : 60;
     if (e.kind === 'cage') {
       state.cagesSaved++;
+      const prevAw = state.awakens ?? 0;
+      state.awakens = Math.min(3, prevAw + 1);
+      const gotAw = state.awakens > prevAw;
       state.orbs.push({ uid: state.nextUid++, x: e.x, y: e.row + 0.5, targetY: e.row + 0.6, value: 50, age: 0, collecting: false });
-      state.floats.push({ x: e.x, y: e.row + 0.3, text: '破笼救鸟 +50!', color: '#7dffcd', life: 0, maxLife: 1.1 });
+      state.floats.push({
+        x: e.x,
+        y: e.row + 0.3,
+        text: gotAw ? '破笼救鸟 +50 · 觉醒+1!' : '破笼救鸟 +50!',
+        color: '#7dffcd',
+        life: 0,
+        maxLife: 1.1,
+      });
     }
     for (let i = 0; i < 6; i++) {
       state.particles.push({
@@ -723,7 +735,90 @@ export function stepMeadow(state: MeadowState, dt: number) {
   }
 }
 
+export function awakenBird(state: MeadowState, row: number, col: number): boolean {
+  if (state.status !== 'playing' || (state.awakens ?? 0) <= 0) return false;
+  const p =
+    state.plants.find((x) => x.row === row && x.col === col && x.onCarrier) ??
+    state.plants.find((x) => x.row === row && x.col === col);
+  if (!p) return false;
+  const def = BIRD_DEF_MAP[p.defId];
+  state.awakens = (state.awakens ?? 0) - 1;
+  p.stunTimer = 0;
+  p.recoil = 1;
+
+  for (let i = 0; i < 12; i++) {
+    const a = (Math.PI * 2 * i) / 12;
+    state.particles.push({
+      x: col + 0.5,
+      y: row + 0.5,
+      vx: Math.cos(a) * 1.9,
+      vy: Math.sin(a) * 1.4,
+      color: '#a8ff98',
+      life: 0,
+      maxLife: 0.45,
+      size: 7,
+    });
+  }
+
+  if (def.produces) {
+    for (let i = 0; i < 3; i++) {
+      state.orbs.push({
+        uid: state.nextUid++,
+        x: Math.max(0.4, Math.min(COLS - 0.4, col + 0.25 + i * 0.25)),
+        y: row + 0.3,
+        targetY: row + 0.7,
+        value: 50,
+        age: 0,
+        collecting: false,
+      });
+    }
+    state.floats.push({ x: col + 0.5, y: row + 0.25, text: '觉醒 · 露珠爆发!', color: '#ffe57f', life: 0, maxLife: 1.1 });
+  } else if (def.hp >= 900 && !def.damage && !def.spike) {
+    p.hp += 1000;
+    p.maxHp = Math.max(p.maxHp, p.hp);
+    for (const e of state.enemies) {
+      if (Math.abs(e.row - row) <= 1 && Math.abs(e.x - (col + 0.5)) <= 1.8) {
+        dealEnemyDamage(state, e, 450, 1.5);
+      }
+    }
+    state.floats.push({ x: col + 0.5, y: row + 0.25, text: '觉醒 · 铁壁反震!', color: '#8deeff', life: 0, maxLife: 1.1 });
+  } else if (def.chomper) {
+    p.chewTimer = 0;
+    const victims = state.enemies
+      .filter((e) => e.hp > 0 && e.row === row && e.x > col - 0.1 && e.x < col + 3.2 && e.kind !== 'boss' && e.kind !== 'van')
+      .slice(0, 2);
+    for (const v of victims) dealEnemyDamage(state, v, 9999, 2);
+    state.floats.push({ x: col + 0.5, y: row + 0.25, text: '觉醒 · 双吞!', color: '#ffd369', life: 0, maxLife: 1.1 });
+  } else if (def.aura || def.heals) {
+    for (const ally of state.plants) ally.hp = Math.min(ally.maxHp, ally.hp + 180);
+    state.dew += 50;
+    state.floats.push({ x: col + 0.5, y: row + 0.25, text: '觉醒 · 群愈+50露!', color: '#9effd3', life: 0, maxLife: 1.1 });
+  } else {
+    const rowsToFire = def.triple ? [row - 1, row, row + 1] : [row];
+    const baseDmg = Math.max(24, def.damage || 24);
+    for (const rr of rowsToFire) {
+      if (rr < 0 || rr >= state.stage.rows) continue;
+      for (let k = 0; k < 6; k++) {
+        state.bullets.push({
+          uid: state.nextUid++,
+          row: rr,
+          x: col + 0.65 - k * 0.22,
+          speed: 6.2,
+          damage: Math.round(baseDmg * 1.5),
+          slow: !!def.slow,
+          splash: !!def.splash,
+          pierceArmor: (def.pierceArmor ?? 1) + 0.6,
+          color: '#ffe066',
+        });
+      }
+    }
+    state.floats.push({ x: col + 0.5, y: row + 0.25, text: '觉醒 · 齐射!', color: '#ffe066', life: 0, maxLife: 1.1 });
+  }
+  return true;
+}
+
 export function meadowCheat(state: MeadowState) {
   state.dew += 500;
+  state.awakens = 3;
   for (const k of Object.keys(state.cooldowns)) state.cooldowns[k] = 0;
 }

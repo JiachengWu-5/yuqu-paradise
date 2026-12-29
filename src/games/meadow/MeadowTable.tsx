@@ -18,6 +18,7 @@ import {
   COLS,
   ENEMY_INFO,
   MEADOW_STAGES,
+  awakenBird,
   canPlaceBird,
   collectDewAt,
   createMeadowState,
@@ -100,29 +101,35 @@ export function MeadowTable({
   const restored = loadMeadowRun();
   const [stageIdx, setStageIdx] = useState(() => restored?.stage.index ?? 0);
   const [cleared, setCleared] = useState<number[]>(loadCleared);
-  const [selectedId, setSelectedId] = useState<string | null>('sunbird');
+  const [selectedId, setSelectedId] = useState<string | null>(() =>
+    restored ? (restored.stage.conveyor ? null : restored.stage.unlocked[0]) : 'sunbird',
+  );
   const [hoverCardId, setHoverCardId] = useState<string | null>(null);
   const [conveyorIdx, setConveyorIdx] = useState<number | null>(null);
   const [shovel, setShovel] = useState(false);
+  const [awakenMode, setAwakenMode] = useState(false);
   const [speed, setSpeed] = useState<1 | 2>(1);
   const [picker, setPicker] = useState(false);
   const [almanac, setAlmanac] = useState(false);
   const [almanacTab, setAlmanacTab] = useState<'birds' | 'enemies'>('birds');
-  const [hud, setHud] = useState({
-    dew: 150,
-    wave: 0,
-    waves: MEADOW_STAGES[0].waves,
-    score: 0,
-    kills: 0,
-    cages: 0,
-    status: 'playing' as MeadowState['status'],
-    cooldowns: {} as Record<string, number>,
-    conveyor: [] as string[],
-  });
-
   const [resumeOffer, setResumeOffer] = useState(() => restored);
   const [initial] = useState(() => restored ?? createMeadowState(0));
   const stateRef = useRef<MeadowState>(initial);
+  const [hud, setHud] = useState(() => {
+    const s = stateRef.current;
+    return {
+      dew: Math.floor(s.dew),
+      wave: s.wave,
+      waves: s.stage.waves,
+      score: s.score,
+      kills: s.kills,
+      cages: s.cagesSaved,
+      awakens: s.awakens ?? 1,
+      status: s.status,
+      cooldowns: { ...s.cooldowns },
+      conveyor: s.conveyor.slice(),
+    };
+  });
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const bgRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const sheetsRef = useRef<Map<number, HTMLImageElement>>(new Map());
@@ -130,6 +137,7 @@ export function MeadowTable({
   const hoverCellRef = useRef<{ row: number; col: number } | null>(null);
   const activeBirdIdRef = useRef<string | null>('sunbird');
   const shovelRef = useRef(false);
+  const awakenRef = useRef(false);
   const paidRef = useRef(false);
   const pausedRef = useRef(Boolean(paused) || picker || almanac);
   pausedRef.current = Boolean(paused) || picker || almanac;
@@ -144,6 +152,7 @@ export function MeadowTable({
     : selectedId;
   activeBirdIdRef.current = currentCardId;
   shovelRef.current = shovel;
+  awakenRef.current = awakenMode;
 
   const syncHud = useCallback(() => {
     const s = stateRef.current;
@@ -154,10 +163,25 @@ export function MeadowTable({
       score: s.score,
       kills: s.kills,
       cages: s.cagesSaved,
+      awakens: s.awakens ?? 0,
       status: s.status,
       cooldowns: { ...s.cooldowns },
       conveyor: s.conveyor.slice(),
     });
+  }, []);
+
+  useEffect(() => {
+    const flush = () => {
+      if (stateRef.current.status === 'playing') saveMeadowRun(stateRef.current);
+    };
+    const onVis = () => {
+      if (document.hidden) flush();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      flush();
+    };
   }, []);
 
   const startStage = useCallback(
@@ -166,6 +190,7 @@ export function MeadowTable({
       setStageIdx(idx);
       setPicker(false);
       setShovel(false);
+      setAwakenMode(false);
       setConveyorIdx(null);
       clearMeadowRun();
       setResumeOffer(null);
@@ -650,6 +675,18 @@ export function MeadowTable({
     }
     const row = Math.floor(gy);
     const col = Math.floor(gx);
+    if (awakenMode) {
+      if (awakenBird(s, row, col)) {
+        soundEngine.playHuFanfare();
+        triggerHapticPattern('combo', settings.hapticsEnabled, settings.powerMode);
+        setAwakenMode(false);
+        setResumeOffer(null);
+        syncHud();
+      } else {
+        soundEngine.playSelectTick();
+      }
+      return;
+    }
     if (shovel) {
       if (removeBird(s, row, col)) {
         soundEngine.playCardSnap(2);
@@ -664,6 +701,7 @@ export function MeadowTable({
         soundEngine.playArcadeEffect('bird', BIRD_DEF_MAP[id].birdId);
         triggerHapticPattern('card_play', settings.hapticsEnabled, settings.powerMode);
         setConveyorIdx(null);
+        setResumeOffer(null);
         syncHud();
       }
       return;
@@ -672,6 +710,7 @@ export function MeadowTable({
     if (selectedId && placeBird(s, selectedId, row, col)) {
       soundEngine.playArcadeEffect('bird', BIRD_DEF_MAP[selectedId].birdId);
       triggerHapticPattern('card_play', settings.hapticsEnabled, settings.powerMode);
+      setResumeOffer(null);
       syncHud();
     } else if (selectedId && !canPlaceBird(s, selectedId, row, col)) {
       soundEngine.playSelectTick();
@@ -714,9 +753,24 @@ export function MeadowTable({
         </button>
         <button
           type="button"
+          className="mw-tool-btn awaken"
+          disabled={hud.awakens <= 0 && !awakenMode}
+          aria-pressed={awakenMode}
+          onClick={() => {
+            setShovel(false);
+            setAwakenMode((v) => !v);
+          }}
+        >
+          🌿 觉醒 {hud.awakens}
+        </button>
+        <button
+          type="button"
           className="mw-tool-btn"
           aria-pressed={shovel}
-          onClick={() => setShovel((v) => !v)}
+          onClick={() => {
+            setAwakenMode(false);
+            setShovel((v) => !v);
+          }}
         >
           <Shovel size={14} /> 放归
         </button>
@@ -797,8 +851,13 @@ export function MeadowTable({
               })}
         </div>
 
-        <div className="mw-brief" data-shovel={shovel}>
-          {shovel ? (
+        <div className="mw-brief" data-shovel={shovel || awakenMode}>
+          {awakenMode ? (
+            <>
+              <strong>🌿 觉醒已就绪</strong>
+              <span>点击场上任意飞鸟释放大招（产露爆发 / 齐射 / 铁壁反震 / 双吞 / 群愈）</span>
+            </>
+          ) : shovel ? (
             <>
               <Shovel size={18} />
               <strong>放归铲已拿起</strong>
@@ -838,9 +897,12 @@ export function MeadowTable({
       </div>
 
       {resumeOffer && hud.status === 'playing' && (
-        <p className="mw-brief" role="status">
-          已恢复未完成的防线，可继续布阵。
-        </p>
+        <div className="mw-resume-chip" role="status">
+          <span>已恢复上次防线</span>
+          <button type="button" onClick={() => setResumeOffer(null)} aria-label="知道了">
+            ×
+          </button>
+        </div>
       )}
       <main className="mw-board-wrap">
         <canvas

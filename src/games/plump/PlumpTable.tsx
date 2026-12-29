@@ -90,19 +90,20 @@ export function PlumpTable({
   const [hud, setHud] = useState(() => {
     const s = stateRef.current;
     return {
-      score: 0,
-      energy: s.energy,
+      score: s.score,
+      energy: Math.floor(s.energy),
       bestLevel: s.bestLevel,
-      combo: 0,
-      merges: 0,
-      shiny: 0,
+      combo: s.combo,
+      merges: s.merges,
+      shiny: s.shinyCount,
       currentLevel: s.currentLevel,
       currentShiny: s.currentShiny,
       nextLevel: s.nextLevel,
       nextShiny: s.nextShiny,
-      releaseMode: false,
-      gameOver: false,
-      grandReleases: 0,
+      releaseMode: s.releaseMode,
+      gameOver: s.gameOver,
+      grandReleases: s.grandReleases,
+      fever: s.feverTimer ?? 0,
     };
   });
 
@@ -129,7 +130,22 @@ export function PlumpTable({
       releaseMode: s.releaseMode,
       gameOver: s.gameOver,
       grandReleases: s.grandReleases,
+      fever: s.feverTimer ?? 0,
     });
+  }, []);
+
+  useEffect(() => {
+    const flush = () => {
+      if (!stateRef.current.gameOver && stateRef.current.balls.length > 0) savePlumpRun(stateRef.current);
+    };
+    const onVis = () => {
+      if (document.hidden) flush();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      flush();
+    };
   }, []);
 
   const restart = useCallback(
@@ -575,6 +591,7 @@ export function PlumpTable({
     const b = dropPlumpBird(stateRef.current, pt.x);
     if (b) {
       soundEngine.playSelectTick();
+      setResumeOffer(null);
       syncHud();
     }
   };
@@ -704,7 +721,7 @@ export function PlumpTable({
               </button>
             </p>
           )}
-          <div className="plump-nest">
+          <div className="plump-nest" data-fever={hud.fever > 0 ? '1' : undefined}>
             <canvas
               ref={canvasRef}
               width={PLUMP_W}
@@ -755,6 +772,7 @@ export function PlumpTable({
               </div>
             </div>
             {hud.combo > 1 && <em className="plump-combo">{hud.combo} 连合!</em>}
+            {hud.fever > 0 && <em className="plump-fever">🔥 狂热 {hud.fever.toFixed(1)}s</em>}
           </section>
 
           <section className="plump-card plump-chain">

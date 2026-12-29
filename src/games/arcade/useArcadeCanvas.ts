@@ -177,8 +177,13 @@ export function useArcadeCanvas(options: Options) {
       if (isBlocked() || e.metaKey || e.ctrlKey || e.altKey) return;
       if (id === 'squad' && game.stage === 'ready') return;
       const code = e.code;
-      if (!['ArrowLeft', 'KeyA', 'ArrowRight', 'KeyD', 'Space', 'Enter'].includes(code)) return;
-      const space = code === 'Space' || code === 'Enter';
+      if (
+        !['ArrowLeft', 'KeyA', 'ArrowRight', 'KeyD', 'Space', 'Enter', 'ShiftLeft', 'ShiftRight'].includes(
+          code,
+        )
+      )
+        return;
+      const space = code === 'Space' || code === 'Enter' || code === 'ShiftLeft' || code === 'ShiftRight';
       if (space && e.target instanceof HTMLButtonElement) return;
       const axis = code === 'ArrowLeft' || code === 'KeyA' ? 'left' : 'right';
       if (e.type === 'keyup') {
@@ -187,6 +192,10 @@ export function useArcadeCanvas(options: Options) {
       }
       if (e.repeat || game.stage === 'choice' || game.stage === 'finished') return;
       e.preventDefault();
+      if (code === 'ShiftLeft' || code === 'ShiftRight') {
+        if (game.stage === 'playing') game.key();
+        return;
+      }
       start();
       if (space) game.key();
       else keys.add(axis);

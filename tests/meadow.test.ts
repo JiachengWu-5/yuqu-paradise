@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BIRD_DEFS,
+  awakenBird,
   canPlaceBird,
   collectDewAt,
   createMeadowState,
@@ -73,5 +74,24 @@ describe('鸟儿大战盗猎者 · PVZ 塔防', () => {
       expect(def.habitat.length).toBeGreaterThan(0);
       expect(def.role.length).toBeGreaterThan(0);
     }
+  });
+
+  it('awakens birds with role-specific bursts and refunds awaken charges from cages', () => {
+    const s = createMeadowState(0);
+    s.dew = 400;
+    expect(s.awakens).toBe(1);
+    placeBird(s, 'sunbird', 1, 1);
+    expect(awakenBird(s, 1, 1)).toBe(true);
+    expect(s.awakens).toBe(0);
+    expect(s.orbs.filter((o) => o.value === 50)).toHaveLength(3);
+
+    // Breaking a cage restores +1 awaken charge
+    spawnEnemy(s, 'cage', 0, 5);
+    s.enemies[0].hp = 10;
+    placeBird(s, 'eagle', 0, 1);
+    expect(s.awakens).toBe(1);
+    placeBird(s, 'kingfisher', 2, 2);
+    expect(awakenBird(s, 2, 2)).toBe(true);
+    expect(s.bullets.length).toBeGreaterThanOrEqual(6);
   });
 });

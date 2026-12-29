@@ -68,7 +68,18 @@ export interface MonopolyState {
 
 export type SeasonId = '春' | '夏' | '秋' | '冬';
 export const SEASONS: readonly SeasonId[] = ['春', '夏', '秋', '冬'];
+export const SEASON_RULES: Record<SeasonId, string> = {
+  春: '修缮八折',
+  夏: '水乡翻倍',
+  秋: '起点双薪',
+  冬: '水乡冰滑+2',
+};
 const WATER_DISTRICTS = new Set(['jiangnan', 'lingnan', 'gudu', 'binhai']);
+
+export function isIceTile(tileIndex: number): boolean {
+  const tile = MONOPOLY_TILES[tileIndex];
+  return Boolean(tile?.district && WATER_DISTRICTS.has(tile.district));
+}
 
 export function seasonOf(turnNumber: number): SeasonId {
   return SEASONS[Math.floor(Math.max(0, turnNumber - 1) / 4) % 4];
@@ -499,7 +510,10 @@ function applyEventCard(s: MonopolyState, p: MonopolyPlayer, card: EventCard, go
     case 'move_to': {
       const target = card.targetTile ?? 0;
       if (target < p.position && target === 0) {
-        p.cash += 2000;
+        const stipend = seasonOf(s.turnNumber) === '秋' ? 4000 : 2000;
+        const bonus = sanctuaryCount(s, p.id) * 500;
+        p.cash += stipend + bonus;
+        if (bonus > 0) addLog(s, `🌿 ${p.name} 保护区生态分红 +¥${bonus.toLocaleString('zh-CN')}`);
       }
       p.position = target;
       if (target === 16) {
@@ -513,13 +527,30 @@ function applyEventCard(s: MonopolyState, p: MonopolyPlayer, card: EventCard, go
   }
 }
 
-export function monopolyPath(start:number,dice:readonly number[],blocks:readonly number[]):number[] {
-  const path:number[]=[];
-  const steps=dice.reduce((a,b)=>a+b,0);
-  for(let i=1;i<=steps;i++) {
-    const tile=(start+i)%MONOPOLY_TILES.length;
+export function monopolyPath(
+  start: number,
+  dice: readonly number[],
+  blocks: readonly number[],
+  winter = false,
+): number[] {
+  const path: number[] = [];
+  const steps = dice.reduce((a, b) => a + b, 0);
+  let hitBlock = false;
+  for (let i = 1; i <= steps; i++) {
+    const tile = (start + i) % MONOPOLY_TILES.length;
     path.push(tile);
-    if(blocks.includes(tile))break;
+    if (blocks.includes(tile)) {
+      hitBlock = true;
+      break;
+    }
+  }
+  if (winter && !hitBlock && path.length > 0 && isIceTile(path.at(-1)!)) {
+    const base = path.at(-1)!;
+    for (let s = 1; s <= 2; s++) {
+      const next = (base + s) % MONOPOLY_TILES.length;
+      if (blocks.includes(next)) break;
+      path.push(next);
+    }
   }
   return path;
 }
@@ -558,29 +589,30 @@ export function rollMonopolyTurn(
   s.lastDice = dice;
   const steps = dice.reduce((a, b) => a + b, 0);
 
-  const path=monopolyPath(p.position,dice,s.roadblocks);
-  const cur=path.at(-1)!;
-  const passedStart=path.includes(0);
-  const block=s.roadblocks.indexOf(cur);
-  const hitBlock=block>=0;
-  if(hitBlock)s.roadblocks.splice(block,1);
-  p.position=cur;
+  const winter = seasonOf(s.turnNumber) === '冬';
+  const path = monopolyPath(p.position, dice, s.roadblocks, winter);
+  const cur = path.at(-1)!;
+  const passedStart = path.includes(0);
+  const block = s.roadblocks.indexOf(cur);
+  const hitBlock = block >= 0;
+  const slid = winter && !hitBlock && path.length > steps;
+  if (hitBlock) s.roadblocks.splice(block, 1);
+  p.position = cur;
 
   if (passedStart) {
     const stipend = seasonOf(s.turnNumber) === '秋' ? 4000 : 2000;
-    p.cash += stipend;
-    addLog(s, `💰 ${p.name} 经过起点，领取经费 +¥${stipend.toLocaleString('zh-CN')}！`);
-  }
-  if (seasonOf(s.turnNumber) === '冬' && !hitBlock) {
-    const slip = (p.position + 2) % MONOPOLY_TILES.length;
-    if (!s.roadblocks.includes(slip)) {
-      p.position = slip;
-      addLog(s, `❄️ 冬季结冰，${p.name} 滑行至【${MONOPOLY_TILES[slip].shortName}】`);
-    }
+    const bonus = sanctuaryCount(s, p.id) * 500;
+    p.cash += stipend + bonus;
+    addLog(
+      s,
+      `💰 ${p.name} 经过起点，领取经费 +¥${stipend.toLocaleString('zh-CN')}${bonus > 0 ? ` · 保护区生态分红 +¥${bonus.toLocaleString('zh-CN')}` : ''}！`,
+    );
   }
   if (hitBlock) {
     s.lastVfx = { kind: 'capture', title: '路障截停!', sub: `停在【${MONOPOLY_TILES[cur].shortName}】` };
     addLog(s, `🚧 ${p.name} 撞上路障，被迫停在【${MONOPOLY_TILES[cur].shortName}】`);
+  } else if (slid) {
+    addLog(s, `🎲 ${p.name} 掷出 ${dice.join('+')} (${steps}步)，❄️ 冬季冰滑至【${MONOPOLY_TILES[cur].shortName}】`);
   } else {
     addLog(s, `🎲 ${p.name} 掷出 ${dice.join('+')} (${steps}步) →【${MONOPOLY_TILES[cur].shortName}】`);
   }

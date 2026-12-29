@@ -76,4 +76,20 @@ describe('合成大肥鸟 · 物理与合成', () => {
     expect(shakeNest(a)).toBe(true);
     expect(releaseBirdAt(a, dropped.x, dropped.y)).not.toBeNull();
   });
+
+  it('triggers Fever mode on 3+ combo and boosts score and energy', () => {
+    const s = createPlumpState('classic', 77);
+    s.combo = 2;
+    s.energy = 0;
+    s.balls.push(
+      { id: 1, level: 2, x: 180, y: 400, vx: 0, vy: 0, angle: 0, angVel: 0, shiny: false, age: 2, squash: 0, scale: 1 },
+      { id: 2, level: 2, x: 188, y: 400, vx: 0, vy: 0, angle: 0, angVel: 0, shiny: false, age: 2, squash: 0, scale: 1 },
+    );
+    const evs = stepPlump(s, FIXED_DT);
+    expect(evs).toHaveLength(1);
+    expect(s.feverTimer).toBeGreaterThan(5);
+    // Lv.3 base 8 * combo(3->2.0) * fever(1.5) = 24
+    expect(s.score).toBe(24);
+    expect(s.energy).toBe(Math.round((12 + 3 * 2) * 1.6));
+  });
 });
